@@ -1225,12 +1225,15 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-aum],.ar')
 /* ---- editando o nome: só a tirinha daquele passageiro aparece; ao sair do nome a lista volta ao normal ---- */
 let SOLO='';
 const soloOn=inp=>{const tr=inp.closest('.pc'),pl=tr&&tr.closest('#pl');if(!pl)return;SOLO=tr.dataset.id;$$('#pl .pc.solo1').forEach(x=>x.classList.remove('solo1'));tr.classList.add('solo1');pl.classList.add('solo');
- if(!$('#solob')){const d=document.createElement('div');d.id='solob';d.textContent='✎ EDITANDO SÓ ESTE PASSAGEIRO · saia do campo do nome para ver a lista completa';pl.prepend(d)}tr.scrollIntoView({block:'nearest'})};
+ if(!$('#solob')){const d=document.createElement('div');d.id='solob';d.textContent='✎ EDITANDO SÓ ESTE PASSAGEIRO · clique fora dos campos dele para ver a lista completa';pl.prepend(d)}tr.scrollIntoView({block:'nearest'})};
 const soloOff=()=>{const pl=$('#pl');SOLO='';if(!pl||!pl.classList.contains('solo'))return;const tr=pl.querySelector('.pc.solo1'),sc=tr&&(()=>{let e=tr.parentElement;while(e&&e!=document.body){const o=getComputedStyle(e).overflowY;if((o=='auto'||o=='scroll')&&e.scrollHeight>e.clientHeight)return e;e=e.parentElement}return document.scrollingElement})();
  const y0=tr?tr.getBoundingClientRect().top:0;pl.classList.remove('solo');tr&&tr.classList.remove('solo1');$('#solob')&&$('#solob').remove();
  if(tr&&sc){const d=tr.getBoundingClientRect().top-y0;if(d)sc.scrollTop+=d}};
-document.addEventListener('focusin',e=>{const t=e.target;if(t.matches&&t.matches('#pl .pc [data-k=nome]'))soloOn(t);else if(SOLO)soloOff()},true);
-document.addEventListener('focusout',e=>{const t=e.target;if(!(t.matches&&t.matches('#pl .pc [data-k=nome]')))return;setTimeout(()=>{const a=document.activeElement;if(!(a&&a.matches&&a.matches('#pl .pc [data-k=nome]')))soloOff()},0)},true);
+document.addEventListener('focusin',e=>{const t=e.target,c=t.closest&&t.closest('#pl .pc');if(c&&t.matches('[data-k]'))soloOn(t);else if(SOLO&&!(c&&c.dataset.id==SOLO))soloOff()},true);
+document.addEventListener('focusout',e=>{if(!SOLO)return;setTimeout(()=>{const a=document.activeElement,c=a&&a.closest&&a.closest('#pl .pc');if(!(c&&c.dataset.id==SOLO))soloOff()},0)},true);
+/* posto, força, prioridade ou destino trocados: a lista é redesenhada; volta o cursor ao mesmo campo e continua só esta tirinha */
+{const _d=detail;detail=function(){const id=SOLO,a=document.activeElement,k=a&&a.dataset&&a.closest&&a.closest('#pl .pc')?a.dataset.k:'';const r=_d.apply(this,arguments);
+ if(id&&k){const n=$(`#pl .pc[data-id="${id}"] [data-k="${k}"]`);if(n){n.focus();soloOn(n)}}return r}}
 /* + Passageiro: a linha nova já abre com o cursor no nome */
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a=addp]');if(!b||b.disabled)return;const n0=S.pax.length;setTimeout(()=>{const n=S.pax[S.pax.length-1];if(S.pax.length>n0&&n&&!n.nome){const i=$(`#pl .pc[data-id="${n.id}"] [data-k=nome]`);if(i)i.focus()}},60)},true);
 
@@ -1240,7 +1243,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a=addp]');
  const sep=(nome,fo)=>{const tk=String(nome||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[º°ª.]/g,' ').split(/\s+/).filter(Boolean);for(let n=2;n>=1;n--){if(tk.length<=n)continue;let sg=tk.slice(0,n).join(' ');if(n==1&&AL[sg]!==undefined)sg=AL[sg];if(!sg)continue;
    const L=S.postos.filter(x=>!x.del&&x.sig==sg);if(!L.length)continue;const r=L.find(x=>(x.forca||'FAB')==fo)||L.find(x=>(x.forca||'FAB')=='FAB')||L[0];return{posto:r.sig,forca:r.forca||'FAB',nome:tk.slice(n).join(' ')}}return null};
  document.addEventListener('change',e=>{const t=e.target;if(!(t.matches&&t.matches('#pl .pc [data-k=nome]')))return;const p=S.pax.find(x=>x.id==t.closest('.pc').dataset.id);if(!p||p.posto)return;
-  const r=sep(p.nome,p.forca||'FAB');if(!r||!r.nome)return;p.posto=r.posto;if(r.forca!=(p.forca||'FAB')){p.forca=r.forca;p.pri=priOk(r.forca,p.pri)}p.nome=r.nome;LOG('passageiro','Separou o posto do nome',{p,det:r.posto+' · '+FC[r.forca]});up(p,0);setTimeout(()=>{const c=$(`#pl .pc[data-id="${p.id}"]`),v=S.voos.find(x=>x.id==p.vid);if(!c||!v)return;const a=document.activeElement,k=a&&c.contains(a)?a.dataset.k:'';const ps0=S.pax.filter(x=>x.vid==v.id&&!x.del).sort(srt);c.outerHTML=row(p,v,ps0.indexOf(p)+1);if(k){const n=$(`#pl .pc[data-id="${p.id}"] [data-k="${k}"]`);n&&n.focus()}},0)});}
+  const r=sep(p.nome,p.forca||'FAB');if(!r||!r.nome)return;p.posto=r.posto;if(r.forca!=(p.forca||'FAB')){p.forca=r.forca;p.pri=priOk(r.forca,p.pri)}p.nome=r.nome;LOG('passageiro','Separou o posto do nome',{p,det:r.posto+' · '+FC[r.forca]});up(p,0);setTimeout(()=>{const c=$(`#pl .pc[data-id="${p.id}"]`),v=S.voos.find(x=>x.id==p.vid);if(!c||!v)return;const a=document.activeElement,k=a&&c.contains(a)?a.dataset.k:'';const ps0=S.pax.filter(x=>x.vid==v.id&&!x.del).sort(srt);const sol=c.classList.contains('solo1');c.outerHTML=row(p,v,ps0.indexOf(p)+1);const c2=$(`#pl .pc[data-id="${p.id}"]`);if(sol&&c2)c2.classList.add('solo1');if(k){const n=c2&&c2.querySelector(`[data-k="${k}"]`);if(n){n.focus();soloOn(n)}}},0)});}
 
 /* ---- F5 volta para a mesma tela: aba, voo aberto e modo (check-in, pousos, embarque) ficam guardados nesta janela ---- */
 {const K='pcanTela',gv=()=>{try{sessionStorage.setItem(K,JSON.stringify({V,VT,cur,EMv}))}catch(_){}};
@@ -1254,7 +1257,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a=addp]');
 {const sp=document.getElementById('spl'),fim=()=>{document.documentElement.classList.remove('boot');if(sp){sp.classList.add('out');setTimeout(()=>sp.remove(),500)}};setTimeout(fim,Math.max(0,700-performance.now()))}
 
 /* ---- versão do painel: aparece no acesso e avisa quando houver versão nova no site ---- */
-const PCAN_VER='2026-12-12 21:40';
+const PCAN_VER='2026-12-12 21:55';
 {const lg=$('#lg .mb');if(lg&&!$('#lgver')){const v=document.createElement('small');v.id='lgver';v.style.cssText='display:block;text-align:center;opacity:.55;margin-top:6px';v.textContent='Versão do painel: '+PCAN_VER.split(' ')[0].split('-').reverse().join('/')+' '+PCAN_VER.split(' ')[1];lg.appendChild(v)}
  $('#un')&&($('#un').title='Versão do painel: '+PCAN_VER);
  const chk=async()=>{if(!/^https?:/.test(location.protocol)||!navigator.onLine||TV&&0)return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const PCAN_VER='([^']+)'/);
