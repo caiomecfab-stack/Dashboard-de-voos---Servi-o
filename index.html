@@ -318,7 +318,7 @@ const MOT=['Serviço','Particular','Missão operacional','Saúde','Transferênci
 const COL=['#4DA3FF','#E0B84C','#5BBF8A','#E06C75'],MS=['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
 const UFS=['AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO'];
 const IC={SBBR:'DF',SBSV:'BA',SBGL:'RJ',SBRJ:'RJ',SBGR:'SP',SBSP:'SP',SBKP:'SP',SBCT:'PR',SBPA:'RS',SBFL:'SC',SBFZ:'CE',SBRF:'PE',SBBE:'PA',SBMN:'AM',SBEG:'AM',SBGO:'GO',SBCY:'MT',SBPV:'RO',SBBV:'RR',SBMQ:'AP',SBRB:'AC',SBSL:'MA',SBTE:'PI',SBNT:'RN',SBJP:'PB',SBMO:'AL',SBAR:'SE',SBVT:'ES',SBCF:'MG',SBBH:'MG',SBCG:'MS',SBPJ:'TO'};
-const DEF={FAB:[['MAR',1],['TB',2],['MB',3],['BRIG',4],['CEL',5],['TC',6],['MAJ',7],['CAP',8],['1T',9],['2T',10],['ASP',11],['SO',12],['1S',13],['2S',14],['3S',15],['CB',16],['S1',17],['S2',18]],MB:[['ALM',1],['AE',2],['VA',3],['CA',4],['CMG',5],['CF',6],['CC',7],['CT',8],['1T',9],['2T',10],['GM',11],['SO',12],['1SG',13],['2SG',14],['3SG',15],['CB',16],['MN',17]],EB:[['GEN EX',2],['GEN DIV',3],['GEN BDA',4],['CEL',5],['TC',6],['MAJ',7],['CAP',8],['1T',9],['2T',10],['ASP',11],['ST',12],['1S',13],['2S',14],['3S',15],['CB',16],['SD',17]],FA:[['CEL',5],['TC',6],['MAJ',7],['CAP',8],['1T',9],['2T',10],['ASP',11],['ST',12],['1S',13],['2S',14],['3S',15],['CB',16],['SD',17]],CIV:[['SR',30],['SRA',31]]};
+const DEF={FAB:[['MAR',1],['TB',2],['MB',3],['BRIG',4],['CEL',5],['TC',6],['MAJ',7],['CAP',8],['1T',9],['2T',10],['ASP',11],['SO',12],['1S',13],['2S',14],['3S',15],['CB',16],['S1',17],['S2',18]],MB:[['ALM',1],['AE',2],['VA',3],['CA',4],['CMG',5],['CF',6],['CC',7],['CT',8],['1T',9],['2T',10],['GM',11],['SO',12],['1SG',13],['2SG',14],['3SG',15],['CB',16],['MN',17]],EB:[['GEN EX',2],['GEN DIV',3],['GEN BDA',4],['GEN',4.5],['CEL',5],['TC',6],['MAJ',7],['CAP',8],['1T',9],['2T',10],['ASP',11],['ST',12],['1S',13],['2S',14],['3S',15],['CB',16],['SD',17]],FA:[['CEL',5],['TC',6],['MAJ',7],['CAP',8],['1T',9],['2T',10],['ASP',11],['ST',12],['1S',13],['2S',14],['3S',15],['CB',16],['SD',17]],CIV:[['SR',30],['SRA',31]]};
 const PRIS=[['1',1],['2',2],['3',3],['4',4],['5.1',5.1],['5.2',5.2],['5.3',5.3],['5.4',5.4],['6',6],['7',7],['8',8],['9',9],['10',10],['11',11],['12',12],['13',13]];
 /* contornos simplificados das UFs (lon lat) */
 const BR={RR:'-60.2 5.3,-61.3 4.5,-64 4.2,-64 2,-62 .2,-60.9 -1.4,-60 -.6,-59.8 1.3',
@@ -366,7 +366,7 @@ const mov=(v,p)=>{const o=(v.ori||BASE0)==BASE0,d=(p.dest||dl(v)[0]||'')==BASE0;
 /* estrelas do posto do oficial-general (FAB, Marinha, Exército) */
 const EST={FAB:{MAR:5,TB:4,MB:3,BRIG:2},MB:{ALM:5,AE:4,VA:3,CA:2},EB:{MAR:5,'GEN EX':4,'GEN DIV':3,'GEN BDA':2}};
 const estN=p=>{const f=p.forca||'FAB',sg=String(p.posto||'').trim().toUpperCase(),n=(EST[f]||{})[sg];if(n)return n;const r=S.postos.find(x=>!x.del&&x.sig==p.posto&&(x.forca||'FAB')==f);return r&&r.gen=='1'?1:0};
-const estTag=(p,curto)=>{if(!isA(p))return'';const n=estN(p);return n?'<span class="est">'+'★'.repeat(n)+'</span> '+(curto?'OF-GEN':'OFICIAL-GENERAL'):'★ AUTORIDADE'};
+const estTag=(p,curto)=>{if(!isA(p))return'';const n=estN(p);return n>1?'<span class="est">'+'★'.repeat(n)+'</span> '+(curto?'OF-GEN':'OFICIAL-GENERAL'):n==1?'<span class="est">★</span> '+(curto?'GENERAL (grau?)':'GENERAL · GRAU NÃO INFORMADO'):'★ AUTORIDADE'};
 const miss=(p,v)=>{const m=[];if(String(p.nome).trim().length<3)m.push('nome');if(String(p.cpf).replace(/\D/g,'').length!=11)m.push('CPF (11 dígitos)');if(p.wp===''||!(+p.wp>0))m.push('peso pax');if(p.wb===''||+p.wb<0)m.push('peso bagagem');if(p.bg===''||+p.bg<0)m.push('malas');if(dl(v).length>1&&!dl(v).includes(p.dest))m.push('destino do passageiro');return m};
 const acf=v=>{const a=S.acs.find(x=>!x.del&&x.mod==v.ac&&x.foto&&(!v.mat||!x.mat||x.mat==v.mat))||S.acs.find(x=>!x.del&&x.mod==v.ac&&x.foto);return a?a.foto:''};
 const rz=f=>new Promise(r=>{if(!f)return r('');const R=new FileReader();R.onload=()=>{const i=new Image();i.onload=()=>{const k=Math.min(1,360/i.width),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);r(c.toDataURL('image/jpeg',.6))};i.src=R.result};R.readAsDataURL(f)});
@@ -387,7 +387,7 @@ S.cfg.seed2=1;/* voos e passageiros de exemplo removidos: só ficam os voos reai
 if(!S.users.length)S.users=[{id:'adm0',n:'Administrador',l:'adm',pw:H('admin'),u:1,d:1}];
 S.postos.forEach(x=>{if(!x.forca){x.forca=['SR','SRA'].includes(x.sig)?'CIV':'FAB';x.d=1}});Object.entries(DEF).forEach(([f,L])=>L.forEach(([sig,ord])=>{if(!S.postos.find(x=>x.forca==f&&x.sig==sig))S.postos.push({id:'ps'+f+sig,forca:f,sig,ord,u:1,d:1})}));
 if(!S.pris.length)S.pris=PRIS.map(([cod,ord])=>({id:'pr'+cod,cod,ord,desc:'',u:1,d:1}));
-const GEN={FAB:['MAR','TB','MB','BRIG'],MB:['ALM','AE','VA','CA'],EB:['MAR','GEN EX','GEN DIV','GEN BDA']};S.postos.forEach(x=>{if(x.gen===undefined){x.gen=(GEN[x.forca]||[]).includes(x.sig)?'1':'';x.d=1}});
+const GEN={FAB:['MAR','TB','MB','BRIG'],MB:['ALM','AE','VA','CA'],EB:['MAR','GEN EX','GEN DIV','GEN BDA','GEN']};S.postos.forEach(x=>{if(x.gen===undefined){x.gen=(GEN[x.forca]||[]).includes(x.sig)?'1':'';x.d=1}});
 save();
 const U=()=>S.users.find(u=>u.id==sessionStorage.getItem('sid')&&!u.del),W=()=>U().l!='visualizador',A=()=>U().l=='adm';
 const pOrd=c=>{const r=S.pris.find(x=>!x.del&&x.cod==c);return r?+r.ord:999},sOrd=p=>{const r=S.postos.find(x=>!x.del&&x.sig==p.posto&&(x.forca||'FAB')==(p.forca||'FAB'));return r?+r.ord:999};
@@ -1234,6 +1234,14 @@ document.addEventListener('focusout',e=>{const t=e.target;if(!(t.matches&&t.matc
 /* + Passageiro: a linha nova já abre com o cursor no nome */
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a=addp]');if(!b||b.disabled)return;const n0=S.pax.length;setTimeout(()=>{const n=S.pax[S.pax.length-1];if(S.pax.length>n0&&n&&!n.nome){const i=$(`#pl .pc[data-id="${n.id}"] [data-k=nome]`);if(i)i.focus()}},60)},true);
 
+
+/* ---- posto digitado junto com o nome (ex.: "GEN FLAVIO RODRIGUES"): separa o posto e acerta a força ---- */
+{const AL={GENERAL:'GEN',BRIGADEIRO:'BRIG',CORONEL:'CEL',MAJOR:'MAJ',CAPITAO:'CAP',SUBOFICIAL:'SO',SARGENTO:'',SR:'SR',SRA:'SRA'};
+ const sep=(nome,fo)=>{const tk=String(nome||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[º°ª.]/g,' ').split(/\s+/).filter(Boolean);for(let n=2;n>=1;n--){if(tk.length<=n)continue;let sg=tk.slice(0,n).join(' ');if(n==1&&AL[sg]!==undefined)sg=AL[sg];if(!sg)continue;
+   const L=S.postos.filter(x=>!x.del&&x.sig==sg);if(!L.length)continue;const r=L.find(x=>(x.forca||'FAB')==fo)||L.find(x=>(x.forca||'FAB')=='FAB')||L[0];return{posto:r.sig,forca:r.forca||'FAB',nome:tk.slice(n).join(' ')}}return null};
+ document.addEventListener('change',e=>{const t=e.target;if(!(t.matches&&t.matches('#pl .pc [data-k=nome]')))return;const p=S.pax.find(x=>x.id==t.closest('.pc').dataset.id);if(!p||p.posto)return;
+  const r=sep(p.nome,p.forca||'FAB');if(!r||!r.nome)return;p.posto=r.posto;if(r.forca!=(p.forca||'FAB')){p.forca=r.forca;p.pri=priOk(r.forca,p.pri)}p.nome=r.nome;LOG('passageiro','Separou o posto do nome',{p,det:r.posto+' · '+FC[r.forca]});up(p,0);setTimeout(()=>{const c=$(`#pl .pc[data-id="${p.id}"]`),v=S.voos.find(x=>x.id==p.vid);if(!c||!v)return;const a=document.activeElement,k=a&&c.contains(a)?a.dataset.k:'';const ps0=S.pax.filter(x=>x.vid==v.id&&!x.del).sort(srt);c.outerHTML=row(p,v,ps0.indexOf(p)+1);if(k){const n=$(`#pl .pc[data-id="${p.id}"] [data-k="${k}"]`);n&&n.focus()}},0)});}
+
 /* ---- F5 volta para a mesma tela: aba, voo aberto e modo (check-in, pousos, embarque) ficam guardados nesta janela ---- */
 {const K='pcanTela',gv=()=>{try{sessionStorage.setItem(K,JSON.stringify({V,VT,cur,EMv}))}catch(_){}};
  addEventListener('pagehide',gv);addEventListener('beforeunload',gv);setInterval(gv,1500);
@@ -1246,7 +1254,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a=addp]');
 {const sp=document.getElementById('spl'),fim=()=>{document.documentElement.classList.remove('boot');if(sp){sp.classList.add('out');setTimeout(()=>sp.remove(),500)}};setTimeout(fim,Math.max(0,700-performance.now()))}
 
 /* ---- versão do painel: aparece no acesso e avisa quando houver versão nova no site ---- */
-const PCAN_VER='2026-12-12 21:15';
+const PCAN_VER='2026-12-12 21:40';
 {const lg=$('#lg .mb');if(lg&&!$('#lgver')){const v=document.createElement('small');v.id='lgver';v.style.cssText='display:block;text-align:center;opacity:.55;margin-top:6px';v.textContent='Versão do painel: '+PCAN_VER.split(' ')[0].split('-').reverse().join('/')+' '+PCAN_VER.split(' ')[1];lg.appendChild(v)}
  $('#un')&&($('#un').title='Versão do painel: '+PCAN_VER);
  const chk=async()=>{if(!/^https?:/.test(location.protocol)||!navigator.onLine||TV&&0)return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const PCAN_VER='([^']+)'/);
