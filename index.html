@@ -198,6 +198,37 @@ header h1{white-space:nowrap}nav{gap:3px}nav button{padding:7px 9px}
 .tvuf .tr b small{font-size:calc(var(--u)*.75)!important}
 .tvmap{background:radial-gradient(ellipse at 50% 50%,#0d1d33,#060d19)}
 </style></head><body>
+<div id="spl" aria-label="Carregando o painel"><style>
+html.boot #lg{visibility:hidden}
+#spl{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;background:radial-gradient(ellipse at 50% 40%,#13254a 0%,#0a1428 55%,#060d1b 100%);color:#e8eefb;font-family:'Space Grotesk',Inter,Arial,sans-serif;transition:opacity .45s ease,visibility .45s;overflow:hidden}
+#spl.out{opacity:0;visibility:hidden}
+#spl .sp-sky{position:absolute;inset:0;background-image:radial-gradient(1px 1px at 12% 20%,#9fb7e6 50%,transparent 51%),radial-gradient(1px 1px at 78% 30%,#9fb7e6 50%,transparent 51%),radial-gradient(1.5px 1.5px at 30% 75%,#c9d7f5 50%,transparent 51%),radial-gradient(1px 1px at 62% 82%,#9fb7e6 50%,transparent 51%),radial-gradient(1px 1px at 88% 64%,#c9d7f5 50%,transparent 51%),radial-gradient(1.5px 1.5px at 45% 12%,#c9d7f5 50%,transparent 51%);opacity:.55;animation:spTw 3s ease-in-out infinite alternate}
+#spl .sp-rad{position:relative;width:min(240px,52vw);aspect-ratio:1;border-radius:50%;border:1px solid rgba(77,163,255,.45);background:radial-gradient(circle,transparent 32%,rgba(77,163,255,.18) 33%,transparent 34%,transparent 65%,rgba(77,163,255,.18) 66%,transparent 67%),rgba(10,24,50,.55);box-shadow:0 0 60px rgba(77,163,255,.18),inset 0 0 40px rgba(0,0,0,.5);transition:transform .25s ease-out}
+#spl .sp-rad::before,#spl .sp-rad::after{content:"";position:absolute;background:rgba(77,163,255,.18)}#spl .sp-rad::before{left:50%;top:0;bottom:0;width:1px}#spl .sp-rad::after{top:50%;left:0;right:0;height:1px}
+#spl .sp-sw{position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 0deg,rgba(91,191,138,0) 0deg,rgba(91,191,138,0) 300deg,rgba(91,191,138,.55) 360deg);animation:spRot 2.4s linear infinite}
+#spl .sp-bl{position:absolute;width:7px;height:7px;border-radius:50%;background:#5BBF8A;box-shadow:0 0 10px #5BBF8A;animation:spBl 2.4s linear infinite}
+#spl .sp-orb{position:absolute;inset:-14px;animation:spRot 6s linear infinite}#spl .sp-pl{position:absolute;top:-6px;left:50%;transform:translateX(-50%) rotate(90deg);font-size:22px;color:#E0B84C;filter:drop-shadow(0 0 8px rgba(224,184,76,.7))}
+#spl h1{margin:0;font-size:clamp(28px,4.4vw,44px);letter-spacing:6px;font-weight:700}#spl h1 b{color:#E0B84C}
+#spl .sp-sub{margin-top:-14px;font:500 12.5px Inter,Arial,sans-serif;letter-spacing:2.5px;color:#8ea3c7;text-transform:uppercase;text-align:center}
+#spl .sp-st{position:relative;height:18px;width:280px;font:500 13px Inter,Arial,sans-serif;color:#bcd0f0;text-align:center}
+#spl .sp-st span{position:absolute;inset:0;opacity:0;animation:spMsg 3.6s infinite}#spl .sp-st span:nth-child(2){animation-delay:1.2s}#spl .sp-st span:nth-child(3){animation-delay:2.4s}
+#spl .sp-bar{width:220px;height:3px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden}#spl .sp-bar i{display:block;height:100%;width:40%;border-radius:3px;background:linear-gradient(90deg,#4DA3FF,#5BBF8A);animation:spBar 1.3s ease-in-out infinite}
+#spl .sp-dica{position:absolute;bottom:18px;font:500 11px Inter,Arial,sans-serif;color:#5f7296;letter-spacing:1px}
+@keyframes spRot{to{transform:rotate(360deg)}}@keyframes spTw{to{opacity:.85}}
+@keyframes spBl{0%,70%{opacity:0;left:68%;top:28%}75%{opacity:1}100%{opacity:.1;left:68%;top:28%}}
+@keyframes spMsg{0%{opacity:0;transform:translateY(6px)}8%,30%{opacity:1;transform:none}38%,100%{opacity:0;transform:translateY(-6px)}}
+@keyframes spBar{0%{transform:translateX(-110%)}100%{transform:translateX(280%)}}
+@media (prefers-reduced-motion:reduce){#spl *{animation-duration:0s!important;animation-iteration-count:1!important}#spl .sp-st span:first-child{opacity:1}}
+</style>
+<div class="sp-sky"></div>
+<div class="sp-rad" id="sprad"><div class="sp-sw"></div><div class="sp-bl"></div><div class="sp-orb"><div class="sp-pl">✈</div></div></div>
+<h1>PCAN<b>-</b>BR</h1><div class="sp-sub">Posto do Correio Aéreo Nacional · Brasília</div>
+<div class="sp-st"><span>Conectando ao servidor…</span><span>Carregando voos e passageiros…</span><span>Preparando o check-in…</span></div>
+<div class="sp-bar"><i></i></div><div class="sp-dica">mova o mouse ✈</div>
+<script>document.documentElement.classList.add('boot');(function(){var r=document.getElementById('sprad'),s=document.getElementById('spl');
+s.addEventListener('pointermove',function(e){var x=e.clientX/innerWidth-.5,y=e.clientY/innerHeight-.5;r.style.transform='perspective(600px) rotateX('+(-y*24)+'deg) rotateY('+(x*24)+'deg) translate('+(x*18)+'px,'+(y*18)+'px)'});
+setTimeout(function(){document.documentElement.classList.remove('boot');s.classList.add('out')},12000)})();</script></div>
+
 <header><h1><img id="lgo" alt="" hidden><svg id="lgd" width="32" height="32" viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="14" stroke="#E0B84C" stroke-width="1.5"/><circle cx="16" cy="16" r="9" stroke="#4DA3FF" stroke-width="1.5"/><path d="M16 9l2.2 5.5L24 16l-5.8 1.5L16 23l-2.2-5.5L8 16l5.8-1.5z" fill="#E0B84C"/></svg>PCAN-BR</h1>
 <nav><button data-v="dash">Dashboard</button><button data-v="voos">Voos &amp; Check-in</button><button data-v="inc">Incluir voo</button><button data-v="pls">☁ Planilhas</button><button data-v="ac">Aeronaves</button><button data-v="cad">Cadastros</button><button data-v="lx">🗑 Lixeira</button><button id="bc">⚙ Configurar</button><button id="tvb" title="Abre uma janela para a TV, com os próximos voos passando sozinhos">📺 Apresentação</button></nav>
 <b id="un"></b><span class="pill" id="lv"></span><span class="pill" id="st"></span><button class="b" id="so">Sair</button></header>
@@ -226,6 +257,10 @@ body:not([data-lv=adm]) #nvhist{display:none!important}
 .aun{flex:1;font-size:13.5px}.aun small{display:block;color:var(--mu);font-size:11px}.aui .b{white-space:nowrap}
 .aunw{border-top:1px solid var(--ln);padding-top:10px}.aufm{display:grid;grid-template-columns:90px 120px 1fr auto;gap:8px;margin:6px 0}
 .aued{margin-left:8px;font-size:11px;padding:2px 9px}body[data-lv=visualizador] .aued{display:none}
+/* editando o nome: só a tirinha do passageiro */
+#pl.solo .pc:not(.solo1){display:none}#pl.solo .pc.solo1{border-color:var(--a);box-shadow:0 0 0 2px rgba(91,191,138,.25)}
+#solob{font:700 11.5px Inter,Arial,sans-serif;letter-spacing:.4px;color:#bfe9d1;background:rgba(91,191,138,.12);border:1px dashed rgba(91,191,138,.5);border-radius:8px;padding:6px 10px;margin-bottom:8px}
+.est{letter-spacing:1px;color:#ffd23f}.r-og .est{color:inherit}
 /* mostrar/ocultar senha no acesso */
 .pwb{position:relative;display:block}.pwb input{width:100%;padding-right:46px}.pwe{position:absolute;right:4px;top:50%;transform:translateY(-50%);display:flex;align-items:center;background:transparent;border:0;color:var(--mu,#8fa0bd);font-size:18px;cursor:pointer;padding:6px 8px;border-radius:8px;line-height:1}.pwe:hover{color:#fff;background:rgba(255,255,255,.06)}.pwe.on{color:#F5D06F}
 /* cabeçalho: o botão Sair nunca sai da tela */
@@ -328,6 +363,10 @@ const PRI_T={'1':'Militares da FAB e servidores civis do COMAER, extensível aos
 const priL=fo=>{const L=PRI_F[fo];return S.pris.filter(x=>!x.del&&(!L||L.includes(String(x.cod)))).sort((a,b)=>a.ord-b.ord).map(x=>x.cod)},pri8=fo=>PRI_D[fo]||'13',priOk=(fo,c)=>{const L=PRI_F[fo];return !L||L.includes(String(c))?c:pri8(fo)},priTx=c=>PRI_T[c]?c+' · '+PRI_T[c]:c;
 const dl=v=>String(v.dest||'').toUpperCase().split(/[\s,\-–>]+/).filter(Boolean),rota=v=>[v.ori||'SBBR',...dl(v)].join('-'),ufs=v=>{const u=[...new Set(dl(v).map(c=>IC[c]).filter(Boolean))];return u.length?u:[v.uf]};
 const mov=(v,p)=>{const o=(v.ori||BASE0)==BASE0,d=(p.dest||dl(v)[0]||'')==BASE0;return o?'EMBARQUE':d?'DESEMBARQUE':'TRÂNSITO'},mvc=m=>m[0]=='E'?'e':m[0]=='D'?'d':'t',isA=p=>{if(p.au=='1')return true;if(p.au=='0')return false;const r=S.postos.find(x=>!x.del&&x.sig==p.posto&&(x.forca||'FAB')==(p.forca||'FAB'));return !!(r&&r.gen=='1')};
+/* estrelas do posto do oficial-general (FAB, Marinha, Exército) */
+const EST={FAB:{MAR:5,TB:4,MB:3,BRIG:2},MB:{ALM:5,AE:4,VA:3,CA:2},EB:{MAR:5,'GEN EX':4,'GEN DIV':3,'GEN BDA':2}};
+const estN=p=>{const f=p.forca||'FAB',sg=String(p.posto||'').trim().toUpperCase(),n=(EST[f]||{})[sg];if(n)return n;const r=S.postos.find(x=>!x.del&&x.sig==p.posto&&(x.forca||'FAB')==f);return r&&r.gen=='1'?1:0};
+const estTag=(p,curto)=>{if(!isA(p))return'';const n=estN(p);return n?'<span class="est">'+'★'.repeat(n)+'</span> '+(curto?'OF-GEN':'OFICIAL-GENERAL'):'★ AUTORIDADE'};
 const miss=(p,v)=>{const m=[];if(String(p.nome).trim().length<3)m.push('nome');if(String(p.cpf).replace(/\D/g,'').length!=11)m.push('CPF (11 dígitos)');if(p.wp===''||!(+p.wp>0))m.push('peso pax');if(p.wb===''||+p.wb<0)m.push('peso bagagem');if(p.bg===''||+p.bg<0)m.push('malas');if(dl(v).length>1&&!dl(v).includes(p.dest))m.push('destino do passageiro');return m};
 const acf=v=>{const a=S.acs.find(x=>!x.del&&x.mod==v.ac&&x.foto&&(!v.mat||!x.mat||x.mat==v.mat))||S.acs.find(x=>!x.del&&x.mod==v.ac&&x.foto);return a?a.foto:''};
 const rz=f=>new Promise(r=>{if(!f)return r('');const R=new FileReader();R.onload=()=>{const i=new Image();i.onload=()=>{const k=Math.min(1,360/i.width),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);r(c.toDataURL('image/jpeg',.6))};i.src=R.result};R.readAsDataURL(f)});
@@ -451,7 +490,7 @@ function voos(){const fo=!!S.cfg.vfOff,lo=!!S.cfg.vlOff;$('#vf').hidden=fo;$('#v
 function row(p,v,i){const d=v.st=='finalizado'||!W()?'disabled':'',ds=dl(v),ms=miss(p,v),fo=p.forca||'FAB',
  f=(k,l,t,x='',st='')=>`<label style="${st}">${l}<input data-k="${k}" type="${t}" ${x} value="${E(p[k])}" ${d}></label>`,
  sl=(k,l,o,c,st='')=>`<label style="${st}">${l}<select data-k="${k}" ${d} ${k=='pri'?`title="${E(priTx(c))}"`:''}>${o.map(a=>`<option value="${E(a)}" ${a==c?'selected':''} ${k=='pri'?`title="${E(priTx(a))}"`:''}>${E(k=='forca'?FC[a]:k=='pri'?priTx(a):a)}</option>`).join('')}</select></label>`;
- return`<div class="pc s-${p.st}${qm(p)?' hit':''}" data-id="${p.id}"><div class="pn">${i}</div><div><div class="l1">${sl('forca','Força',Object.keys(FC),fo)}${sl('posto','Posto/Grad.',['',...S.postos.filter(x=>!x.del&&(x.forca||'FAB')==fo).sort((a,b)=>a.ord-b.ord).map(x=>x.sig)],p.posto||'')}<label class="nm">Nome do passageiro<input data-k="nome" type="text" placeholder="Nome completo" value="${E(p.nome)}" ${d}></label>${f('cpf','CPF','text','inputmode=numeric maxlength=14 placeholder="000.000.000-00"')}<div class="stt2"><span class="tag ${p.st}" style="align-self:flex-start">${{fila:'Na fila',ok:'Check-in OK',faltou:'Faltou'}[p.st]}</span><span class="mv ${mvc(mov(v,p))}" style="align-self:flex-start" title="Regra: sai de ${BASE0} = EMBARQUE; destino do passageiro ${BASE0} = DESEMBARQUE">${mov(v,p)}</span>${isA(p)?'<span class="mv g" style="align-self:flex-start">★ OFICIAL-GENERAL</span>':''}${p.st=='ok'&&p.ck?`<small>POR ${E(p.op)} · ${fdt(p.ck)}</small>`:''}</div></div>
+ return`<div class="pc s-${p.st}${qm(p)?' hit':''}" data-id="${p.id}"><div class="pn">${i}</div><div><div class="l1">${sl('forca','Força',Object.keys(FC),fo)}${sl('posto','Posto/Grad.',['',...S.postos.filter(x=>!x.del&&(x.forca||'FAB')==fo).sort((a,b)=>a.ord-b.ord).map(x=>x.sig)],p.posto||'')}<label class="nm">Nome do passageiro<input data-k="nome" type="text" placeholder="Nome completo" value="${E(p.nome)}" ${d}></label>${f('cpf','CPF','text','inputmode=numeric maxlength=14 placeholder="000.000.000-00"')}<div class="stt2"><span class="tag ${p.st}" style="align-self:flex-start">${{fila:'Na fila',ok:'Check-in OK',faltou:'Faltou'}[p.st]}</span><span class="mv ${mvc(mov(v,p))}" style="align-self:flex-start" title="Regra: sai de ${BASE0} = EMBARQUE; destino do passageiro ${BASE0} = DESEMBARQUE">${mov(v,p)}</span>${isA(p)?`<span class="mv g" style="align-self:flex-start" title="${estN(p)?estN(p)+' estrelas':'autoridade incluída manualmente'}">${estTag(p)}</span>`:''}${p.st=='ok'&&p.ck?`<small>POR ${E(p.op)} · ${fdt(p.ck)}</small>`:''}</div></div>
  <div class="l2">${ds.length>1?sl('dest','Destino do pax',['',...ds],p.dest||'','width:110px'):f('dest','Destino','text','','width:96px')}${sl('pri','Prioridade (ICA 4-1)',priL(fo),priOk(fo,p.pri),'width:230px')}${f('wp','Peso pax (kg)','number','min=0 step=0.1','width:104px')}${f('wb','Peso bag. (kg)','number','min=0 step=0.1','width:104px')}<label style="width:92px">Total (kg)<div class="tt">${N((+p.wp||0)+(+p.wb||0),1)}</div></label>${f('bg','Malas','number','min=0 step=1','width:72px')}${f('mot','Motivo','text','list=ml placeholder="Motivo"','width:150px')}${f('resp','Responsável pela inscrição','text','placeholder="DIGITE QUEM FEZ A INSCRIÇÃO" autocomplete=off','width:230px')}
  <div class="ra">${p.st=='ok'?`<button class="b okb" data-a="undo" title="Check-in realizado. Clique para desfazer.">✔ CHECK-IN ${p.ck?hm(p.ck):''}</button>`:`<button class="b pr${ms.length?' dim':''}" data-a="ci" ${d?'disabled':''}>Check-in</button>`}<button class="b" data-a="lab" ${p.st=='ok'?'':'disabled'} title="Etiquetas de bagagem e embarque">🏷 Etiquetas</button><button class="b" data-a="no" ${p.st=='faltou'||d?'disabled':''}>Faltou</button><button class="b" data-a="fl" ${p.st=='fila'||d?'disabled':''}>↩ Fila</button><button class="b dg" data-a="dp" ${d}>✕</button></div></div>
  <small class="ms" ${p.st!='ok'&&ms.length&&!d?'':'hidden'}>PARA LIBERAR O CHECK-IN FALTA: ${ms.join(', ')}</small></div></div>`}
@@ -465,7 +504,7 @@ function pp(cls,html,page){$('#'+cls).innerHTML=html;$('#ps').textContent='@page
 function prt(v){const ps=S.pax.filter(p=>p.vid==v.id&&!p.del).sort(srt),o=ps.filter(p=>p.st=='ok'),fa=ps.filter(p=>p.st=='faltou').length,sw=o.reduce((s,p)=>s+(+p.wp||0),0),sb=o.reduce((s,p)=>s+(+p.wb||0),0),mb=o.reduce((s,p)=>s+(+p.bg||0),0),n=Math.max(18,ps.length),agora=new Date(),em=fd(iso(agora))+' '+agora.toTimeString().slice(0,5),
  c=(x,cl='')=>`<td class="${cl}">${x??''}</td>`,kg=x=>x===''||x==null?'':N(x,1),
  rows=Array.from({length:n},(_,i)=>{const p=ps[i];if(!p)return`<tr><td class="r-n">${i+1}</td>${'<td></td>'.repeat(10)}</tr>`;const f=p.st=='faltou',a=isA(p);
-  return`<tr class="${f?'r-ft':''}${pOrd(p.pri)<=4?' r-hi':''}"><td class="r-n">${i+1}</td>${c(`<b>${E(((p.posto||'')+' '+p.nome).trim())}</b>${a?' <span class="r-og">★ OF-GEN</span>':''}${f?' <span class="r-fl">FALTOU</span>':''}`,'r-nm')}${c(cpfF(p.cpf),'r-m')}${c(E(p.dest||dl(v)[0]||''),'r-m')}${c(E(p.pri),'r-m r-b')}${c(kg(p.wp),'r-m r-r')}${c(kg(p.wb),'r-m r-r')}${c(E(p.bg),'r-m')}${c(E(p.resp),'r-s')}${c(E(p.mot),'r-s')}${c(p.st=='ok'&&p.ck?hm(p.ck):'','r-m')}</tr>`}).join(''),
+  return`<tr class="${f?'r-ft':''}${pOrd(p.pri)<=4?' r-hi':''}"><td class="r-n">${i+1}</td>${c(`<b>${E(((p.posto||'')+' '+p.nome).trim())}</b>${a?` <span class="r-og">${estTag(p,1)}</span>`:''}${f?' <span class="r-fl">FALTOU</span>':''}`,'r-nm')}${c(cpfF(p.cpf),'r-m')}${c(E(p.dest||dl(v)[0]||''),'r-m')}${c(E(p.pri),'r-m r-b')}${c(kg(p.wp),'r-m r-r')}${c(kg(p.wb),'r-m r-r')}${c(E(p.bg),'r-m')}${c(E(p.resp),'r-s')}${c(E(p.mot),'r-s')}${c(p.st=='ok'&&p.ck?hm(p.ck):'','r-m')}</tr>`}).join(''),
  F=(l,x,cl='')=>`<div class="r-f ${cl}"><span>${l}</span><b>${x?E(x):'&nbsp;'}</b></div>`,
  AS=(l,nm)=>`<div class="r-as"><div class="r-ln"></div><b>${nm?E(nm):'&nbsp;'}</b><span>${l}</span></div>`;
  pp('pr',`<style>
@@ -507,7 +546,7 @@ ${F('MATRÍCULA',v.mat)}${F('CHEFE DO PCAN',v.chefe)}${F('CMT ANV',v.cmt)}${F('M
 <tbody class="r-sm"><tr><td colspan=5 style="text-align:right">SOMA (PASSAGEIROS COM CHECK-IN)</td><td style="text-align:right">${N(sw,1)}</td><td style="text-align:right">${N(sb,1)}</td><td style="text-align:center">${mb}</td><td colspan=3></td></tr></tbody></table>
 <div class="r-rod">${F('TOTAL DE PAX',o.length,'r-tot')}${F('PESO PAX (KG)',N(sw,1))}${F('PESO BAGAGEM (KG)',N(sb,1))}${F('PESO TOTAL (KG)',N(sw+sb,1),'r-hl')}${F('VOLUMES',mb)}${F('FALTAS',fa)}</div>
 <div class="r-ass">${AS('CHEFE DO PCAN',v.chefe)}${AS('DESPACHANTE',v.desp)}${AS('COMANDANTE DA ANV',v.cmt)}${AS('MECÂNICO DA ANV',v.mec)}<div class="r-he"><span>HORÁRIO DE EMBARQUE</span><b>${v.hemb?E(v.hemb):'____:____'}</b></div></div>
-<div class="r-nt"><span>Prioridades 1 a 4 sublinhadas · ★ OF-GEN = oficial-general · passageiros que faltaram aparecem riscados e não entram na soma.</span><span>PCAN-BR · Base Aérea de Brasília</span></div>`,'size:A4 landscape;margin:8mm 8mm 10mm;@bottom-right{content:"PÁGINA " counter(page) " DE " counter(pages);font:8px Arial;color:#555}')}
+<div class="r-nt"><span>Prioridades 1 a 4 sublinhadas · ★ OF-GEN = oficial-general (uma estrela por estrela do posto) · ★ AUTORIDADE = incluída pelo PCAN · passageiros que faltaram aparecem riscados e não entram na soma.</span><span>PCAN-BR · Base Aérea de Brasília</span></div>`,'size:A4 landscape;margin:8mm 8mm 10mm;@bottom-right{content:"PÁGINA " counter(page) " DE " counter(pages);font:8px Arial;color:#555}')}
 function lab(p){const v=S.voos.find(x=>x.id==p.vid);modal(`<h2>Etiquetas · ${E(((p.posto||'')+' '+p.nome).trim())}</h2><small>Impressora térmica Elgin L42 Pro · etiqueta ${S.cfg.lw}×${S.cfg.lh} mm (ajuste em ⚙ Configurar)</small><label>Etiquetas de bagagem<input id="lbb" type="number" min="0" value="${Math.max(1,+p.bg||1)}"></label><label>Etiquetas de embarque<input id="lbe" type="number" min="0" value="1"></label><button class="b pr" id="lbok" data-id="${p.id}">🖨 Imprimir etiquetas</button>`)}
 function lbPrint(p){const v=S.voos.find(x=>x.id==p.vid),nb=+$('#lbb').value||0,ne=+$('#lbe').value||0,nm=E(((p.posto||'')+' '+p.nome).trim()),rt=`${E(v.ori||'SBBR')} → ${E(p.dest||dl(v)[0]||'')}`,L=[];
  for(let i=1;i<=nb;i++)L.push(`<div class="lbl"><small>PCAN-BR · BAGAGEM</small><div class="n">${nm}</div><div>${fd(v.date)} · ${rt}</div><div>ANV ${E(v.ac)} ${E(v.mat)}</div><div class="v">VOLUME ${i}/${nb}</div><div>Peso bag.: ${p.wb} kg · Prior. ${E(p.pri)}</div></div>`);
@@ -1182,6 +1221,19 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-aum],.ar')
 /* ---- prioridade conforme a força (ICA 4-1), só em voos ainda não finalizados ---- */
 {let n=0;S.pax.forEach(p=>{if(p.del)return;const v=S.voos.find(x=>x.id==p.vid);if(!v||v.del||v.st=='finalizado')return;const fo=p.forca||'FAB';if(!PRI_F[fo])return;const c=priOk(fo,p.pri);if(c!=p.pri){const a=p.pri;p.pri=c;p.u=Date.now();p.d=1;n++;LOG('passageiro','Prioridade ajustada à ICA 4-1',{p,det:FC[fo]+': de '+a+' para '+c})}});S.pris.forEach(x=>{if(PRI_T[x.cod]&&!x.desc){x.desc=PRI_T[x.cod];x.u=Date.now();x.d=1;n++}});if(n){save();push();render()}}
 
+
+/* ---- editando o nome: só a tirinha daquele passageiro aparece; ao sair do nome a lista volta ao normal ---- */
+let SOLO='';
+const soloOn=inp=>{const tr=inp.closest('.pc'),pl=tr&&tr.closest('#pl');if(!pl)return;SOLO=tr.dataset.id;$$('#pl .pc.solo1').forEach(x=>x.classList.remove('solo1'));tr.classList.add('solo1');pl.classList.add('solo');
+ if(!$('#solob')){const d=document.createElement('div');d.id='solob';d.textContent='✎ EDITANDO SÓ ESTE PASSAGEIRO · saia do campo do nome para ver a lista completa';pl.prepend(d)}tr.scrollIntoView({block:'nearest'})};
+const soloOff=()=>{const pl=$('#pl');SOLO='';if(!pl||!pl.classList.contains('solo'))return;const tr=pl.querySelector('.pc.solo1'),sc=tr&&(()=>{let e=tr.parentElement;while(e&&e!=document.body){const o=getComputedStyle(e).overflowY;if((o=='auto'||o=='scroll')&&e.scrollHeight>e.clientHeight)return e;e=e.parentElement}return document.scrollingElement})();
+ const y0=tr?tr.getBoundingClientRect().top:0;pl.classList.remove('solo');tr&&tr.classList.remove('solo1');$('#solob')&&$('#solob').remove();
+ if(tr&&sc){const d=tr.getBoundingClientRect().top-y0;if(d)sc.scrollTop+=d}};
+document.addEventListener('focusin',e=>{const t=e.target;if(t.matches&&t.matches('#pl .pc [data-k=nome]'))soloOn(t);else if(SOLO)soloOff()},true);
+document.addEventListener('focusout',e=>{const t=e.target;if(!(t.matches&&t.matches('#pl .pc [data-k=nome]')))return;setTimeout(()=>{const a=document.activeElement;if(!(a&&a.matches&&a.matches('#pl .pc [data-k=nome]')))soloOff()},0)},true);
+/* + Passageiro: a linha nova já abre com o cursor no nome */
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a=addp]');if(!b||b.disabled)return;const n0=S.pax.length;setTimeout(()=>{const n=S.pax[S.pax.length-1];if(S.pax.length>n0&&n&&!n.nome){const i=$(`#pl .pc[data-id="${n.id}"] [data-k=nome]`);if(i)i.focus()}},60)},true);
+
 /* ---- F5 volta para a mesma tela: aba, voo aberto e modo (check-in, pousos, embarque) ficam guardados nesta janela ---- */
 {const K='pcanTela',gv=()=>{try{sessionStorage.setItem(K,JSON.stringify({V,VT,cur,EMv}))}catch(_){}};
  addEventListener('pagehide',gv);addEventListener('beforeunload',gv);setInterval(gv,1500);
@@ -1189,8 +1241,12 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-aum],.ar')
   if(t&&['dash','voos','inc','pls','ac','cad','lx','hist'].includes(t.V)){V=t.V;if(['ck','po','em'].includes(t.VT))VT=t.VT;if(t.cur&&S.voos.some(v=>v.id==t.cur&&!v.del))cur=t.cur;if(t.EMv)EMv=t.EMv;
    if(V!='dash'||VT!='ck')$$('nav [data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v==V));render();if(V=='voos'&&VT=='em'&&typeof ckEmbarque=='function')ckEmbarque()}}}
 
+
+/* ---- tela de abertura: some quando o painel termina de carregar ---- */
+{const sp=document.getElementById('spl'),fim=()=>{document.documentElement.classList.remove('boot');if(sp){sp.classList.add('out');setTimeout(()=>sp.remove(),500)}};setTimeout(fim,Math.max(0,700-performance.now()))}
+
 /* ---- versão do painel: aparece no acesso e avisa quando houver versão nova no site ---- */
-const PCAN_VER='2026-12-12 20:35';
+const PCAN_VER='2026-12-12 21:15';
 {const lg=$('#lg .mb');if(lg&&!$('#lgver')){const v=document.createElement('small');v.id='lgver';v.style.cssText='display:block;text-align:center;opacity:.55;margin-top:6px';v.textContent='Versão do painel: '+PCAN_VER.split(' ')[0].split('-').reverse().join('/')+' '+PCAN_VER.split(' ')[1];lg.appendChild(v)}
  $('#un')&&($('#un').title='Versão do painel: '+PCAN_VER);
  const chk=async()=>{if(!/^https?:/.test(location.protocol)||!navigator.onLine||TV&&0)return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const PCAN_VER='([^']+)'/);
