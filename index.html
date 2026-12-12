@@ -221,6 +221,11 @@ body:not([data-lv=adm]) #nvhist{display:none!important}
 .htb tr.hc-bloqueio td{background:rgba(255,93,93,.07)}.htb tr.hc-bloqueio b{color:#ff8a8a}.htb tr.hc-checkin b{color:#8ff0b6}.htb tr.hc-embarque b{color:#a9d2ff}.htb tr.hc-autorizacao b{color:#ffd08a}
 @media(max-width:800px){.htb thead{display:none}.htb tr{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;padding:6px 10px;border-bottom:1px solid var(--ln)}.htb td{border:0;padding:0}.htb td:nth-child(n+3){grid-column:2}}
 #nvver{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:80;display:flex;gap:12px;align-items:center;background:#123a26;border:1px solid #36d07c;color:#c8f5d9;padding:10px 14px;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.45);font-size:14px}
+/* autoridades: incluir e excluir */
+.aul{display:flex;flex-direction:column;gap:6px;margin:12px 0;max-height:46vh;overflow:auto}.aui{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--ln);border-radius:10px}.aui.on{border-color:#d62f2f;background:rgba(214,47,47,.08)}
+.aun{flex:1;font-size:13.5px}.aun small{display:block;color:var(--mu);font-size:11px}.aui .b{white-space:nowrap}
+.aunw{border-top:1px solid var(--ln);padding-top:10px}.aufm{display:grid;grid-template-columns:90px 120px 1fr auto;gap:8px;margin:6px 0}
+.aued{margin-left:8px;font-size:11px;padding:2px 9px}body[data-lv=visualizador] .aued{display:none}
 /* mostrar/ocultar senha no acesso */
 .pwb{position:relative;display:block}.pwb input{width:100%;padding-right:46px}.pwe{position:absolute;right:4px;top:50%;transform:translateY(-50%);display:flex;align-items:center;background:transparent;border:0;color:var(--mu,#8fa0bd);font-size:18px;cursor:pointer;padding:6px 8px;border-radius:8px;line-height:1}.pwe:hover{color:#fff;background:rgba(255,255,255,.06)}.pwe.on{color:#F5D06F}
 /* cabeçalho: o botão Sair nunca sai da tela */
@@ -319,7 +324,7 @@ const FC={FAB:'FAB',MB:'MARINHA',EB:'EXÉRCITO',FA:'FORÇAS AUXILIARES',CIV:'CIV
 /* Exército, Marinha e Forças Auxiliares: prioridade a partir da 8 */
 const f8=f=>['MB','EB','FA'].includes(f),priL=fo=>S.pris.filter(x=>!x.del&&(!f8(fo)||+x.ord>=8)).sort((a,b)=>a.ord-b.ord).map(x=>x.cod),pri8=fo=>f8(fo)?'8':'13';
 const dl=v=>String(v.dest||'').toUpperCase().split(/[\s,\-–>]+/).filter(Boolean),rota=v=>[v.ori||'SBBR',...dl(v)].join('-'),ufs=v=>{const u=[...new Set(dl(v).map(c=>IC[c]).filter(Boolean))];return u.length?u:[v.uf]};
-const mov=(v,p)=>{const o=(v.ori||BASE0)==BASE0,d=(p.dest||dl(v)[0]||'')==BASE0;return o?'EMBARQUE':d?'DESEMBARQUE':'TRÂNSITO'},mvc=m=>m[0]=='E'?'e':m[0]=='D'?'d':'t',isA=p=>{const r=S.postos.find(x=>!x.del&&x.sig==p.posto&&(x.forca||'FAB')==(p.forca||'FAB'));return !!(r&&r.gen=='1')};
+const mov=(v,p)=>{const o=(v.ori||BASE0)==BASE0,d=(p.dest||dl(v)[0]||'')==BASE0;return o?'EMBARQUE':d?'DESEMBARQUE':'TRÂNSITO'},mvc=m=>m[0]=='E'?'e':m[0]=='D'?'d':'t',isA=p=>{if(p.au=='1')return true;if(p.au=='0')return false;const r=S.postos.find(x=>!x.del&&x.sig==p.posto&&(x.forca||'FAB')==(p.forca||'FAB'));return !!(r&&r.gen=='1')};
 const miss=(p,v)=>{const m=[];if(String(p.nome).trim().length<3)m.push('nome');if(String(p.cpf).replace(/\D/g,'').length!=11)m.push('CPF (11 dígitos)');if(p.wp===''||!(+p.wp>0))m.push('peso pax');if(p.wb===''||+p.wb<0)m.push('peso bagagem');if(p.bg===''||+p.bg<0)m.push('malas');if(dl(v).length>1&&!dl(v).includes(p.dest))m.push('destino do passageiro');return m};
 const acf=v=>{const a=S.acs.find(x=>!x.del&&x.mod==v.ac&&x.foto&&(!v.mat||!x.mat||x.mat==v.mat))||S.acs.find(x=>!x.del&&x.mod==v.ac&&x.foto);return a?a.foto:''};
 const rz=f=>new Promise(r=>{if(!f)return r('');const R=new FileReader();R.onload=()=>{const i=new Image();i.onload=()=>{const k=Math.min(1,360/i.width),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);r(c.toDataURL('image/jpeg',.6))};i.src=R.result};R.readAsDataURL(f)});
@@ -418,7 +423,7 @@ function dash(){const r=rng(),pr=r.map(s=>s.length==4?s:(s.slice(0,4)-1)+s.slice
  const TD=iso(new Date()),hk=v=>v.date+' '+(v.dec||v.pou||v.cha||'99:99'),
  AU=S.voos.filter(v=>!v.del&&(!F.ac||v.ac==F.ac)).map(v=>({v,L:S.pax.filter(p=>p.vid==v.id&&!p.del&&p.st!='faltou'&&isA(p)&&(!S.cfg.auf||mvc(mov(v,p))==S.cfg.auf)).sort(srt)})).filter(x=>x.L.length),
  AU2=[...AU.filter(x=>x.v.date>=TD).sort((x,y)=>hk(x.v).localeCompare(hk(y.v))),...AU.filter(x=>x.v.date<TD).sort((x,y)=>hk(y.v).localeCompare(hk(x.v)))].slice(0,8);
- h+=`<div class="p w3"><h3>Autoridades em voo <span>OFICIAIS-GENERAIS · ${AU.length} voo(s)</span></h3><div class="auf"><small><b class="mv e">EMBARQUE</b> sai de ${BASE0} &nbsp;·&nbsp; <b class="mv d">DESEMBARQUE</b> chega a ${BASE0}</small><span>${[['','Todos'],['e','Embarque'],['d','Desembarque']].map(([k,t])=>`<button class="b ${(S.cfg.auf||'')==k?'pr':''}" data-auf="${k}">${t}</button>`).join('')}</span></div><div class="ars">${AU2.map(({v,L})=>`<div class="ar"><div class="ah"><b>${E(v.ac)} ${E(rota(v))}</b><span>${fd(v.date).slice(0,5)} ${E(v.dec||v.pou||'')}</span><span class="autb">AUTORIDADE</span></div>${L.map(p=>{const m=mov(v,p);return`<div class="an2"><span class="mv ${mvc(m)}">${m}</span> ${E(((p.posto||'')+' '+p.nome).trim())} <small>PRIOR. ${E(p.pri)} · ${p.st=='ok'?'✔ CHECK-IN':'NA FILA'}</small></div>`}).join('')}</div>`).join('')||'<p class="mu">Nenhum oficial-general inscrito. Em Cadastros › Postos você define quais postos são oficiais-generais.</p>'}</div></div>`;
+ h+=`<div class="p w3"><h3>Autoridades em voo <span>${AU.length} voo(s)<button class="b aued" data-aum="">✎ Incluir / excluir</button></span></h3><div class="auf"><small><b class="mv e">EMBARQUE</b> sai de ${BASE0} &nbsp;·&nbsp; <b class="mv d">DESEMBARQUE</b> chega a ${BASE0}</small><span>${[['','Todos'],['e','Embarque'],['d','Desembarque']].map(([k,t])=>`<button class="b ${(S.cfg.auf||'')==k?'pr':''}" data-auf="${k}">${t}</button>`).join('')}</span></div><div class="ars">${AU2.map(({v,L})=>`<div class="ar" data-auv="${v.id}" title="Clique para incluir ou excluir autoridades deste voo"><div class="ah"><b>${E(v.ac)} ${E(rota(v))}</b><span>${fd(v.date).slice(0,5)} ${E(v.dec||v.pou||'')}</span><span class="autb">AUTORIDADE</span></div>${L.map(p=>{const m=mov(v,p);return`<div class="an2"><span class="mv ${mvc(m)}">${m}</span> ${E(((p.posto||'')+' '+p.nome).trim())} <small>PRIOR. ${E(p.pri)} · ${p.st=='ok'?'✔ CHECK-IN':'NA FILA'}</small></div>`}).join('')}</div>`).join('')||'<p class="mu">Nenhuma autoridade nos voos. Clique em ✎ Incluir / excluir para marcar uma autoridade.</p>'}</div></div>`;
  const uc={};A.forEach(o=>ufs(o.v).forEach(u=>(uc[u]??=new Set()).add(o.v.id)));const ua={};A.forEach(o=>{const u=IC[o.v.ori];if(u&&dl(o.v).includes(BASE0))(ua[u]??=new Set()).add(o.v.id)});const um=Math.max(1,...Object.values(uc).map(s=>s.size));
  h+=`<div class="p w9"><h3>Voos por UF <span>0 → ${um} voos · ✈ amarelo: saída de BSB · ✈ azul: chegada</span></h3><svg class="ch mapr" viewBox="-70 -55 960 950" preserveAspectRatio="xMidYMid meet">${brMap(uc,um,ua,{k:1.35,id:'d'})}</svg></div>`;
  const BASE='SBBR',td=iso(new Date()),AV=S.voos.filter(v=>!v.del&&(!F.ac||v.ac==F.ac)),
@@ -1138,8 +1143,39 @@ function hist(){const box=$('#hist');if(!box)return;
 
 document.addEventListener('click',e=>{const b=e.target.closest('[data-auf]');if(!b)return;S.cfg.auf=b.dataset.auf;save();dash()});
 
+
+/* ---- autoridades em voo: incluir ou excluir manualmente (p.au='1' inclui, p.au='0' exclui, vazio = pelo posto) ---- */
+HCAT.autoridade='Autoridades';
+const auPosto=p=>{const r=S.postos.find(x=>!x.del&&x.sig==p.posto&&(x.forca||'FAB')==(p.forca||'FAB'));return !!(r&&r.gen=='1')};
+const auPode=ok=>{const u=U();if(!u||u.l=='visualizador')return alert('Seu perfil é somente leitura.');if(u.l=='servico'&&!(SVaut&&Date.now()-SVaut.t<10*60e3))return svSup('alterar as autoridades do voo',ok);ok()};
+let AUv='';
+function auMgr(vid){const TD=iso(new Date()),lim=iso(new Date(Date.now()-30*864e5));
+ const VV=S.voos.filter(v=>!v.del&&(v.date>=lim||v.id==vid)).sort((a,b)=>(a.date>=TD)-(b.date>=TD)||(a.date>=TD?(a.date+(a.dec||a.pou||'')).localeCompare(b.date+(b.dec||b.pou||'')):(b.date+(b.dec||b.pou||'')).localeCompare(a.date+(a.dec||a.pou||''))));
+ if(!VV.length)return alert('Não há voos cadastrados. Inclua o voo primeiro em Incluir voo.');
+ AUv=vid&&VV.some(v=>v.id==vid)?vid:(VV.find(v=>v.date>=TD)||VV[0]).id;
+ const v=S.voos.find(x=>x.id==AUv),L=S.pax.filter(p=>p.vid==v.id&&!p.del&&p.st!='faltou').sort(srt);
+ const PS=[...new Set(S.postos.filter(x=>!x.del).sort((a,b)=>(b.gen=='1')-(a.gen=='1')||(+a.ord||99)-(+b.ord||99)).map(x=>x.sig))];
+ modal(`<h2>★ Autoridades do voo</h2><small class="mu">Marque quem é autoridade neste voo. Oficiais-generais já vêm marcados pelo posto; aqui você pode incluir outra pessoa ou tirar alguém.</small>
+ <label style="margin-top:10px">Voo<select id="auvs">${VV.map(x=>`<option value="${x.id}" ${x.id==AUv?'selected':''}>${fd(x.date).slice(0,5)} ${E(x.dec||x.pou||'')} · ${E(x.ac)} · ${E(rota(x))}</option>`).join('')}</select></label>
+ <div class="aul">${L.map(p=>{const a=isA(p),m=mov(v,p),o=p.au=='1'?'incluída manualmente':p.au=='0'?'retirada manualmente':auPosto(p)?'pelo posto':'';
+  return`<div class="aui ${a?'on':''}"><span class="mv ${mvc(m)}">${m}</span><span class="aun">${E(((p.posto||'')+' '+p.nome).trim()||'(sem nome)')}${o?`<small>${o}</small>`:''}</span>
+  <button class="b ${a?'dg':'pr'}" data-aut="${p.id}">${a?'✕ Excluir autoridade':'★ Incluir como autoridade'}</button></div>`}).join('')||'<p class="mu">Nenhum passageiro neste voo ainda.</p>'}</div>
+ <div class="aunw"><b>Incluir autoridade que ainda não está no voo</b><div class="aufm"><select id="aunf">${['FAB','EB','MB','CIV','OUTRO'].map(f=>`<option>${f}</option>`).join('')}</select>
+ <input id="aunp" list="aunpl" placeholder="Posto (ex.: TB)"><datalist id="aunpl">${PS.map(x=>`<option value="${E(x)}">`).join('')}</datalist><input id="aunn" placeholder="Nome da autoridade">
+ <button class="b pr" id="auadd">+ Incluir</button></div><small class="mu">Entra no voo como passageiro <b>na fila</b>; CPF, pesos e destino são completados no check-in.</small></div>
+ <div style="text-align:right;margin-top:10px"><button class="b" id="aufc">Fechar</button></div>`,'big2');
+ $('#auvs').onchange=e=>auMgr(e.target.value);$('#aufc').onclick=()=>{$('#md').hidden=true;render()};
+ $$('[data-aut]').forEach(b=>b.onclick=()=>auPode(()=>{const p=S.pax.find(x=>x.id==b.dataset.aut);if(!p)return;const era=isA(p);
+  if(era&&!confirm('Excluir '+((p.posto||'')+' '+p.nome).trim()+' das autoridades deste voo?\n\nO passageiro continua no voo; só deixa de aparecer como autoridade.'))return auMgr(AUv);
+  p.au=era?(auPosto(p)?'0':''):(auPosto(p)?'':'1');p.u=Date.now();p.d=1;
+  LOG('autoridade',era?'Excluiu das autoridades':'Incluiu como autoridade',{p});save();push();auMgr(AUv)}));
+ $('#auadd').onclick=()=>auPode(()=>{const nm=$('#aunn').value.trim().toUpperCase(),po=$('#aunp').value.trim().toUpperCase();if(nm.length<3)return alert('Digite o nome da autoridade.');
+  const p={id:rid('p'),vid:v.id,posto:po,forca:$('#aunf').value,nome:nm,cpf:'',dest:dl(v)[0]||'',wp:'',wb:'',bg:'',pri:S.pris.filter(x=>!x.del).sort((x,y)=>x.ord-y.ord)[0]?.cod||'1',mot:'SERVIÇO',resp:'PCAN-BR',st:'fila',ck:'',op:'',u:Date.now(),d:1};
+  p.au=auPosto(p)?'':'1';S.pax.push(p);LOG('autoridade','Incluiu autoridade nova no voo',{p,det:'entrou na fila do check-in'});save();push();auMgr(AUv)})}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-aum],.ar');if(!b||e.target.closest('[data-auf]'))return;if(!$('#dash')||!$('#dash').contains(b))return;auMgr(b.dataset.aum||b.dataset.auv||'')});
+
 /* ---- versão do painel: aparece no acesso e avisa quando houver versão nova no site ---- */
-const PCAN_VER='2026-12-12 19:10';
+const PCAN_VER='2026-12-12 19:30';
 {const lg=$('#lg .mb');if(lg&&!$('#lgver')){const v=document.createElement('small');v.id='lgver';v.style.cssText='display:block;text-align:center;opacity:.55;margin-top:6px';v.textContent='Versão do painel: '+PCAN_VER.split(' ')[0].split('-').reverse().join('/')+' '+PCAN_VER.split(' ')[1];lg.appendChild(v)}
  $('#un')&&($('#un').title='Versão do painel: '+PCAN_VER);
  const chk=async()=>{if(!/^https?:/.test(location.protocol)||!navigator.onLine||TV&&0)return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const PCAN_VER='([^']+)'/);
