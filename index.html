@@ -208,7 +208,20 @@ header h1{white-space:nowrap}nav{gap:3px}nav button{padding:7px 9px}
 <label>Passageiro<input data-f="n" placeholder="Nome"></label><label>CPF<input data-f="c" placeholder="000.000.000-00"></label><button class="b" id="fc">Limpar</button><button class="b" id="kvis" title="Mostrar ou ocultar os KPIs"></button><button class="b" id="kpos" title="Posição dos KPIs"></button></div>
 <main><div id="dash"></div><div id="voos" hidden><div id="vtab"><button class="b pr" data-vt="ck">Check-in</button><button class="b" data-vt="po">Incluir pousos</button><span class="vbr"></span><button class="b" id="vlt" title="Ocultar ou mostrar o painel com a lista de voos"></button><button class="b" id="vft" style="margin-left:auto"></button></div><div id="vck"><div id="vrs" hidden title="Mostrar o painel de voos"></div><div id="vw"><div id="vf"><select data-vf="st" class="s2"><option value="">Todas situações</option><option value="aberto">Abertos</option><option value="finalizado">Finalizados</option></select><input type="date" data-vf="from" title="De"><input type="date" data-vf="to" title="Até"><select data-vf="ac" class="s2"></select><input data-vf="q" class="s2" placeholder="Passageiro (nome ou CPF)…"><button class="b pr" id="vfb">Filtrar</button><button class="b" id="vfc">Limpar</button></div><small id="vn"></small><div id="vl"></div></div><div class="p" id="vd"></div></div><div id="vpo" class="p" hidden></div></div><div id="inc" hidden><div class="p" id="if"></div><div class="p" id="iu"></div></div><div id="pls" hidden></div><div id="ac" hidden></div><div id="cad" hidden></div><div id="lx" hidden></div></main>
 <input id="upf" type="file" accept=".csv,.xlsx,.xls" hidden><div id="tp"></div><div id="md" hidden></div><div id="lg"><div class="mb"><h2 style="text-align:center">PCAN-BR · Acesso</h2><label>Usuário<select id="lgu"></select></label><label>Senha<span class="pwb"><input id="lgp" type="password" data-nu><button type="button" class="pwe" id="lgeye" title="Mostrar a senha" aria-label="Mostrar a senha"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></span></label><button class="b pr" id="lgb">Entrar</button><small id="lge" style="color:#f2a1a8"></small><small>Primeiro acesso: Administrador / senha <b>admin</b> (altere em Incluir voo › Usuários).</small></div></div><div id="pr"></div><div id="lb"></div>
-<style>/* mostrar/ocultar senha no acesso */
+<style>/* autoridades em voo: tarja vermelha piscando e filtro */
+.autb{background:#d62f2f;color:#fff;font:700 11px Inter,Arial,sans-serif;letter-spacing:.6px;padding:3px 9px;border-radius:999px;animation:autb 1.1s steps(2,jump-none) infinite;white-space:nowrap}@keyframes autb{0%{opacity:1;box-shadow:0 0 0 0 rgba(214,47,47,.7)}50%{opacity:.35;box-shadow:0 0 10px 2px rgba(214,47,47,.5)}}
+.auf{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}.auf span{display:flex;gap:4px}.auf .b{padding:3px 10px;font-size:11.5px;min-height:0}
+.ar{cursor:default}
+/* histórico */
+body:not([data-lv=adm]) #nvhist{display:none!important}
+#hist .hfl{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin:12px 0 8px;align-items:end}#hist .hfl label{display:flex;flex-direction:column;font-size:12px;color:var(--mu)}#hist .hfl input,#hist .hfl select{width:100%}
+.hres{font-size:13px;color:var(--mu);margin-bottom:6px}.hdia{margin:18px 0 8px;font-size:16px;text-transform:capitalize;border-bottom:1px solid var(--ln);padding-bottom:6px}.hdia small{color:var(--mu);font-weight:400;text-transform:none}
+.hgr{margin:0 0 12px;border:1px solid var(--ln);border-radius:12px;overflow:hidden}.hgt{padding:8px 12px;background:rgba(255,255,255,.04);font-weight:700;font-size:13.5px;color:#F5D06F}
+.htb{width:100%;border-collapse:collapse;font-size:13px}.htb th{text-align:left;font-weight:600;color:var(--mu);padding:6px 10px;border-bottom:1px solid var(--ln);font-size:11.5px}.htb td{padding:6px 10px;border-bottom:1px solid rgba(255,255,255,.05);vertical-align:top}.htb td small{display:block;color:var(--mu)}.htb .hh{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--mu)}.htb .hdt{color:#c9d3e6;font-size:12.5px}
+.htb tr.hc-bloqueio td{background:rgba(255,93,93,.07)}.htb tr.hc-bloqueio b{color:#ff8a8a}.htb tr.hc-checkin b{color:#8ff0b6}.htb tr.hc-embarque b{color:#a9d2ff}.htb tr.hc-autorizacao b{color:#ffd08a}
+@media(max-width:800px){.htb thead{display:none}.htb tr{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;padding:6px 10px;border-bottom:1px solid var(--ln)}.htb td{border:0;padding:0}.htb td:nth-child(n+3){grid-column:2}}
+#nvver{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:80;display:flex;gap:12px;align-items:center;background:#123a26;border:1px solid #36d07c;color:#c8f5d9;padding:10px 14px;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.45);font-size:14px}
+/* mostrar/ocultar senha no acesso */
 .pwb{position:relative;display:block}.pwb input{width:100%;padding-right:46px}.pwe{position:absolute;right:4px;top:50%;transform:translateY(-50%);display:flex;align-items:center;background:transparent;border:0;color:var(--mu,#8fa0bd);font-size:18px;cursor:pointer;padding:6px 8px;border-radius:8px;line-height:1}.pwe:hover{color:#fff;background:rgba(255,255,255,.06)}.pwe.on{color:#F5D06F}
 /* cabeçalho: o botão Sair nunca sai da tela */
 header{display:flex;align-items:center;gap:10px}header nav{flex:1 1 auto;min-width:0;display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}header nav::-webkit-scrollbar{display:none}header nav button{flex-shrink:0;white-space:nowrap}header #un,header .pill,header #svpill,header #so{flex-shrink:0}
@@ -321,7 +334,7 @@ const relaNome=v=>{if(!v.date||!v.ac)return'';const L=[v.ori||'SBBR',...String(v
 /* ---------- dados ---------- */
 let S=JSON.parse(localStorage.getItem('pcan')||'null'),V='dash',cur=null,F={d:'',from:'',to:'',m:'',ac:'',n:'',c:''};
 if(!S){S={voos:[],pax:[],cfg:{url:'',meta:250,seed2:1},users:[],acs:[]}}
-S.cfg.lw||(S.cfg.lw=100,S.cfg.lh=50);['users','postos','pris','acs'].forEach(k=>S[k]||(S[k]=[]));
+S.cfg.lw||(S.cfg.lw=100,S.cfg.lh=50);['users','postos','pris','acs','logs'].forEach(k=>S[k]||(S[k]=[]));
 /* troca a base de exemplo antiga (72 voos) pela base enxuta com aeronaves da FAB */
 S.cfg.seed2=1;/* voos e passageiros de exemplo removidos: só ficam os voos reais */S.voos=S.voos.filter(x=>!x.demo);S.pax=S.pax.filter(x=>!x.demo);
 if(!S.users.length)S.users=[{id:'adm0',n:'Administrador',l:'adm',pw:H('admin'),u:1,d:1}];
@@ -350,7 +363,7 @@ function seed(){let s=11;const r=()=>(s=s*16807%2147483647)/2147483647,T=new Dat
 function save(){localStorage.setItem('pcan',JSON.stringify(S))}
 const up=(o,r=1,ms)=>{o.u=Date.now();o.d=1;save();r&&render();push(ms)};
 /* ---------- sincronização (Google Apps Script) ---------- */
-const KS=['voos','pax','users','postos','pris','acs'];let tm;const push=(ms=300)=>{clearTimeout(tm);tm=setTimeout(sync,ms)};const clean=o=>{const c={...o};delete c.d;delete c.demo;return c};
+const KS=['voos','pax','users','postos','pris','acs','logs'];let tm;const push=(ms=300)=>{clearTimeout(tm);tm=setTimeout(sync,ms)};const clean=o=>{const c={...o};delete c.d;delete c.demo;return c};
 function stat(k){const n=KS.reduce((s,x)=>s+S[x].filter(y=>y.d&&!y.demo).length,0),e=$('#st');
  if(!S.cfg.url){e.className='pill';e.textContent='Local · sem planilha'}else if(!navigator.onLine||k=='err'){e.className='pill off';e.textContent='Offline · '+n+' pendente(s)'}else{e.className='pill ok';e.textContent=n?'Sincronizando…':'● Sincronizado'}}
 /* atualização vinda de outro aparelho: não atrapalha quem está digitando ou clicando, e mantém a rolagem */
@@ -403,9 +416,9 @@ function dash(){const r=rng(),pr=r.map(s=>s.length==4?s:(s.slice(0,4)-1)+s.slice
  const pc=A.length/(+S.cfg.meta||1)*100;
  kp+=`<div class="p k" style="--g:#5BBF8A"><small>% da meta · ${N(S.cfg.meta)} pax</small><div class="num big" data-n="${pc}" data-s="%">0</div><div class="dl mu">${N(A.length)} de ${N(S.cfg.meta)}</div><svg class="gz" viewBox="0 0 100 58"><path d="M10 50A40 40 0 0 1 90 50" pathLength="100" stroke="rgba(255,255,255,.1)" stroke-width="9" fill="none" stroke-linecap="round"/><path class="ga" d="M10 50A40 40 0 0 1 90 50" pathLength="100" style="--v:${Math.min(pc,100)}" stroke="#5BBF8A" stroke-width="9" fill="none" stroke-linecap="round"/></svg></div>`;
  const TD=iso(new Date()),hk=v=>v.date+' '+(v.dec||v.pou||v.cha||'99:99'),
- AU=S.voos.filter(v=>!v.del&&(!F.ac||v.ac==F.ac)).map(v=>({v,L:S.pax.filter(p=>p.vid==v.id&&!p.del&&p.st!='faltou'&&isA(p)).sort(srt)})).filter(x=>x.L.length),
+ AU=S.voos.filter(v=>!v.del&&(!F.ac||v.ac==F.ac)).map(v=>({v,L:S.pax.filter(p=>p.vid==v.id&&!p.del&&p.st!='faltou'&&isA(p)&&(!S.cfg.auf||mvc(mov(v,p))==S.cfg.auf)).sort(srt)})).filter(x=>x.L.length),
  AU2=[...AU.filter(x=>x.v.date>=TD).sort((x,y)=>hk(x.v).localeCompare(hk(y.v))),...AU.filter(x=>x.v.date<TD).sort((x,y)=>hk(y.v).localeCompare(hk(x.v)))].slice(0,8);
- h+=`<div class="p w3"><h3>Autoridades em voo <span>OFICIAIS-GENERAIS · ${AU.length} voo(s)</span></h3><small style="margin-bottom:8px"><b class="mv e">EMBARQUE</b> sai de ${BASE0} &nbsp;·&nbsp; <b class="mv d">DESEMBARQUE</b> chega a ${BASE0}</small><div class="ars">${AU2.map(({v,L})=>`<div class="ar" data-bi="${v.id}" title="Clique para ver o voo"><div class="ah"><b>${E(v.ac)} ${E(rota(v))}</b><span>${fd(v.date).slice(0,5)} ${E(v.dec||v.pou||'')}</span><span class="tag ${v.st}">${v.st}</span></div>${L.map(p=>{const m=mov(v,p);return`<div class="an2"><span class="mv ${mvc(m)}">${m}</span> ${E(((p.posto||'')+' '+p.nome).trim())} <small>PRIOR. ${E(p.pri)} · ${p.st=='ok'?'✔ CHECK-IN':'NA FILA'}</small></div>`}).join('')}</div>`).join('')||'<p class="mu">Nenhum oficial-general inscrito. Em Cadastros › Postos você define quais postos são oficiais-generais.</p>'}</div></div>`;
+ h+=`<div class="p w3"><h3>Autoridades em voo <span>OFICIAIS-GENERAIS · ${AU.length} voo(s)</span></h3><div class="auf"><small><b class="mv e">EMBARQUE</b> sai de ${BASE0} &nbsp;·&nbsp; <b class="mv d">DESEMBARQUE</b> chega a ${BASE0}</small><span>${[['','Todos'],['e','Embarque'],['d','Desembarque']].map(([k,t])=>`<button class="b ${(S.cfg.auf||'')==k?'pr':''}" data-auf="${k}">${t}</button>`).join('')}</span></div><div class="ars">${AU2.map(({v,L})=>`<div class="ar"><div class="ah"><b>${E(v.ac)} ${E(rota(v))}</b><span>${fd(v.date).slice(0,5)} ${E(v.dec||v.pou||'')}</span><span class="autb">AUTORIDADE</span></div>${L.map(p=>{const m=mov(v,p);return`<div class="an2"><span class="mv ${mvc(m)}">${m}</span> ${E(((p.posto||'')+' '+p.nome).trim())} <small>PRIOR. ${E(p.pri)} · ${p.st=='ok'?'✔ CHECK-IN':'NA FILA'}</small></div>`}).join('')}</div>`).join('')||'<p class="mu">Nenhum oficial-general inscrito. Em Cadastros › Postos você define quais postos são oficiais-generais.</p>'}</div></div>`;
  const uc={};A.forEach(o=>ufs(o.v).forEach(u=>(uc[u]??=new Set()).add(o.v.id)));const ua={};A.forEach(o=>{const u=IC[o.v.ori];if(u&&dl(o.v).includes(BASE0))(ua[u]??=new Set()).add(o.v.id)});const um=Math.max(1,...Object.values(uc).map(s=>s.size));
  h+=`<div class="p w9"><h3>Voos por UF <span>0 → ${um} voos · ✈ amarelo: saída de BSB · ✈ azul: chegada</span></h3><svg class="ch mapr" viewBox="-70 -55 960 950" preserveAspectRatio="xMidYMid meet">${brMap(uc,um,ua,{k:1.35,id:'d'})}</svg></div>`;
  const BASE='SBBR',td=iso(new Date()),AV=S.voos.filter(v=>!v.del&&(!F.ac||v.ac==F.ac)),
@@ -1022,4 +1035,114 @@ if(TV){const ov=document.createElement('div');ov.id='tvfs';ov.innerHTML='<div>�
 const PW_EYE='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',PW_OFF='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 5.1A10.9 10.9 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.2M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
 {const eye=$('#lgeye'),pw=$('#lgp');if(eye&&pw){eye.onclick=e=>{e.preventDefault();const m=pw.type=='password';pw.type=m?'text':'password';eye.classList.toggle('on',m);eye.innerHTML=m?PW_OFF:PW_EYE;eye.title=eye.ariaLabel=m?'Ocultar a senha':'Mostrar a senha';pw.focus()};
  const hide=()=>{pw.type='password';eye.classList.remove('on');eye.innerHTML=PW_EYE;eye.title='Mostrar a senha'};$('#lgb').addEventListener('click',hide);pw.addEventListener('keydown',e=>{if(e.key=='Enter')setTimeout(hide,0)})}}
+
+
+/* =====================================================================
+   HISTÓRICO (só administrador): quem fez o quê, em qual voo e a que horas.
+   Cada registro vai para o banco (aba "logs") e aparece em todos os aparelhos.
+   ===================================================================== */
+S.logs||(S.logs=[]);
+{const lim=iso(new Date(Date.now()-60*864e5));S.logs=S.logs.filter(l=>String(l.t).slice(0,10)>=lim||l.d)}   /* neste aparelho: últimos 60 dias */
+const HCAT={checkin:'Check-in',embarque:'Embarque',bloqueio:'Bloqueios',passageiro:'Passageiros',voo:'Voos',impressao:'Impressões e cartões',servico:'Serviço e acesso',usuarios:'Usuários',autorizacao:'Autorizações'};
+const hNome=p=>p?((p.posto?p.posto+' ':'')+(p.nome||'(sem nome)')).trim():'';
+const hVoo=v=>v?`${v.ac}${v.mat?' '+v.mat:''} · ${rota(v)} · ${fd(v.date)} ${v.dec||''}`.trim():'';
+function LOG(cat,acao,o={}){try{const u=U(),p=o.p||null,v=o.v||(p?S.voos.find(x=>x.id==p.vid):null);
+ S.logs.push({id:rid('l'),t:ts(),u:Date.now(),cat,acao,por:typeof opN=='function'?opN():(u?u.n:''),usr:u?u.n:'',lv:u?u.l:'',vid:v?v.id:'',voo:hVoo(v),pid:p?p.id:'',pax:hNome(p),det:o.det||'',d:1});save();push(800)}catch(err){console.error(err)}}
+const hMask=c=>{const d=String(c||'').replace(/\D/g,'');return d.length==11?'***.***.'+d.slice(6,9)+'-'+d.slice(9):String(c||'')};
+
+/* ---- ações dos botões do voo e do passageiro: compara antes e depois ---- */
+let HB=null;
+document.addEventListener('click',e=>{const el=e.target.closest('[data-a],#nok,#eok,#lbok,#uadd');if(!el||el.disabled){HB=null;return}
+ const a=el.dataset.a||el.id,tr=el.closest('.pc'),p=tr&&S.pax.find(x=>x.id==tr.dataset.id),v=S.voos.find(x=>x.id==cur);
+ HB={a,p:p&&JSON.stringify(p),pid:p&&p.id,v:v&&JSON.stringify(v),vid:v&&v.id,nv:S.voos.length,np:S.pax.length,nu:S.users.length,lb:a=='lbok'?{b:+($('#lbb')||{}).value||0,e:+($('#lbe')||{}).value||0}:null,lbid:a=='lbok'?el.dataset.id:''}},true);
+document.addEventListener('click',()=>{const h=HB;HB=null;if(!h)return;setTimeout(()=>{
+ const p=h.pid&&S.pax.find(x=>x.id==h.pid),v=h.vid&&S.voos.find(x=>x.id==h.vid),P0=h.p?JSON.parse(h.p):{},V0=h.v?JSON.parse(h.v):{},a=h.a;
+ const sup=SVaut&&Date.now()-SVaut.t<20000?' · autorizado por '+SVaut.n:'';
+ if(a=='ci'&&p&&P0.st!='ok'&&p.st=='ok')LOG('checkin','Check-in',{p,det:`destino ${ckCid(p.dest||dl(v||{})[0]||'')} · pax ${p.wp||0} kg · bag ${p.wb||0} kg · ${p.bg||0} volume(s)`});
+ if(a=='undo'&&p&&P0.st=='ok'&&p.st!='ok')LOG('checkin','Desfez check-in',{p,det:'check-in feito às '+String(P0.ck||'').slice(11,16)+sup});
+ if(a=='no'&&p&&P0.st!='faltou'&&p.st=='faltou')LOG('passageiro','Marcou falta',{p});
+ if(a=='fl'&&p&&P0.st!=p.st&&p.st=='fila')LOG('passageiro','Voltou para a fila',{p,det:'antes: '+(P0.st=='ok'?'check-in':P0.st)+sup});
+ if(a=='dp'&&p&&!P0.del&&p.del)LOG('passageiro','Excluiu passageiro',{p,det:sup.replace(' · ','')});
+ if(a=='addp'&&S.pax.length>h.np)LOG('passageiro','Incluiu passageiro (linha nova)',{v:S.voos.find(x=>x.id==S.pax[S.pax.length-1].vid),det:sup.replace(' · ','')});
+ if(a=='ini'&&v&&!V0.ck&&v.ck)LOG('voo','Iniciou o check-in',{v});
+ if(a=='fin'&&v&&V0.st!='finalizado'&&v.st=='finalizado')LOG('voo','Finalizou o voo',{v,det:S.pax.filter(x=>x.vid==v.id&&!x.del&&x.st=='ok').length+' com check-in'+sup});
+ if(a=='reo'&&v&&V0.st!=v.st&&v.st=='aberto')LOG('voo','Reabriu o voo',{v,det:sup.replace(' · ','')});
+ if(a=='delv'&&v&&!V0.del&&v.del)LOG('voo','Enviou o voo à lixeira',{v,det:sup.replace(' · ','')});
+ if(a=='eok'&&v){const m=['date','ac','mat','ori','dest','uf','term','cha','dec','hemb'].filter(k=>String(V0[k]??'')!=String(v[k]??'')).map(k=>`${k}: ${V0[k]||'—'} → ${v[k]||'—'}`);if(m.length)LOG('voo','Editou o voo',{v,det:m.join(' · ')+sup})}
+ if(a=='nok'&&S.voos.length>h.nv){const n=S.voos[S.voos.length-1];LOG('voo','Incluiu voo',{v:n,det:S.pax.length>h.np?'com 1º passageiro: '+hNome(S.pax[S.pax.length-1]):''})}
+ if(a=='prt'&&v)LOG('impressao','Imprimiu a relação',{v});
+ if(a=='lbok')LOG('impressao','Imprimiu etiquetas',{p:S.pax.find(x=>x.id==h.lbid),det:(h.lb?`${h.lb.b} de bagagem · ${h.lb.e} de embarque`:'')});
+ if(a=='uadd'&&S.users.length>h.nu){const u=S.users[S.users.length-1];LOG('usuarios','Cadastrou usuário',{det:`${u.n} · ${LV[u.l]||u.l}`})}
+},0)});
+
+/* ---- campos do passageiro alterados à mão (CPF, pesos, destino, posto...) ---- */
+const HLAB={cpf:'CPF',nome:'nome',posto:'posto/graduação',forca:'força',dest:'destino',wp:'peso pax',wb:'peso bagagem',bg:'volumes',pri:'prioridade',mot:'motivo',resp:'responsável'};
+let HF=null;document.addEventListener('focusin',e=>{const t=e.target,tr=t.closest&&t.closest('.pc');HF=tr&&t.dataset.k?{id:tr.dataset.id,k:t.dataset.k,v:t.value}:null},true);
+document.addEventListener('change',e=>{const t=e.target,tr=t.closest&&t.closest('.pc');if(!tr||!t.dataset.k)return;const p=S.pax.find(x=>x.id==tr.dataset.id);if(!p)return;
+ const k=t.dataset.k,old=HF&&HF.id==p.id&&HF.k==k?HF.v:'',nv=t.value;if(String(old)==String(nv))return;HF={id:p.id,k,v:nv};
+ LOG('passageiro','Alterou '+(HLAB[k]||k),{p,det:k=='cpf'?`${hMask(old)||'vazio'} → ${hMask(nv)||'vazio'}`:`${old||'vazio'} → ${nv||'vazio'}`})},true);
+
+/* ---- embarque na porta (lidos com sucesso e bloqueados) ---- */
+{const _l=ckLer;ckLer=function(txt,porNome){_l.apply(this,arguments);const m=String(txt).trim().match(/^PCAN\|(\w+)\|(\w+)\|/i),p=m&&S.pax.find(x=>x.id==m[2]),h=($('#emscr h2')||{}).textContent||'',ok=/PODE EMBARCAR/.test(h);
+ const ev=S.voos.find(x=>x.id==EMv);LOG(ok?'embarque':'bloqueio',ok?(porNome?'Embarque (conferido pelo nome)':'Embarque (QR)'):'Porta: '+h.replace(/^[^A-ZÀ-Ú]+/,'').trim(),{p,v:ok?null:ev,det:ok?'':(p?'cartão de '+hNome(p)+' · porta do '+(ev?ev.ac:''):'código lido: '+String(txt).slice(0,40))})}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-emu]');if(!b)return;const p=S.pax.find(x=>x.id==b.dataset.emu);const emb=p&&p.emb;setTimeout(()=>{if(p&&emb&&!p.emb)LOG('embarque','Desfez embarque',{p,det:'embarcado às '+String(emb).slice(11,16)+(SVaut&&Date.now()-SVaut.t<20000?' · autorizado por '+SVaut.n:'')})},0)});
+
+/* ---- bloqueios do check-in seguro ---- */
+{const _a=ckAbrir;ckAbrir=function(p){const bal=ckBal();_a.apply(this,arguments);if(bal&&p.vid!=bal.id)LOG('bloqueio','Check-in bloqueado: passageiro de outro voo',{p,det:'balcão do '+bal.ac})}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-ckd]');if(!b)return;setTimeout(()=>{const m1=$('#ckm1'),m2=$('#ckm2'),nm=($('#md h2')||{}).textContent||'',p=S.pax.find(x=>!x.del&&hNome(x)==nm.trim());
+ if(m1&&/⛔/.test(m1.textContent))LOG('bloqueio','Check-in bloqueado: destino não confere',{p,det:'passageiro disse '+(b.dataset.ckd=='__outro'?'outro destino':ckCid(b.dataset.ckd))});
+ else if(m2&&/⛔/.test(m2.textContent))LOG('bloqueio','Check-in bloqueado: CPF repetido',{p,det:m2.textContent.replace('⛔','').trim().slice(0,140)})},0)});
+
+/* ---- cartão de embarque entregue ---- */
+document.addEventListener('click',e=>{const b=e.target.closest('[data-cke]');if(!b)return;const nm=($('.ckbp b')||{}).textContent||'',p=S.pax.find(x=>!x.del&&hNome(x)==nm.trim());
+ const t={imp:'etiqueta',tela:'mostrado na tela',link:'link no celular',wpp:'WhatsApp',mail:'e-mail',sem:'sem cartão'}[b.dataset.cke];if(b.dataset.cke!='imp')LOG('impressao','Cartão de embarque: '+t,{p})});
+document.addEventListener('click',e=>{if(e.target.id!='ckems')return;const to=($('#ckem')||{}).value||'';const nm=($('.ckbp b')||{}).textContent||'',p=S.pax.find(x=>!x.del&&hNome(x)==nm.trim());if(to)LOG('impressao','Pediu o envio do cartão por e-mail',{p,det:to})});
+
+/* ---- acesso, serviço e autorizações ---- */
+document.addEventListener('click',e=>{const id=e.target.id;
+ if(id=='lgb')setTimeout(hEntrou,0);
+ if(id=='so'||id=='svsair'){const u=U();if(u){LOG('servico','Saiu do sistema',{det:u.n});HLsid=null}}
+ if(id=='svok')setTimeout(()=>{const t=TUR();if(t)LOG('servico','Assumiu/atualizou o serviço',{det:`chefe de equipe ${t.chefe} · despachante ${t.desp}${t.equipe.length?' · equipe: '+t.equipe.join(', '):''} · no computador: ${t.quem}`})},0);
+ if(id=='suok')setTimeout(()=>{if(SVaut&&Date.now()-SVaut.t<3000)LOG('autorizacao','Supervisor autorizou',{v:V=='voos'?S.voos.find(x=>x.id==(VT=='em'?EMv:cur)):null,det:SVaut.n})},0)},true);
+document.addEventListener('click',e=>{const b=e.target.closest('[data-svq]');if(b)LOG('servico','Trocou quem está no computador',{det:'agora: '+b.dataset.svq})},true);
+let HLsid=sessionStorage.getItem('sid');function hEntrou(){const s=sessionStorage.getItem('sid');if(U()&&s!=HLsid){HLsid=s;LOG('servico','Entrou no sistema',{det:LV[U().l]||''})}}
+document.addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.id=='lgp')setTimeout(hEntrou,0)},true);
+document.addEventListener('click',e=>{if(e.target.dataset.up){const u=S.users.find(x=>x.id==e.target.dataset.up),pw=u&&u.pw;setTimeout(()=>{if(u&&u.pw!=pw)LOG('usuarios','Trocou a senha de um usuário',{det:u.n})},50)}},true);
+document.addEventListener('change',e=>{if(e.target.dataset.ul){const u=S.users.find(x=>x.id==e.target.dataset.ul);if(u)LOG('usuarios','Mudou o nível de acesso',{det:`${u.n} → ${LV[e.target.value]||e.target.value}`})}},true);
+
+/* ---- tela HISTÓRICO ---- */
+const HF2={d:iso(new Date()),ate:iso(new Date()),v:'',c:'',q:'',pe:''};
+function hist(){const box=$('#hist');if(!box)return;
+ const L=S.logs.filter(l=>{const d=String(l.t).slice(0,10);return d>=HF2.d&&d<=HF2.ate}).sort((a,b)=>String(b.t).localeCompare(String(a.t)));
+ const voos=[...new Map(L.filter(l=>l.vid).map(l=>[l.vid,l.voo])).entries()],pes=[...new Set(L.map(l=>l.por).filter(Boolean))].sort();
+ const q=HF2.q.toUpperCase(),F=L.filter(l=>(!HF2.v||l.vid==HF2.v||(HF2.v=='-'&&!l.vid))&&(!HF2.c||l.cat==HF2.c)&&(!HF2.pe||l.por==HF2.pe)&&(!q||[l.acao,l.pax,l.voo,l.det,l.por,l.usr].join(' ').toUpperCase().includes(q)));
+ const dias=[...new Set(F.map(l=>String(l.t).slice(0,10)))];
+ box.innerHTML=`<div class="p"><h2 style="margin:0 0 4px">📜 Histórico</h2><small class="mu">Tudo o que foi feito no painel, por dia e por voo: quem fez, o quê e a que horas. Visível só para o administrador. Este aparelho guarda os últimos 60 dias; o banco guarda tudo.</small>
+ <div class="hfl"><label>De<input type="date" id="hd" value="${HF2.d}"></label><label>Até<input type="date" id="ha" value="${HF2.ate}"></label>
+ <label>Voo<select id="hv"><option value="">Todos os voos</option>${voos.map(([id,n])=>`<option value="${E(id)}" ${id==HF2.v?'selected':''}>${E(n)}</option>`).join('')}<option value="-" ${HF2.v=='-'?'selected':''}>Sem voo (acesso, usuários, serviço)</option></select></label>
+ <label>Tipo<select id="hc"><option value="">Todos os tipos</option>${Object.entries(HCAT).map(([k,t])=>`<option value="${k}" ${k==HF2.c?'selected':''}>${t}</option>`).join('')}</select></label>
+ <label>Quem fez<select id="hp"><option value="">Todos</option>${pes.map(n=>`<option ${n==HF2.pe?'selected':''}>${E(n)}</option>`).join('')}</select></label>
+ <label>Procurar<input id="hq" data-nu value="${E(HF2.q)}" placeholder="passageiro, CPF final, detalhe…"></label><button class="b" id="hcsv">⬇ Baixar planilha (CSV)</button></div>
+ <div class="hres">${F.length} registro(s)${F.filter(l=>l.cat=='bloqueio').length?` · <b style="color:#ff8a8a">${F.filter(l=>l.cat=='bloqueio').length} bloqueio(s)</b>`:''}</div>
+ ${dias.map(d=>{const D=F.filter(l=>String(l.t).slice(0,10)==d),gv=[...new Set(D.map(l=>l.vid||'-'))];return`<h3 class="hdia">${new Date(d+'T12:00').toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long',year:'numeric'})} <small>${D.length} registro(s)</small></h3>`+
+  gv.map(g=>{const G=D.filter(l=>(l.vid||'-')==g);return`<div class="hgr"><div class="hgt">${g=='-'?'Acesso, serviço e usuários':'✈ '+E(G[0].voo)}</div><table class="htb"><thead><tr><th>Hora</th><th>Ação</th><th>Passageiro</th><th>Quem fez</th><th>Detalhe</th></tr></thead><tbody>${G.map(l=>`<tr class="hc-${l.cat}"><td class="hh">${String(l.t).slice(11,19)}</td><td><b>${E(l.acao)}</b></td><td>${E(l.pax||'—')}</td><td>${E(l.por||'—')}${l.usr&&l.usr!=l.por?`<small>login ${E(l.usr)}</small>`:''}</td><td class="hdt">${E(l.det||'')}</td></tr>`).join('')}</tbody></table></div>`}).join('')}).join('')||'<p class="mu" style="margin-top:14px">Nenhum registro com esses filtros.</p>'}</div>`;
+ const rf=()=>{HF2.d=$('#hd').value||iso(new Date());HF2.ate=$('#ha').value||HF2.d;if(HF2.ate<HF2.d)HF2.ate=HF2.d;HF2.v=$('#hv').value;HF2.c=$('#hc').value;HF2.pe=$('#hp').value;hist()};
+ ['#hd','#ha','#hv','#hc','#hp'].forEach(s=>$(s).onchange=rf);$('#hq').oninput=e=>{HF2.q=e.target.value;const pos=e.target.selectionStart;hist();const n=$('#hq');n.focus();n.setSelectionRange(pos,pos)};
+ $('#hcsv').onclick=()=>{const c=x=>'"'+String(x??'').replace(/"/g,'""')+'"',rows=[['Data','Hora','Tipo','Ação','Voo','Passageiro','Quem fez','Login','Perfil','Detalhe'],...F.map(l=>[fd(String(l.t).slice(0,10)),String(l.t).slice(11,19),HCAT[l.cat]||l.cat,l.acao,l.voo,l.pax,l.por,l.usr,LV[l.lv]||l.lv,l.det])];
+  const b=new Blob(['﻿'+rows.map(r=>r.map(c).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=`historico-pcan-br_${HF2.d}_a_${HF2.ate}.csv`;a.click()}}
+{const nb=document.createElement('button');nb.dataset.v='hist';nb.id='nvhist';nb.textContent='📜 Histórico';$('nav #bc').before(nb);const d=document.createElement('div');d.id='hist';d.hidden=true;$('#lx').after(d)}
+{const _r=render;render=function(){const u=U();if(V=='hist'&&(!u||u.l!='adm'))V='dash';
+ if(V!='hist'){const h=$('#hist');if(h)h.hidden=true;return _r.apply(this,arguments)}
+ V='lx';const r=_r.apply(this,arguments);V='hist';['dash','voos','inc','pls','ac','cad','lx'].forEach(k=>$('#'+k).hidden=true);$('#fb').hidden=true;$('#hist').hidden=false;$$('nav [data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v=='hist'));hist();return r}}
+
+
+document.addEventListener('click',e=>{const b=e.target.closest('[data-auf]');if(!b)return;S.cfg.auf=b.dataset.auf;save();dash()});
+
+/* ---- versão do painel: aparece no acesso e avisa quando houver versão nova no site ---- */
+const PCAN_VER='2026-12-12 19:10';
+{const lg=$('#lg .mb');if(lg&&!$('#lgver')){const v=document.createElement('small');v.id='lgver';v.style.cssText='display:block;text-align:center;opacity:.55;margin-top:6px';v.textContent='Versão do painel: '+PCAN_VER.split(' ')[0].split('-').reverse().join('/')+' '+PCAN_VER.split(' ')[1];lg.appendChild(v)}
+ $('#un')&&($('#un').title='Versão do painel: '+PCAN_VER);
+ const chk=async()=>{if(!/^https?:/.test(location.protocol)||!navigator.onLine||TV&&0)return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const PCAN_VER='([^']+)'/);
+  if(m&&m[1]>PCAN_VER&&!$('#nvver')){const d=document.createElement('div');d.id='nvver';d.innerHTML=`<span>🔄 Há uma versão nova do painel (${m[1].split(' ')[0].split('-').reverse().join('/')} ${m[1].split(' ')[1]}).</span><button class="b pr">Atualizar agora</button>`;document.body.appendChild(d);d.querySelector('button').onclick=()=>location.reload();
+   if(TV)setTimeout(()=>location.reload(),3000)}}catch(_){}};setTimeout(chk,8000);setInterval(chk,5*60e3)}
 </script></body></html>
