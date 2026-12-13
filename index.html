@@ -546,7 +546,7 @@ function prt(v){const t0=typeof TUR=='function'?TUR():null,hh=new Date().toTimeS
 <tbody class="r-sm"><tr><td colspan=5 style="text-align:right">SOMA (PASSAGEIROS COM CHECK-IN)</td><td style="text-align:right">${N(sw,1)}</td><td style="text-align:right">${N(sb,1)}</td><td style="text-align:center">${mb}</td><td colspan=3></td></tr></tbody></table>
 <div class="r-rod">${F('TOTAL DE PAX',o.length,'r-tot')}${F('PESO PAX (KG)',N(sw,1))}${F('PESO BAGAGEM (KG)',N(sb,1))}${F('PESO TOTAL (KG)',N(sw+sb,1),'r-hl')}${F('BAGAGEM',mb)}${F('FALTAS',fa)}</div>
 <div class="r-ass">${AS('CHEFE DO PCAN',String(S.cfg.chefePcan||'CP JOÃO').toUpperCase())}${AS('DESPACHANTE',String(v.desp||'').toUpperCase())}${AS('COMANDANTE DA ANV',v.cmt)}${AS('MECÂNICO DA ANV',v.mec)}<div class="r-he"><span>HORÁRIO DE EMBARQUE</span><b>${v.hemb?E(v.hemb):'____:____'}</b></div></div>
-<div class="r-nt"><span>Somente passageiros com check-in · em ordem de antiguidade (posto/graduação) · prioridades 1 a 4 sublinhadas.</span><span>PCAN-BR · Base Aérea de Brasília</span></div>`,'size:A4 landscape;margin:8mm 8mm 10mm;@bottom-right{content:"PÁGINA " counter(page) " DE " counter(pages);font:8px Arial;color:#555}')}
+`,'size:A4 landscape;margin:8mm 8mm 10mm;@bottom-right{content:"PÁGINA " counter(page) " DE " counter(pages);font:8px Arial;color:#555}')}
 function lab(p){const v=S.voos.find(x=>x.id==p.vid);modal(`<h2>Etiquetas · ${E(((p.posto||'')+' '+p.nome).trim())}</h2><small>Impressora térmica Elgin L42 Pro · etiqueta ${S.cfg.lw}×${S.cfg.lh} mm (ajuste em ⚙ Configurar)</small><label>Etiquetas de bagagem<input id="lbb" type="number" min="0" value="${Math.max(1,+p.bg||1)}"></label><label>Etiquetas de embarque<input id="lbe" type="number" min="0" value="1"></label><button class="b pr" id="lbok" data-id="${p.id}">🖨 Imprimir etiquetas</button>`)}
 function lbPrint(p){const v=S.voos.find(x=>x.id==p.vid),nb=+$('#lbb').value||0,ne=+$('#lbe').value||0,nm=E(((p.posto||'')+' '+p.nome).trim()),rt=`${E(v.ori||'SBBR')} → ${E(p.dest||dl(v)[0]||'')}`,L=[];
  for(let i=1;i<=nb;i++)L.push(`<div class="lbl"><small>PCAN-BR · BAGAGEM</small><div class="n">${nm}</div><div>${fd(v.date)} · ${rt}</div><div>ANV ${E(v.ac)} ${E(v.mat)}</div><div class="v">VOLUME ${i}/${nb}</div><div>Peso bag.: ${p.wb} kg · Prior. ${E(p.pri)}</div></div>`);
@@ -1257,7 +1257,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a=addp]');
 {const sp=document.getElementById('spl'),fim=()=>{document.documentElement.classList.remove('boot');if(sp){sp.classList.add('out');setTimeout(()=>sp.remove(),500)}};setTimeout(fim,Math.max(0,700-performance.now()))}
 
 /* ---- versão do painel: aparece no acesso e avisa quando houver versão nova no site ---- */
-const PCAN_VER='2026-12-12 22:40';
+const PCAN_VER='2026-12-12 22:45';
 {const lg=$('#lg .mb');if(lg&&!$('#lgver')){const v=document.createElement('small');v.id='lgver';v.style.cssText='display:block;text-align:center;opacity:.55;margin-top:6px';v.textContent='Versão do painel: '+PCAN_VER.split(' ')[0].split('-').reverse().join('/')+' '+PCAN_VER.split(' ')[1];lg.appendChild(v)}
  $('#un')&&($('#un').title='Versão do painel: '+PCAN_VER);
  const chk=async()=>{if(!/^https?:/.test(location.protocol)||!navigator.onLine||TV&&0)return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const PCAN_VER='([^']+)'/);
