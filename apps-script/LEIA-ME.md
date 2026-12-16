@@ -279,7 +279,8 @@ Por isso, atualize os dois no mesmo dia: primeiro o Web App (passo 2), depois o 
   - ontem, hoje e amanhã (embarque): conferidas a cada poucos segundos enquanto houver painel aberto, mas a planilha só é aberta se o arquivo mudou;
   - os outros dias (por exemplo, daqui a 3 ou 7 dias): **só quando alguém edita** a relação. O gatilho de edição da relação marca "alterada" e a leitura acontece na próxima consulta de um painel aberto (ou na importação de 15 min, se não houver painel). Não há leitura por tempo;
   - o que o painel muda (check-in, passageiro novo) é escrito na relação na hora, em qualquer dia.
-- Só as **8 relações** com gatilho de edição (veja `RELA_verGatilhos`) avisam quando são editadas. Uma relação de outro dia sem gatilho só é lida quando chega a véspera do voo, ou quando o voo é mexido no painel.
+- As **8 relações** com gatilho de edição (veja `RELA_verGatilhos`) avisam na hora quando são editadas. As outras são avisadas pela vigia do Drive, em até **5 min** depois da edição.
+- **Voo excluído no painel (lixeira):** a relação fica como está e deixa de ser lida. Ao restaurar o voo, ela é lida de novo. Só **Excluir definitivamente** manda a relação para a lixeira do Drive.
 - O limite é de 20 gatilhos por projeto: agenda (1) + vigia (1) + importação (1) + 8 relações × 2 = **19**.
 - A TV (📺) só lê, a cada 15 s.
 - Se a conta for **Google Workspace**, os limites são maiores. Nada precisa mudar.

@@ -273,9 +273,11 @@ function PLAN_gravarLinha_(sh, lin, W, idEsperado, celulas) {
  * SUJA_<id> = hora da última edição · VISTA_<id> = hora da edição já lida. Lida = VISTA >= SUJA.
  */
 var PLAN_QUIETA_ = {};                                            // { planilhaId: hora da última edição } (só nesta execução)
-function PLAN_marcarAlterada_(ssId) {
+/** porVigia = marcada pela vigia do Drive (minutos depois da edição): aí não dá para saber se a pessoa ainda está digitando. */
+var PLAN_PORVIGIA_ = {};
+function PLAN_marcarAlterada_(ssId, porVigia) {
   if (!ssId) return;
-  try { PropertiesService.getScriptProperties().setProperty('SUJA_' + ssId, String(Date.now())); } catch (e) {}
+  try { PropertiesService.getScriptProperties().setProperty('SUJA_' + ssId, Date.now() + (porVigia ? ' v' : '')); } catch (e) {}
   try { CacheService.getScriptCache().put('PLAN_alt', '1', 21600); } catch (e) {}
 }
 
@@ -287,8 +289,8 @@ function PLAN_alteradas_() {
   const props = PropertiesService.getScriptProperties(), p = props.getProperties(), out = {}, velho = Date.now() - 10 * 864e5;
   Object.keys(p).forEach(k => {
     if (k.indexOf('SUJA_') !== 0) return;
-    const id = k.slice(5), t = Number(p[k]) || 0, vista = Number(p['VISTA_' + id] || 0);
-    if (vista < t) out[id] = t;
+    const id = k.slice(5), t = parseInt(p[k], 10) || 0, vista = Number(p['VISTA_' + id] || 0);
+    if (vista < t) { out[id] = t; if (/v/.test(p[k])) PLAN_PORVIGIA_[id] = 1; }
     else if (t < velho) { try { props.deleteProperty(k); props.deleteProperty('VISTA_' + id); } catch (e) {} }   // limpeza
   });
   if (Object.keys(out).length) { try { cache.put('PLAN_alt', '1', 21600); } catch (e) {} }
@@ -312,7 +314,7 @@ function PLAN_lerAlteradas_(t0, orcamento, pular) {
     if (Date.now() - t0 > orcamento) return;
     const v = porPl[id];
     if (v && v.st !== 'finalizado' && (pular || []).indexOf(v.id) < 0) {
-      PLAN_QUIETA_[id] = alt[id];
+      if (!PLAN_PORVIGIA_[id]) PLAN_QUIETA_[id] = alt[id];   // só o gatilho de edição sabe a hora exata da última edição
       try { const m = PLAN_sincronizarVoo_(v, { forcar: true }); if (m) console.log(m); }
       catch (err) { console.error('Voo ' + v.id + ': ' + err.message); return; }
     }
@@ -321,7 +323,7 @@ function PLAN_lerAlteradas_(t0, orcamento, pular) {
 }
 
 function PLAN_cacheJson_(cache, k) { try { return JSON.parse(cache.get(k) || '{}'); } catch (e) { return {}; } }
-function PLAN_cacheSalvar_(cache, k, o) { try { if (!Object.keys(o).length) cache.remove(k); else cache.put(k, JSON.stringify(o), 900); } catch (e) {} }
+function PLAN_cacheSalvar_(cache, k, o) { try { if (!Object.keys(o).length) cache.remove(k); else cache.put(k, JSON.stringify(o), 3600); } catch (e) {} }
 
 /**
  * O coração da sincronização dos passageiros. Devolve { alts: [gravações no banco], aviso, msgs }.

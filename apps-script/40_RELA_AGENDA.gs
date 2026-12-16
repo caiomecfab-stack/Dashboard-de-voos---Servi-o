@@ -1456,6 +1456,8 @@ function RELA_vigiaDrive() {
         store.deleteProperty(k);
       });
     }
+    // [v2] relação editada (mesmo sem gatilho de edição ainda): o painel lê na próxima rodada
+    editadas.forEach(id => { try { PLAN_marcarAlterada_(id, true); } catch (e) {} });
     if (editadas.size) { try { RELA_ligarNasEditadas_(editadas); } catch (e) { console.warn('Automação nas relações em uso: ' + e.message); } }
     if (novo) store.setProperty('drive_tok', novo);
   } finally {
