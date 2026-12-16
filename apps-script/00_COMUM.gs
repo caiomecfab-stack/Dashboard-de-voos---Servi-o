@@ -81,6 +81,8 @@ function CFG_() {
 
     // Painel ⇄ planilha
     CHECAR_SEG: 6,                      // de quantos em quantos segundos as relações de ontem/hoje/amanhã são conferidas
+    DIAS_A_CONFERIR: 7,                 // relações dos próximos X dias também são conferidas (a cada LONGE_SEG segundos)
+    LONGE_SEG: 30,
     NOME_ESTAVEL_SEG: 20,               // nome digitado na planilha só vira passageiro depois de ficar igual por X segundos
     LIMITE_SUMICO: 0.3,                 // se mais de 30% dos passageiros "sumirem" de uma vez, nada é excluído (proteção)
     JORNAL_MAX: 20000,                  // linhas guardadas no jornal de mudanças do banco
@@ -111,7 +113,10 @@ function AUTOMACAO_desligada_() {
 }
 function AUTOMACAO_definir_(ligada) {
   const p = PropertiesService.getScriptProperties();
-  if (ligada) { p.deleteProperty('AUTOMACAO_DESLIGADA'); p.deleteProperty('RELA_DESLIGADO'); }
+  if (ligada) {
+    p.deleteProperty('AUTOMACAO_DESLIGADA'); p.deleteProperty('RELA_DESLIGADO');
+    try { RELA_sincronizarGatilhosRelas_(); } catch (e) { console.warn('Gatilhos das relações: ' + e.message); }   // numeração, CPF, DEST... nas relações
+  }
   else p.setProperty('AUTOMACAO_DESLIGADA', '1');
   try { CacheService.getScriptCache().put('AUT_OFF', ligada ? '0' : '1', 20); } catch (e) {}
   console.log(ligada ? 'AUTOMAÇÃO LIGADA.' : 'AUTOMAÇÃO DESLIGADA: nenhuma relação será alterada (agenda e painel). O check-in no painel continua.');

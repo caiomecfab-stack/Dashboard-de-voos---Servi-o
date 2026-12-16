@@ -180,8 +180,12 @@ function PLAN_rodada_(orcamento) {
   } else if (!pend.length) { try { cache.put('PAINEL_pend', '0', 21600); } catch (e) {} }
 
   // 2) relações de ontem, hoje e amanhã: alguém digitou na planilha?
-  const ini = PAINEL_isoDias_(-1), fim = PAINEL_isoDias_(1);
+  //    e, a cada LONGE_SEG segundos, as dos próximos DIAS_A_CONFERIR dias (nome digitado ou colado lá também é lido)
+  const longe = !cache.get('PLAN_longe');
+  if (longe) { try { cache.put('PLAN_longe', '1', cfg.LONGE_SEG || 30); } catch (e) {} }
+  const ini = PAINEL_isoDias_(-1), fim = PAINEL_isoDias_(longe ? (cfg.DIAS_A_CONFERIR || 7) : 1);
   BANCO_lista_('voos').filter(v => v.planilhaId && !v.del && !v.purged && v.date >= ini && v.date <= fim && v.st !== 'finalizado')
+    .sort((a, b) => (a.date + (a.dec || '')).localeCompare(b.date + (b.dec || '')))
     .forEach(v => {
       if (Date.now() - t0 > orcamento || feitos.indexOf(v.id) >= 0) return;
       try { PLAN_sincronizarVoo_(v, {}); } catch (err) { console.error('Voo ' + v.id + ': ' + err.message); }

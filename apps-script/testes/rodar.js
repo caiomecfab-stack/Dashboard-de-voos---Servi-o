@@ -369,6 +369,32 @@ const mudar = (P, k, id, campos) => { const o = achar(P, k, id); Object.assign(o
     igual([d('a'), d('b'), d('c'), d('d'), d('e'), d('g')], [['b'], ['a'], [], [], [], []]);
   });
 
+  // ===================================================================================
+  console.log('\nACABAMENTO E RELAÇÕES DOS PRÓXIMOS DIAS');
+
+  await teste('Passageiro escrito pelo painel ganha a fórmula do Nº na linha dele (como quando a pessoa digita)', () => {
+    const { amb, R, rodada } = cenarioPlanilha();
+    amb.props.RELA_spans = '[]';
+    R.sh.set(10, 17, 'AUX_NUM');                                    // relação com numeração automática (criada pela agenda)
+    gravar(amb, 'ANA', [{ c: 'pax', id: 'pn1', novo: true, s: { vid: 'v1', nome: 'CARLA MENDES', posto: 'CAP', forca: 'FAB', st: 'fila', ck: '', op: '' } }]);
+    rodada();
+    igual(R.sh.get(11, 3), 'CAP CARLA MENDES');
+    verdade(/SUBTOTAL/.test(R.sh.f[R.sh.k(11, 2)] || ''), 'fórmula do Nº na linha 11: ' + (R.sh.f[R.sh.k(11, 2)] || '(nada)'));
+    igual(R.sh.f[R.sh.k(12, 2)] || '', '', 'outras linhas não mexidas');
+  });
+
+  await teste('Relação de daqui a 2 dias: nome colado lá é lido sem esperar a importação de 15 min (e o repetido é marcado)', () => {
+    const amb = novoAmbiente();
+    gravar(amb, 'ADM', ['CEL', 'MAJ', 'CAP', '1S'].map((sig, i) => ({ c: 'postos', id: 'ps' + sig, novo: true, s: { forca: 'FAB', sig, ord: i + 1 } })));
+    const d = new Date(T.now + 2 * 864e5), iso = d.toISOString().slice(0, 10), [y, m, dd] = iso.split('-');
+    const R = novaRelacao(amb, 'RELA C-97 BR-GL ' + dd + '.' + m + '.' + y.slice(2) + ' AS 12H00', 15);
+    gravar(amb, 'ADM', [{ c: 'voos', id: 'v1', novo: true, s: { date: iso, ac: 'C-97', ori: 'SBBR', dest: 'SBGL', st: 'aberto', origem: 'planilha', planilhaId: R.arq.id } }]);
+    const ver = () => { delete amb.cache.PLAN_chk; delete amb.cache.PLAN_longe; get(amb, { acao: 'ver' }); };
+    R.sh.set(11, 3, 'MAJ PEDRO ALVES'); R.sh.set(13, 3, 'MAJ PEDRO ALVES'); ver(); passa(31); ver();
+    igual([R.sh.fundo[R.sh.k(11, 3)], R.sh.fundo[R.sh.k(13, 3)]], ['#fff2cc', '#fff2cc']);
+    amb.ctx.BANCO_esquecer_(); igual(amb.ctx.BANCO_lista_('pax').length, 1);
+  });
+
   console.log('\n' + ok + ' teste(s) ok, ' + falhas + ' falha(s).');
   process.exit(falhas ? 1 : 0);
 })();

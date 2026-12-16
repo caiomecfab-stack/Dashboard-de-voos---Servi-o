@@ -64,6 +64,8 @@ function PLAN_sincronizarVoo_(v, opc) {
       const sh0 = PAINEL_aba_(ss);
       try { RELA_limparLinhaAviso_(sh0); } catch (e) {}
       try { RELA_garantirInterruptor_(sh0); } catch (e) {}
+      try { RELA_numeracaoAutomatica_(sh0); } catch (e) { console.warn('Numeração: ' + e.message); }   // igual à relação criada pela agenda
+      try { RELA_formatoInicial_(sh0); } catch (e) { console.warn('Formato inicial: ' + e.message); }
     }
     f = DriveApp.getFileById(ss.getId());
     v = BANCO_gravarComTrava_([{ c: 'voos', id: v.id, b: 0, s: { planilhaId: ss.getId(), url: ss.getUrl() } }], { por: 'PLANILHA', servidor: true }).regs[0];
@@ -456,6 +458,7 @@ function PLAN_passageiros_(v, ss, sh, jaInseriu) {
       nc.setNote((a ? '★ AUTORIDADE (OFICIAL-GENERAL)\n' : '') + 'Incluído pelo sistema PCAN-BR em ' + quando + '\nid:' + p.id)
         .setFontColor(PAINEL_COR_SISTEMA).setFontWeight(a ? 'bold' : 'normal');
     } catch (e) {}
+    PLAN_acabamento_(sh, L.lin);
     const M = {}; PLAN_CAMPOS.forEach(f => { const S = PLAN_valPlan_(f, L.r, C, SIT); if (S !== null) M[f] = PLAN_valPainel_(f, p); });
     alt(p, { _pl: M });
     usados[p.id] = 1;
@@ -578,4 +581,21 @@ function PLAN_marcarRepetidos_(sh, ini, n, col, porLin) {
     if (outras && cor !== PLAN_AMARELO && neutra(cor)) cel.setBackground(PLAN_AMARELO);
     else if (!outras && cor === PLAN_AMARELO) cel.setBackground(i % 2 === 0 ? cinza : '#ffffff');
   }
+}
+
+
+/**
+ * Linha escrita pelo sistema (passageiro do painel): o mesmo acabamento de quando a pessoa digita na planilha
+ * (o gatilho de edição não roda quando quem escreve é o script): junção das células, Nº e centralização.
+ * Só mexe nesta linha. Relação sem a numeração automática ganha a numeração (como a criada pela agenda).
+ */
+function PLAN_acabamento_(sh, lin) {
+  const ini = CFG_().LINHA_INICIO_PASSAGEIROS;
+  try { RELA_juntarLinhas_(sh, lin, lin); } catch (e) { console.warn('Acabamento/juntar: ' + e.message); }
+  try {
+    const cab = sh.getRange(ini - 1, 1, 1, sh.getMaxColumns()).getDisplayValues()[0];
+    if (cab.indexOf('AUX_NUM') < 0) RELA_numeracaoAutomatica_(sh);
+    else RELA_numeracaoQueFalta_(sh, lin, lin);
+  } catch (e) { console.warn('Acabamento/numero: ' + e.message); }
+  try { RELA_centralizar_(sh, lin, lin, 1, CFG_().COL_FIM_SOMBRA); } catch (e) { console.warn('Acabamento/centralizar: ' + e.message); }
 }

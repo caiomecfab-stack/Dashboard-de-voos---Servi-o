@@ -1917,7 +1917,7 @@ function RELA_ajustarDestino_(sh, de, ate) {
  * inclusive voo que já passou), depois as de voo mais próximo.
  */
 function RELA_sincronizarGatilhosRelas_() {
-  if (RELA_desligado_()) return;
+  // [v2] cria os gatilhos mesmo com a chave geral desligada: eles mesmos conferem a chave antes de agir
   const MAX_RELAS = 8;
   const ativos = [];
   const proximas = RELA_idsRelacoesAtivas_();                 // de hoje em diante, voo mais próximo primeiro
