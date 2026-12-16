@@ -260,6 +260,12 @@ Por isso, atualize os dois no mesmo dia: primeiro o Web App (passo 2), depois o 
 - **Desligar tudo na hora:** botão **⏸ Desligar a automação** em ☁ Planilhas (só administradores), ou `AUTOMACAO_desligar`. Desligar **não** apaga gatilhos nem dados.
 - **Desligar uma relação só:** desmarque a caixinha **AUTOMAÇÃO** (R1) da relação.
 - **Aviso amarelo no canto da tela:** duas pessoas mexeram no mesmo campo, ou o check-in já tinha sido feito por outro operador. Confira o passageiro indicado.
+- **Nome repetido na relação:** a célula do nome fica **amarelo-clara**, com uma nota "⚠ Nome repetido com a linha X", nas duas linhas. Conta como repetido o mesmo nome com o mesmo posto, ou com um dos dois sem posto. O sistema não apaga nem move nada.
+  - Só a primeira linha entra no painel.
+  - O voo mostra no painel "⚠ Repetido na planilha: NOME (linhas X e Y)".
+  - Quando você corrige ou apaga uma das linhas, a cor e a nota saem sozinhas.
+  - Se a célula já tiver uma cor pintada à mão, a cor fica; só a nota é colocada.
+- **⚠ REPETIDO no cartão do passageiro (painel):** há outro passageiro com o mesmo nome no mesmo voo. Ao digitar um nome que já existe no voo, aparece um aviso no canto da tela.
 - **⚠ no voo (☁ Planilhas):** algo na relação precisa de atenção, como um nome repetido, a lista cheia ou códigos reconferidos.
 - **Reordenar a lista:** quem reordena é a pessoa. O sistema acompanha, porque o código oculto vai junto com a linha. Evite classificar **só uma coluna**. Se acontecer, ninguém é excluído e o painel avisa.
 

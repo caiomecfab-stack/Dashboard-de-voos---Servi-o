@@ -307,6 +307,68 @@ const mudar = (P, k, id, campos) => { const o = achar(P, k, id); Object.assign(o
     igual([f2.length, sh.get(13, C.resp)], [0, '']);
   });
 
+  // ===================================================================================
+  console.log('\nNOME REPETIDO (planilha e painel)');
+  const AM = '#fff2cc';
+  const fundo = (sh, r) => sh.fundo[sh.k(r, 3)] || '#ffffff', nota = (sh, r) => sh.nota[sh.k(r, 3)] || '';
+  const avisoVoo = amb => { amb.ctx.BANCO_esquecer_(); return amb.ctx.BANCO_mapa_('voos').v1.avisoPl || ''; };
+
+  await teste('Dois nomes iguais digitados ao mesmo tempo: só um entra no painel; as duas células ficam amarelas com nota; o painel avisa', () => {
+    const { amb, R, rodada, pax } = cenarioPlanilha();
+    R.sh.set(12, 3, '1S BRUNO CARVALHO'); R.sh.set(16, 3, '1S BRUNO CARVALHO'); rodada(); passa(25); rodada(); passa(25); rodada();
+    igual(pax().length, 1, 'um passageiro só');
+    igual([fundo(R.sh, 12), fundo(R.sh, 16)], [AM, AM]);
+    verdade(/linha 16/.test(nota(R.sh, 12)) && /linha 12/.test(nota(R.sh, 16)), 'nota aponta a outra linha');
+    verdade(/1S BRUNO CARVALHO \(linhas 12 e 16\)/.test(avisoVoo(amb)), 'aviso no painel: ' + avisoVoo(amb));
+    igual(R.sh.get(12, 3) + R.sh.get(16, 3), '1S BRUNO CARVALHO1S BRUNO CARVALHO', 'nada apagado');
+  });
+
+  await teste('Nome digitado igual a um passageiro que já está na lista: não duplica e marca as duas linhas', () => {
+    const { R, rodada, pax } = cenarioPlanilha();
+    R.sh.set(11, 3, 'CEL JOAO SILVA'); rodada(); passa(25); rodada();
+    R.sh.set(15, 3, 'CEL JOÃO SILVA'); rodada(); passa(25); rodada();
+    igual(pax().length, 1); igual([fundo(R.sh, 11), fundo(R.sh, 15)], [AM, AM]);
+  });
+
+  await teste('Com e sem posto ("1S BRUNO" e "BRUNO") é repetido; postos diferentes ("1S" e "CAP") não é', () => {
+    const { R, rodada } = cenarioPlanilha();
+    R.sh.set(11, 3, '1S BRUNO CARVALHO'); R.sh.set(12, 3, 'BRUNO CARVALHO'); R.sh.set(13, 3, 'CAP ANA LIMA'); R.sh.set(14, 3, '1T ANA LIMA');
+    rodada();
+    igual([fundo(R.sh, 11), fundo(R.sh, 12), fundo(R.sh, 13), fundo(R.sh, 14)], [AM, AM, '#ffffff', '#ffffff']);
+  });
+
+  await teste('Repetição resolvida: a cor e a nota saem sozinhas, o aviso some e a outra pessoa entra no painel normalmente', () => {
+    const { amb, R, rodada, pax } = cenarioPlanilha();
+    R.sh.set(12, 3, 'MAJ PEDRO ALVES'); R.sh.set(13, 3, 'MAJ PEDRO ALVES'); rodada(); passa(25); rodada();
+    R.sh.set(13, 3, 'MAJ PEDRO ALVES NETO'); rodada(); passa(25); rodada();
+    igual([fundo(R.sh, 12), fundo(R.sh, 13), nota(R.sh, 12), nota(R.sh, 13)], ['#ffffff', '#d9d9d9', '', '']);
+    igual(avisoVoo(amb), ''); igual(pax().length, 2);
+  });
+
+  await teste('Cor pintada à mão não é trocada (só a nota é colocada); nota do sistema "Incluído pelo PCAN-BR" é mantida', () => {
+    const { amb, R, rodada } = cenarioPlanilha();
+    gravar(amb, 'ANA', [{ c: 'pax', id: 'pn1', novo: true, s: { vid: 'v1', nome: 'CARLA MENDES', posto: 'CAP', forca: 'FAB', st: 'fila', ck: '', op: '' } }]);
+    rodada();
+    igual(R.sh.get(11, 3), 'CAP CARLA MENDES');
+    R.sh.fundo[R.sh.k(11, 3)] = '#ff0000';
+    R.sh.set(14, 3, 'CAP CARLA MENDES'); rodada();
+    igual([fundo(R.sh, 11), fundo(R.sh, 14)], ['#ff0000', AM]);
+    verdade(/Nome repetido com a linha 14/.test(nota(R.sh, 11)) && /Incluído pelo sistema PCAN-BR/.test(nota(R.sh, 11)), nota(R.sh, 11));
+    R.sh.set(14, 3, ''); rodada();
+    verdade(!/Nome repetido/.test(nota(R.sh, 11)) && /Incluído pelo sistema PCAN-BR/.test(nota(R.sh, 11)), 'nota do sistema ficou');
+  });
+
+  await teste('Painel: marca ⚠ REPETIDO entre passageiros do mesmo voo (mesmo nome; mesmo posto ou um sem posto)', () => {
+    const linhas = HTML.split('\n').filter(l => l.startsWith('const nkey=') || l.startsWith('const dupPax='));
+    const c = { S: { pax: [
+      { id: 'a', vid: 'v', nome: 'Bruno Carvalho', posto: '1S' }, { id: 'b', vid: 'v', nome: 'BRUNO  CARVALHO', posto: '' },
+      { id: 'c', vid: 'v', nome: 'ANA LIMA', posto: 'CAP' }, { id: 'd', vid: 'v', nome: 'ANA LIMA', posto: '1T' },
+      { id: 'e', vid: 'w', nome: 'BRUNO CARVALHO', posto: '1S' }, { id: 'f', vid: 'v', nome: 'JOÃO', posto: '', del: 1 }, { id: 'g', vid: 'v', nome: 'JOAO', posto: '' } ] } };
+    vm.createContext(c); vm.runInContext('var S=this.S;' + linhas.join('\n').replace(/^const /gm, 'var '), c);
+    const d = id => vm.runInContext('dupPax', c)(c.S.pax.find(p => p.id === id)).map(p => p.id);
+    igual([d('a'), d('b'), d('c'), d('d'), d('e'), d('g')], [['b'], ['a'], [], [], [], []]);
+  });
+
   console.log('\n' + ok + ' teste(s) ok, ' + falhas + ' falha(s).');
   process.exit(falhas ? 1 : 0);
 })();

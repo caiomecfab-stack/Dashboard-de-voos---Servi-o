@@ -44,7 +44,7 @@ class Planilha {   // uma aba
   constructor(ss, nome, linhas, colunas, gid) {
     this.ss = ss; this.nome = nome; this.gid = gid == null ? ID_SEQ++ : gid;
     this.maxR = linhas || 1000; this.maxC = colunas || 26;
-    this.v = {}; this.f = {}; this.nota = {}; this.cor = {}; this.oculta = {};
+    this.v = {}; this.f = {}; this.nota = {}; this.cor = {}; this.fundo = {}; this.oculta = {};
   }
   k(r, c) { return r + ',' + c; }
   get(r, c) { const x = this.v[this.k(r, c)]; return x === undefined ? '' : x; }
@@ -79,7 +79,7 @@ class Planilha {   // uma aba
       });
       return novo;
     };
-    this.v = mover(this.v); this.f = mover(this.f); this.nota = mover(this.nota); this.cor = mover(this.cor);
+    this.v = mover(this.v); this.f = mover(this.f); this.nota = mover(this.nota); this.cor = mover(this.cor); this.fundo = mover(this.fundo);
     this.maxR += n; this.ss.mexeu();
   }
   insertRowsAfter(r, n) { this.deslocarLinhas(r, n); return this; }
@@ -92,12 +92,12 @@ class Planilha {   // uma aba
   /** auxiliar dos testes: move a linha a para a posição b (como arrastar na planilha) */
   moverLinha(a, b) {
     const W = this.maxC, guard = {};
-    for (let c = 1; c <= W; c++) guard[c] = [this.get(a, c), this.nota[this.k(a, c)], this.cor[this.k(a, c)]];
+    for (let c = 1; c <= W; c++) guard[c] = [this.get(a, c), this.nota[this.k(a, c)], this.cor[this.k(a, c)], this.fundo[this.k(a, c)]];
     if (a < b) { for (let r = a; r < b; r++) for (let c = 1; c <= W; c++) this.copiarCelula(r + 1, c, r, c); }
     else { for (let r = a; r > b; r--) for (let c = 1; c <= W; c++) this.copiarCelula(r - 1, c, r, c); }
-    for (let c = 1; c <= W; c++) { this.set(b, c, guard[c][0]); this.nota[this.k(b, c)] = guard[c][1]; this.cor[this.k(b, c)] = guard[c][2]; }
+    for (let c = 1; c <= W; c++) { this.set(b, c, guard[c][0]); this.nota[this.k(b, c)] = guard[c][1]; this.cor[this.k(b, c)] = guard[c][2]; this.fundo[this.k(b, c)] = guard[c][3]; }
   }
-  copiarCelula(r1, c1, r2, c2) { this.set(r2, c2, this.get(r1, c1)); this.nota[this.k(r2, c2)] = this.nota[this.k(r1, c1)]; this.cor[this.k(r2, c2)] = this.cor[this.k(r1, c1)]; }
+  copiarCelula(r1, c1, r2, c2) { this.set(r2, c2, this.get(r1, c1)); this.nota[this.k(r2, c2)] = this.nota[this.k(r1, c1)]; this.cor[this.k(r2, c2)] = this.cor[this.k(r1, c1)]; this.fundo[this.k(r2, c2)] = this.fundo[this.k(r1, c1)]; }
 }
 
 class Intervalo {
@@ -118,8 +118,11 @@ class Intervalo {
   setNote(n) { this.sh.nota[this.sh.k(this.r, this.c)] = n; return this; }
   setFontColor(x) { this.sh.cor[this.sh.k(this.r, this.c)] = x; return this; }
   setFontWeight() { return this; } setNumberFormat() { return this; } setHorizontalAlignment() { return this; }
-  setBackground() { return this; } setBackgrounds() { return this; }
-  getBackgrounds() { return this.mapa(() => '#ffffff'); } getBackground() { return '#ffffff'; }
+  setBackground(x) { for (let i = 0; i < this.nr; i++) for (let j = 0; j < this.nc; j++) this.sh.fundo[this.sh.k(this.r + i, this.c + j)] = x; this.sh.ss.mexeu(); return this; }
+  setBackgrounds(m) { m.forEach((l, i) => l.forEach((x, j) => { this.sh.fundo[this.sh.k(this.r + i, this.c + j)] = x; })); return this; }
+  getBackgrounds() { return this.mapa((r, c) => this.sh.fundo[this.sh.k(r, c)] || '#ffffff'); }
+  getBackground() { return this.sh.fundo[this.sh.k(this.r, this.c)] || '#ffffff'; }
+  getNotes() { return this.mapa((r, c) => this.sh.nota[this.sh.k(r, c)] || ''); }
   getHorizontalAlignments() { return this.mapa(() => 'center'); }
   getRow() { return this.r; } getColumn() { return this.c; } getNumRows() { return this.nr; } getNumColumns() { return this.nc; }
   getLastRow() { return this.r + this.nr - 1; } getLastColumn() { return this.c + this.nc - 1; }
