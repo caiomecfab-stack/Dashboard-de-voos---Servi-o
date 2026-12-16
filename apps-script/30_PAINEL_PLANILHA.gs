@@ -1,0 +1,515 @@
+/**
+ * PCAN-BR · 30_PAINEL_PLANILHA.gs  —  painel ⇄ relação de passageiros (Google Planilhas)
+ * ---------------------------------------------------------------------------
+ * REGRAS (pensadas para check-in com várias pessoas ao mesmo tempo, no painel e na planilha)
+ *  1. LINHA FIXA: cada passageiro fica na linha onde está. O sistema NUNCA move, reordena nem reescreve a lista.
+ *     Quem muda um passageiro de linha (arrastar, recortar/colar) é a pessoa — e o sistema acompanha.
+ *  2. IDENTIDADE: cada linha ganha um código numa coluna OCULTA no fim da planilha ("ID_PCAN").
+ *     O código vai junto quando a linha é movida. Renomear na mesma linha NÃO cria outra pessoa.
+ *  3. SÓ A CÉLULA QUE MUDOU: antes de gravar, o sistema relê a linha e confere se ela ainda é do mesmo
+ *     passageiro e se a célula ainda está como foi lida. Se alguém mexeu, não grava (tenta na próxima rodada).
+ *  4. QUEM MUDOU POR ÚLTIMO VALE (comparação em 3 vias): o sistema guarda o que viu na planilha da última vez.
+ *       - mudou na planilha  -> o painel recebe a mudança (o que a pessoa digitou vale);
+ *       - mudou no painel    -> só aquela célula é escrita na planilha;
+ *     O sistema NUNCA "corrige" um nome digitado (ex.: não troca "1º SGT" por "1S").
+ *  5. NOME DIGITADO NA PLANILHA só vira passageiro no painel depois de ficar igual por 20 segundos
+ *     (assim "BRUNO" sendo digitado não vira um passageiro fantasma).
+ *  6. EXCLUSÃO SEGURA: nome apagado (ou linha apagada) só exclui no painel depois de 20 segundos sem voltar.
+ *     Se muitos passageiros "somem" de uma vez (ex.: alguém classificou só parte das colunas e os códigos
+ *     se desalinharam), NADA é excluído: o sistema reconfere os códigos pelo nome e avisa no painel.
+ *  7. Passageiro incluído no painel vai para a primeira linha VAZIA (nome em azul, com uma nota).
+ *  8. Cabeçalho: voo da agenda -> quem manda é a agenda (o painel só lê). Voo criado no painel -> 3 vias.
+ *  9. Caixinha R1 desmarcada, chave geral desligada ou voo antes de DATA_INICIO: a relação não é tocada.
+ */
+
+const PLAN_ID_TITULO = 'ID_PCAN';
+const PLAN_CAMPOS = ['nome', 'cpf', 'dest', 'pri', 'wp', 'wb', 'bg', 'resp', 'mot', 'sit'];
+
+// ---------------------------------------------------------------------------
+// UM VOO
+// ---------------------------------------------------------------------------
+/**
+ * Sincroniza um voo com a sua relação. Precisa da TRAVA DAS PLANILHAS.
+ * Devolve: null = nada mudou desde a última vez (pulou) · '' = nada a fazer · texto = o que foi feito.
+ */
+function PLAN_sincronizarVoo_(v, opc) {
+  opc = opc || {};
+  if (!v || /^demo/.test(v.id) || AUTOMACAO_desligada_()) return '';
+  const cache = CacheService.getScriptCache();
+  let f = null;
+  if (v.planilhaId) { try { f = DriveApp.getFileById(v.planilhaId); if (f.isTrashed()) f = null; } catch (e) { f = null; } }
+
+  if (v.purged) {                                                 // "Excluir definitivamente" no painel
+    if (!f) return '';
+    if (!COMUM_relacaoLiberada_(SpreadsheetApp.open(f))) return '';
+    f.setTrashed(true);
+    return 'Relação enviada para a lixeira do Drive: ' + f.getName();
+  }
+  if (v.del || !v.date || !v.ac) return '';
+
+  let ss = null, criada = false;
+  if (!f) {
+    if (v.origem) return '';                                      // veio de uma planilha que não existe mais
+    if (!RELA_dataPermitida_(new Date(v.date + 'T12:00:00'))) return '';
+    const d = PAINEL_dadosVoo_(v);
+    const mesma = RELA_relacaoComMesmoNome_(d.titulo);           // nunca duas relações para o mesmo voo
+    if (mesma) ss = SpreadsheetApp.open(mesma);
+    else {
+      ss = PAINEL_criarCopia_(d.titulo); criada = true;
+      const sh0 = PAINEL_aba_(ss);
+      try { RELA_limparLinhaAviso_(sh0); } catch (e) {}
+      try { RELA_garantirInterruptor_(sh0); } catch (e) {}
+    }
+    f = DriveApp.getFileById(ss.getId());
+    v = BANCO_gravarComTrava_([{ c: 'voos', id: v.id, b: 0, s: { planilhaId: ss.getId(), url: ss.getUrl() } }], { por: 'PLANILHA', servidor: true }).regs[0];
+  }
+
+  // nada mudou na planilha desde a última leitura (e nenhum nome esperando confirmação)? pula
+  const lidaK = 'lida_' + f.getId(), lida = Number(cache.get(lidaK) || 0);
+  if (!opc.forcar && !criada && lida && f.getLastUpdated().getTime() <= lida && Date.now() - lida < 60e3 &&
+      !cache.get('est_' + f.getId()) && !cache.get('vaz_' + f.getId())) return null;
+
+  ss = ss || SpreadsheetApp.open(f);
+  const sh = PAINEL_aba_(ss);
+  const vset = {};
+  if (!COMUM_relacaoLiberada_(ss, sh)) {
+    const av = 'Automação desligada nesta relação (caixinha R1) ou voo anterior a ' + CFG_().DATA_INICIO + ': a planilha não é alterada.';
+    if (v.avisoPl !== av) BANCO_gravarComTrava_([{ c: 'voos', id: v.id, b: v._r || 0, s: { avisoPl: av } }], { por: 'PLANILHA', servidor: true });
+    cache.put(lidaK, String(Date.now()), 21600);
+    return '';
+  }
+
+  const agendaDona = !!v.origem || !!RELA_donoGravado_(f);
+  try { PLAN_cabecalho_(v, ss, sh, agendaDona, vset, criada); } catch (e) { console.warn('Cabeçalho: ' + e.message); }
+  const res = PLAN_passageiros_(v, ss, sh, false);
+  if ((res.aviso || '') !== (v.avisoPl || '')) vset.avisoPl = res.aviso || '';
+  const alts = res.alts.slice();
+  if (Object.keys(vset).length) alts.push({ c: 'voos', id: v.id, b: v._r || 0, s: vset });
+  if (alts.length) BANCO_gravarComTrava_(alts, { por: 'PLANILHA', servidor: true });
+  cache.put(lidaK, String(Date.now()), 21600);
+  const msg = (criada ? 'Relação criada: ' : '') + (res.msgs.length ? ss.getName() + ' — ' + res.msgs.join('; ') : criada ? ss.getName() : '');
+  return msg;
+}
+
+// ---------------------------------------------------------------------------
+// CABEÇALHO
+// ---------------------------------------------------------------------------
+function PLAN_cabecalho_(v, ss, sh, agendaDona, vset, criada) {
+  const cab = PAINEL_lerCabecalho_(sh, ss.getName());
+  const M0 = v._plc || {}, M = Object.assign({}, M0);
+  const legsV = [String(v.ori || 'SBBR').toUpperCase()].concat(String(v.dest || '').toUpperCase().split(/[\s,\-–>]+/).filter(Boolean));
+  const up = x => String(x || '').toUpperCase().trim();
+  const P = { ac: PAINEL_modelo_(v.ac), date: v.date || '', cha: PAINEL_hora_(v.cha), dec: PAINEL_hora_(v.dec), rota: legsV.join('-'),
+              mat: up(v.mat), term: up(v.term), hemb: PAINEL_hora_(v.hemb), chefe: up(v.chefe), desp: up(v.desp), cmt: up(v.cmt), mec: up(v.mec) };
+  const S = { ac: cab.ac || '', date: cab.date || '', cha: cab.cha || '', dec: cab.dec || '', rota: cab.ori && cab.dest ? cab.ori + '-' + cab.dest : '',
+              mat: cab.mat || '', term: cab.term || '', hemb: cab.hemb || '', chefe: cab.chefe || '', desp: cab.desp || '', cmt: cab.cmt || '', mec: cab.mec || '' };
+  const GRAVAVEL = { ac: 1, date: 1, cha: 1, dec: 1, rota: 1, mat: 1, term: 1 };   // rodapé (chefe, despachante...) nunca é escrito pelo sistema
+  const aplicar = (h, x) => {
+    if (h === 'rota') { const t = x.split('-'); vset.ori = t[0]; vset.dest = t.slice(1).join('-'); }
+    else vset[h] = x;
+  };
+  Object.keys(P).forEach(h => {
+    const s = S[h], p = P[h], m = M0[h], grava = !agendaDona && GRAVAVEL[h];
+    if (m === undefined) {
+      if (s && (agendaDona || !p || !grava)) { if (s !== p) aplicar(h, s); M[h] = s; }
+      else if (grava && p && s !== p) { if (PLAN_escreverCab_(sh, h, s, p)) M[h] = p; }
+      else M[h] = s;
+    } else if (s !== m) {                                          // mudou na planilha: vale a planilha
+      if (s && s !== p) aplicar(h, s);
+      M[h] = s;
+    } else if (grava && p && s !== p) {                            // mudou no painel: escreve só aquela célula
+      if (PLAN_escreverCab_(sh, h, s, p)) M[h] = p;
+    }
+  });
+  // nome do arquivo (voo do painel): acompanha o voo, a não ser que alguém tenha renomeado à mão
+  if (!agendaDona) {
+    const d = PAINEL_dadosVoo_(Object.assign({}, v, vset));
+    const nome = ss.getName();
+    if (nome !== d.titulo && (M0.titulo === undefined || nome === M0.titulo || criada)) { ss.rename(d.titulo); M.titulo = d.titulo; }
+    else if (M0.titulo === undefined) M.titulo = nome;
+  }
+  if (JSON.stringify(M) !== JSON.stringify(M0)) vset._plc = M;
+}
+
+/** Escreve um campo do cabeçalho, só se a célula ainda tiver o valor lido. */
+function PLAN_escreverCab_(sh, h, lido, novo) {
+  try {
+    let cel, valor, ler;
+    if (h === 'ac') { cel = RELA_celulaModelo_(sh); valor = String(novo).replace(/^([A-Z]{1,2})-(\d+)$/, '$1 - $2'); ler = PAINEL_modelo_; }
+    else if (h === 'date') { cel = RELA_celulaData_(sh); const p = novo.split('-').map(Number); valor = new Date(p[0], p[1] - 1, p[2]); ler = PAINEL_dataIso_; }
+    else if (h === 'cha') { cel = RELA_celulaValor_(sh, 'CHAMADA'); valor = novo; ler = PAINEL_hora_; }
+    else if (h === 'dec') { cel = RELA_celulaValor_(sh, 'DECOLAGEM'); valor = novo; ler = PAINEL_hora_; }
+    else if (h === 'rota') { cel = RELA_celulaValor_(sh, 'ROTA'); valor = novo.split('-').join(' - '); ler = x => String(x).toUpperCase().split(/\s*[-–>]\s*/).filter(y => /^[A-Z]{4}$/.test(y)).join('-'); }
+    else if (h === 'mat') { cel = PAINEL_celulaAoLado_(sh, 'MATR[IÍ]CULA'); valor = novo; ler = x => String(x).toUpperCase().trim(); }
+    else if (h === 'term') { cel = PAINEL_celulaAoLado_(sh, 'TERMINAL'); valor = novo; ler = x => String(x).toUpperCase().trim(); }
+    if (!cel) return false;
+    if ((ler(cel.getDisplayValue()) || '') !== (lido || '')) return false;   // alguém acabou de mexer: não grava
+    if (h === 'date') cel.setNumberFormat('dd/MM/yyyy');
+    cel.setValue(valor);
+    return true;
+  } catch (e) { console.warn('Cabeçalho (' + h + '): ' + e.message); return false; }
+}
+
+// ---------------------------------------------------------------------------
+// PASSAGEIROS
+// ---------------------------------------------------------------------------
+function PLAN_postos_() { return PLAN_postos_.c || (PLAN_postos_.c = BANCO_lista_('postos').filter(x => !x.del)); }
+/** Nome normalizado: "1º SGT João Silva" e "1S JOAO SILVA" -> "1S|JOAO SILVA". */
+function PLAN_chaveNome_(s) {
+  if (!String(s || '').trim()) return '';
+  const sep = PAINEL_separarPosto_(s, PLAN_postos_());
+  return (sep.posto ? sep.posto.sig : '') + '|' + COMUM_chaveCompleta_(sep.nome);
+}
+function PLAN_chaveSemPosto_(s) { const k = PLAN_chaveNome_(s); return k ? k.split('|')[1] : ''; }
+
+function PLAN_colId_(sh, criar) {
+  const ini = CFG_().LINHA_INICIO_PASSAGEIROS;
+  const cab = sh.getRange(ini - 1, 1, 1, sh.getMaxColumns()).getDisplayValues()[0];
+  const i = cab.indexOf(PLAN_ID_TITULO);
+  if (i >= 0) return i + 1;
+  if (!criar) return 0;
+  sh.insertColumnAfter(sh.getMaxColumns());
+  const c = sh.getMaxColumns();
+  sh.getRange(ini - 1, c).setValue(PLAN_ID_TITULO);
+  sh.hideColumns(c);
+  return c;
+}
+
+function PLAN_valPlan_(f, r, C, SIT) {
+  const g = k => C[k] ? String(r[C[k] - 1] == null ? '' : r[C[k] - 1]).trim() : null;
+  if (f === 'sit') {
+    if (!C.ck && !C.sit) return null;
+    const ck = g('ck') || '', st = g('sit') || '';
+    if (/\d{1,2}:\d{2}/.test(ck) || (st && st === SIT.presente)) return 'ok';
+    if ((st && st === SIT.falta) || COMUM_sa_(ck).toUpperCase() === 'FALTOU') return 'faltou';
+    return 'fila';
+  }
+  return g(f);
+}
+function PLAN_valPainel_(f, p) {
+  if (f === 'nome') return PAINEL_nomeCompleto_(p);
+  if (f === 'cpf') return PAINEL_cpfF_(p.cpf);
+  if (f === 'dest' || f === 'resp' || f === 'mot') return String(p[f] || '').toUpperCase();
+  if (f === 'sit') return p.st === 'ok' ? 'ok' : p.st === 'faltou' ? 'faltou' : 'fila';
+  return p[f] == null ? '' : String(p[f]);
+}
+function PLAN_vazio_(f, x) { return x === null || x === undefined || String(x).trim() === '' || (f === 'sit' && x === 'fila'); }
+function PLAN_eq_(f, a, b) {
+  a = a == null ? '' : String(a).trim(); b = b == null ? '' : String(b).trim();
+  if (a === b) return true;
+  if (f === 'sit') return a === b;
+  if (f === 'nome') return PLAN_chaveNome_(a) === PLAN_chaveNome_(b);
+  if (f === 'cpf') { const x = a.replace(/\D/g, ''), y = b.replace(/\D/g, ''); return (x || y) ? x === y : false; }
+  const num = /^\d+([.,]\d+)?$/;
+  if (num.test(a) && num.test(b)) return Number(a.replace(',', '.')) === Number(b.replace(',', '.'));
+  return COMUM_chaveCompleta_(a) === COMUM_chaveCompleta_(b);
+}
+
+/** Planilha -> painel: um campo. */
+function PLAN_aplicar_(f, S, p, v, set, r, C) {
+  if (f === 'nome') {
+    const sep = PAINEL_separarPosto_(S, PLAN_postos_());
+    set.nome = sep.nome; set.posto = sep.posto ? sep.posto.sig : '';
+    if (sep.posto) set.forca = sep.posto.forca || 'FAB';
+  } else if (f === 'cpf') set.cpf = PAINEL_cpfF_(S);
+  else if (f === 'dest' || f === 'resp' || f === 'mot') set[f] = String(S).toUpperCase();
+  else if (f === 'pri') set.pri = S;
+  else if (f === 'wp' || f === 'wb' || f === 'bg') set[f] = PAINEL_num_(S);
+  else if (f === 'sit') {
+    if (S === 'ok' && p.st !== 'ok') {
+      const hora = C.ck ? (String(r[C.ck - 1]).match(/\d{1,2}:\d{2}/) || [''])[0] : '';
+      set.st = 'ok'; set.ck = v.date + 'T' + PAINEL_pad_(hora || Utilities.formatDate(new Date(), CFG_().FUSO, 'HH:mm')) + ':00'; set.op = 'PLANILHA';
+    } else if (S === 'faltou' && p.st !== 'faltou') { set.st = 'faltou'; set.ck = ''; set.op = ''; }
+    else if (S === 'fila' && (p.st === 'ok' || p.st === 'faltou')) { set.st = 'fila'; set.ck = ''; set.op = ''; }
+  }
+}
+
+/** Painel -> planilha: as células de um campo. */
+function PLAN_celulas_(f, p, C, SIT) {
+  const numOu = x => (x === '' || x == null || isNaN(Number(x))) ? (x == null ? '' : x) : Number(x);
+  if (f === 'nome') return [{ col: C.nome, valor: PAINEL_nomeCompleto_(p).toUpperCase() }];
+  if (f === 'cpf') return [{ col: C.cpf, valor: PAINEL_cpfF_(p.cpf), fmt: '@' }];
+  if (f === 'dest' || f === 'resp' || f === 'mot') return [{ col: C[f], valor: String(p[f] || '').toUpperCase() }];
+  if (f === 'pri' || f === 'wp' || f === 'wb' || f === 'bg') return [{ col: C[f], valor: numOu(p[f]) }];
+  if (f === 'sit') return [
+    { col: C.ck, valor: p.st === 'ok' && p.ck ? String(p.ck).slice(11, 16) : p.st === 'faltou' ? 'FALTOU' : '' },
+    { col: C.sit, valor: p.st === 'ok' ? SIT.presente : p.st === 'faltou' ? SIT.falta : '' }
+  ];
+  return [];
+}
+
+/**
+ * Relê a linha e grava as células, mas só se a linha ainda for do passageiro esperado e cada célula
+ * ainda tiver o valor lido antes. Devolve as células gravadas.
+ */
+function PLAN_gravarLinha_(sh, lin, W, idEsperado, celulas) {
+  const atual = sh.getRange(lin, 1, 1, W).getDisplayValues()[0];
+  if (idEsperado && String(atual[idEsperado.col - 1]).trim() !== idEsperado.valor) return [];
+  const mexeu = c => String(atual[c.col - 1]).trim() !== String(c.antes == null ? '' : c.antes).trim();
+  if (celulas.some(c => c.col && c.soConfere && mexeu(c))) return [];          // a linha mudou: não grava nada
+  const feitas = [];
+  celulas.forEach(c => {
+    if (!c.col || c.formula || c.soConfere) return;
+    if (String(atual[c.col - 1]).trim() !== String(c.antes == null ? '' : c.antes).trim()) return;
+    const cel = sh.getRange(lin, c.col);
+    if (c.fmt) cel.setNumberFormat(c.fmt);
+    cel.setValue(c.valor);
+    feitas.push(c);
+  });
+  return feitas;
+}
+
+function PLAN_cacheJson_(cache, k) { try { return JSON.parse(cache.get(k) || '{}'); } catch (e) { return {}; } }
+function PLAN_cacheSalvar_(cache, k, o) { try { if (!Object.keys(o).length) cache.remove(k); else cache.put(k, JSON.stringify(o), 900); } catch (e) {} }
+
+/**
+ * O coração da sincronização dos passageiros. Devolve { alts: [gravações no banco], aviso, msgs }.
+ */
+function PLAN_passageiros_(v, ss, sh, jaInseriu) {
+  const cfg = CFG_(), ini = cfg.LINHA_INICIO_PASSAGEIROS, cache = CacheService.getScriptCache(), fid = ss.getId();
+  const out = { alts: [], aviso: '', msgs: [] };
+  const C = PAINEL_colunas_(sh);
+  let idc = PLAN_colId_(sh, false);
+  const rod = RELA_linhaRodape_(sh), n = rod - ini;
+  if (n < 1) return out;
+  const W = Math.max(PAINEL_maxCol_(C), idc);
+  const rg = sh.getRange(ini, 1, n, W), D = rg.getDisplayValues(), FM = rg.getFormulas();
+  const g = (r, k) => C[k] ? String(r[C[k] - 1]).trim() : '';
+  const SIT = PAINEL_opcoesSituacao_(sh, C, ini, n);
+  const todos = BANCO_lista_('pax').filter(p => p.vid === v.id);
+  const porId = {}; todos.forEach(p => { porId[p.id] = p; });
+  const ehAut = PAINEL_generais_();
+  const destinos = String(v.dest || '').split(/[\s,\-–>]+/).filter(Boolean);
+  const agora = Date.now(), ESPERA = cfg.NOME_ESTAVEL_SEG * 1000;
+  const est = PLAN_cacheJson_(cache, 'est_' + fid), vaz = PLAN_cacheJson_(cache, 'vaz_' + fid);
+  const estNovo = {}, vazNovo = {};
+  const quando = Utilities.formatDate(new Date(), cfg.FUSO, 'dd/MM HH:mm');
+
+  // ---- leitura das linhas
+  const linhas = D.map((r, i) => ({ i: i, lin: ini + i, r: r, fm: FM[i], id: idc ? String(r[idc - 1]).trim() : '', nome: g(r, 'nome'), colNome: C.nome }));
+  const vistos = {};
+  linhas.forEach(L => {
+    if (!L.id) return;
+    const p = porId[L.id];
+    if (!vistos[L.id]) { vistos[L.id] = L; return; }
+    // código repetido (linha copiada): fica com quem tem o nome certo
+    const certo = p && p._pl && PLAN_eq_('nome', L.nome, p._pl.nome) && !PLAN_eq_('nome', vistos[L.id].nome, p._pl.nome);
+    if (certo) { vistos[L.id].dup = true; vistos[L.id] = L; } else L.dup = true;
+  });
+  const presentes = {};
+  linhas.forEach(L => { if (L.id && !L.dup && porId[L.id]) presentes[L.id] = L; });
+  const ligados = todos.filter(p => !p.del && p._pl);
+
+  // ---- códigos desalinhados (classificação de parte das colunas) ou sumiço em massa: só reconfere, não exclui nada
+  let trocados = 0;
+  Object.keys(presentes).forEach(id => {
+    const L = presentes[id], p = porId[id];
+    if (!p._pl || !L.nome || PLAN_eq_('nome', L.nome, p._pl.nome)) return;
+    if (ligados.some(q => q.id !== p.id && PLAN_eq_('nome', L.nome, q._pl.nome))) trocados++;
+  });
+  const sumidos = ligados.filter(p => !presentes[p.id]);
+  const muitos = sumidos.length > Math.max(2, cfg.LIMITE_SUMICO * ligados.length);
+  if (trocados || muitos) {
+    const n = PLAN_reparar_(sh, linhas, ligados, idc, W, out, trocados, sumidos.length);
+    if (trocados || n) return out;                                 // códigos reconferidos: a próxima rodada segue normal
+  }
+
+  // ---- falta linha vazia para os passageiros novos do painel? insere ANTES de qualquer gravação e relê
+  const digitadas = linhas.filter(L => !L.id && L.nome);
+  const chavesDig = new Set(), semPostoDig = new Set();
+  digitadas.forEach(L => { chavesDig.add(PLAN_chaveNome_(L.nome)); semPostoDig.add(PLAN_chaveSemPosto_(L.nome)); });
+  const esperaLinha = p => !p.del && !p._pl && !presentes[p.id] && String(p.nome || '').trim().length >= 3 &&
+                           !chavesDig.has(PLAN_chaveNome_(PAINEL_nomeCompleto_(p))) && !semPostoDig.has(PLAN_chaveSemPosto_(PAINEL_nomeCompleto_(p)));
+  const vazia = L => !L.id && !L.nome && !g(L.r, 'resp') && !g(L.r, 'cpf') && !g(L.r, 'mot') && !(C.nome && L.fm[C.nome - 1]);
+  const semLinha = todos.filter(esperaLinha).sort(PAINEL_ordem_());
+  const vazias = linhas.filter(vazia);
+  if (semLinha.length > vazias.length && !jaInseriu) {
+    PAINEL_inserirLinhas_(sh, rod - 1, semLinha.length - vazias.length);
+    SpreadsheetApp.flush();
+    return PLAN_passageiros_(v, ss, sh, true);
+  }
+
+  const alt = (p, s) => out.alts.push({ c: 'pax', id: p.id, b: p._r || 0, s: s });
+  const limparId = L => { if (idc) PLAN_gravarLinha_(sh, L.lin, W, null, [{ col: idc, antes: L.id, valor: '' }]); };
+  const usados = {};
+
+  // ---- 1) linhas com código
+  linhas.forEach(L => {
+    if (!L.id) return;
+    if (L.dup || !porId[L.id]) { limparId(L); return; }            // cópia de linha ou código que não é deste voo
+    const p = porId[L.id];
+    usados[p.id] = 1;
+    if (p.del) {                                                   // excluído no painel: limpa o que o sistema escreveu
+      if (p._pl) {
+        const cel = [];
+        PLAN_CAMPOS.forEach(f => {
+          const S = PLAN_valPlan_(f, L.r, C, SIT);
+          if (S === null || PLAN_vazio_(f, S) || !PLAN_eq_(f, S, p._pl[f])) return;   // a pessoa mudou: fica
+          PLAN_celulas_(f, p, C, SIT).forEach(c => { if (c.col) cel.push({ col: c.col, antes: L.r[c.col - 1], valor: '', formula: L.fm[c.col - 1] }); });
+        });
+        cel.push({ col: idc, antes: L.id, valor: '' });
+        PLAN_gravarLinha_(sh, L.lin, W, { col: idc, valor: L.id }, cel);
+        try { const nc = sh.getRange(L.lin, C.nome); if (/PCAN-BR/.test(nc.getNote())) nc.setNote('').setFontColor('#000000'); } catch (e) {}
+        alt(p, { _pl: null });
+        out.msgs.push('excluído no painel, retirado da planilha: ' + PAINEL_nomeCompleto_(p));
+      } else limparId(L);
+      return;
+    }
+    if (!L.nome) {                                                 // nome apagado na planilha
+      if (!p._pl || PLAN_vazio_('nome', p._pl.nome)) return;
+      const t0 = vaz[p.id] || agora;
+      if (agora - t0 >= ESPERA) {
+        limparId(L);
+        alt(p, { del: 1, _pl: null });
+        out.msgs.push('nome apagado na planilha, excluído do painel: ' + PAINEL_nomeCompleto_(p));
+      } else vazNovo[p.id] = t0;
+      return;
+    }
+    PLAN_tresVias_(sh, L, p, v, C, SIT, W, idc, alt);
+  });
+
+  // ---- 2) nomes digitados na planilha (sem código), depois de ficarem iguais por 20 s
+  digitadas.forEach(L => {
+    const k = PLAN_chaveNome_(L.nome), e = est[L.lin];
+    const t0 = e && e[0] === k ? e[1] : agora;
+    if (agora - t0 < ESPERA) { estNovo[L.lin] = [k, t0]; return; }
+    const livres = todos.filter(p => !p.del && !usados[p.id]);
+    let p = livres.find(q => PLAN_chaveNome_(PAINEL_nomeCompleto_(q)) === k);
+    if (!p) {                                                      // mesmo nome sem posto, se for de uma pessoa só
+      const sp = PLAN_chaveSemPosto_(L.nome), c = livres.filter(q => PLAN_chaveSemPosto_(PAINEL_nomeCompleto_(q)) === sp);
+      if (c.length === 1 && digitadas.filter(x => PLAN_chaveSemPosto_(x.nome) === sp).length === 1) p = c[0];
+    }
+    if (!idc) idc = PLAN_colId_(sh, true);
+    const W2 = Math.max(W, idc);
+    if (p) {                                                       // já existe no painel: liga a linha a ele
+      if (PLAN_gravarLinha_(sh, L.lin, W2, null, [{ col: C.nome, antes: L.nome, valor: L.nome, soConfere: true }, { col: idc, antes: '', valor: p.id }]).length) {
+        usados[p.id] = 1;
+        out.msgs.push('ligado: ' + L.nome);
+      }
+      return;
+    }
+    const outro = todos.find(q => !q.del && usados[q.id] && PLAN_chaveNome_(PAINEL_nomeCompleto_(q)) === k);
+    if (outro) {                                                   // nome repetido na lista: avisa, não duplica
+      try {
+        const nc = sh.getRange(L.lin, C.nome);
+        if (!/Nome repetido/.test(nc.getNote())) nc.setNote('⚠ Nome repetido: este passageiro já está em outra linha desta relação.');
+      } catch (er) {}
+      out.aviso = out.aviso || 'Há nome repetido na planilha (veja a nota na célula).';
+      return;
+    }
+    // passageiro novo, digitado na planilha
+    const sep = PAINEL_separarPosto_(L.nome, PLAN_postos_()), pm = sep.posto, fo = pm ? (pm.forca || 'FAB') : 'FAB';
+    const val = {}; PLAN_CAMPOS.forEach(f => { val[f] = PLAN_valPlan_(f, L.r, C, SIT); });
+    const hora = C.ck ? (String(L.r[C.ck - 1]).match(/\d{1,2}:\d{2}/) || [''])[0] : '';
+    const passado = v.date < PAINEL_isoDias_(0);
+    const ok = val.sit === 'ok' || (passado && PAINEL_num_(val.wp || '') !== '');
+    const id = 'pl' + COMUM_hash_(v.id + '|' + k + '|' + L.lin + '|' + agora);
+    const np = {
+      vid: v.id, posto: pm ? pm.sig : '', forca: fo, nome: sep.nome,
+      cpf: PAINEL_cpfF_(val.cpf || '') || PAINEL_cpfF_(COMUM_cpfAutoridade_(L.nome)),
+      dest: String(val.dest || '').toUpperCase() || destinos[0] || '', wp: PAINEL_num_(val.wp || ''), wb: PAINEL_num_(val.wb || ''), bg: PAINEL_num_(val.bg || ''),
+      pri: val.pri || ({ FAB: '6', MB: '8', EB: '8', FA: '9' }[fo] || '13'), mot: String(val.mot || '').toUpperCase(), resp: String(val.resp || '').toUpperCase(),
+      st: ok ? 'ok' : val.sit === 'faltou' ? 'faltou' : 'fila', ck: ok ? v.date + 'T' + PAINEL_pad_(hora || v.cha || '00:00') + ':00' : '', op: ok ? 'PLANILHA' : ''
+    };
+    const M = {}; PLAN_CAMPOS.forEach(f => { if (val[f] !== null) M[f] = val[f]; });
+    np._pl = M;
+    if (!PLAN_gravarLinha_(sh, L.lin, W2, null, [{ col: C.nome, antes: L.nome, valor: L.nome, soConfere: true }, { col: idc, antes: '', valor: id }]).length) return;
+    out.alts.push({ c: 'pax', id: id, b: 0, s: np });
+    usados[id] = 1;
+    out.msgs.push('novo pela planilha: ' + L.nome);
+  });
+
+  // ---- 3) passageiros que sumiram da planilha (linha apagada): exclui depois de 20 s (nunca em sumiço em massa)
+  if (!muitos) ligados.filter(p => !usados[p.id]).forEach(p => {
+    const t0 = vaz[p.id] || agora;
+    if (agora - t0 >= ESPERA) { alt(p, { del: 1, _pl: null }); out.msgs.push('linha apagada na planilha, excluído do painel: ' + PAINEL_nomeCompleto_(p)); }
+    else vazNovo[p.id] = t0;
+  });
+
+  // ---- 4) passageiros novos do painel -> primeira linha vazia
+  if (!idc && semLinha.length) idc = PLAN_colId_(sh, true);
+  const W3 = Math.max(W, idc);
+  let iv = 0;
+  semLinha.forEach(p => {
+    if (usados[p.id]) return;
+    while (iv < vazias.length && !vazia(vazias[iv])) iv++;
+    const L = vazias[iv++];
+    if (!L) { out.aviso = out.aviso || 'Lista cheia: há passageiro(s) do painel sem linha na planilha.'; return; }
+    const cel = [];
+    PLAN_CAMPOS.forEach(f => PLAN_celulas_(f, p, C, SIT).forEach(c => { if (c.col) cel.push(Object.assign({ antes: L.r[c.col - 1], formula: L.fm[c.col - 1] }, c)); }));
+    // confere que a linha continua vazia (nome, responsável e código) antes de escrever
+    const conf = sh.getRange(L.lin, 1, 1, W3).getDisplayValues()[0];
+    if ([C.nome, C.resp, idc].some(c => c && String(conf[c - 1]).trim() !== '')) return;
+    cel.push({ col: idc, antes: '', valor: p.id });
+    const feitas = PLAN_gravarLinha_(sh, L.lin, W3, null, cel);
+    if (!feitas.length) return;
+    try {
+      const nc = sh.getRange(L.lin, C.nome), a = ehAut(p);
+      nc.setNote((a ? '★ AUTORIDADE (OFICIAL-GENERAL)\n' : '') + 'Incluído pelo sistema PCAN-BR em ' + quando + '\nid:' + p.id)
+        .setFontColor(PAINEL_COR_SISTEMA).setFontWeight(a ? 'bold' : 'normal');
+    } catch (e) {}
+    const M = {}; PLAN_CAMPOS.forEach(f => { const S = PLAN_valPlan_(f, L.r, C, SIT); if (S !== null) M[f] = PLAN_valPainel_(f, p); });
+    alt(p, { _pl: M });
+    usados[p.id] = 1;
+    out.msgs.push('incluído na planilha: ' + PAINEL_nomeCompleto_(p));
+  });
+
+  PLAN_cacheSalvar_(cache, 'est_' + fid, estNovo);
+  PLAN_cacheSalvar_(cache, 'vaz_' + fid, vazNovo);
+  return out;
+}
+
+/** Comparação em 3 vias de uma linha já ligada a um passageiro. */
+function PLAN_tresVias_(sh, L, p, v, C, SIT, W, idc, alt) {
+  const M0 = p._pl || null, M = Object.assign({}, M0 || {}), set = {}, escrever = [];
+  PLAN_CAMPOS.forEach(f => {
+    const S = PLAN_valPlan_(f, L.r, C, SIT);
+    if (S === null) return;
+    const P = PLAN_valPainel_(f, p), m = M0 ? M0[f] : undefined;
+    if (m === undefined) {                                         // primeira vez que esta linha é comparada
+      if (PLAN_eq_(f, S, P)) { M[f] = S; return; }
+      const sv = PLAN_vazio_(f, S), pv = PLAN_vazio_(f, P);
+      if (sv && !pv) escrever.push(f);
+      else if (!sv && (pv || f === 'nome' || !PAINEL_doPainel_(p))) { PLAN_aplicar_(f, S, p, v, set, L.r, C); M[f] = S; }   // o nome digitado nunca é trocado
+      else escrever.push(f);
+    } else if (!PLAN_eq_(f, S, m)) {                               // a pessoa mudou na planilha: vale a planilha
+      if (!PLAN_eq_(f, S, P)) PLAN_aplicar_(f, S, p, v, set, L.r, C);
+      M[f] = S;
+    } else if (!PLAN_eq_(f, P, S)) escrever.push(f);               // mudou no painel: só esta célula
+  });
+  if (escrever.length) {
+    const cel = [];
+    escrever.forEach(f => PLAN_celulas_(f, p, C, SIT).forEach(c => { if (c.col) cel.push(Object.assign({ f: f, antes: L.r[c.col - 1], formula: L.fm[c.col - 1] }, c)); }));
+    const feitas = PLAN_gravarLinha_(sh, L.lin, W, idc ? { col: idc, valor: p.id } : null, cel);
+    const ok = {}; feitas.forEach(c => { ok[c.f] = 1; });
+    escrever.forEach(f => { if (ok[f]) M[f] = PLAN_valPainel_(f, p); });
+  }
+  if (Object.keys(set).length || JSON.stringify(M) !== JSON.stringify(M0)) alt(p, Object.assign(set, { _pl: M }));
+}
+
+/**
+ * Códigos desalinhados ou sumiço em massa: reconfere os códigos pelo NOME (só nomes que aparecem uma vez)
+ * e não exclui ninguém. O painel mostra o aviso.
+ */
+function PLAN_reparar_(sh, linhas, ligados, idc, W, out, trocados, nSumidos) {
+  const mapa = {}, rep = {};
+  ligados.forEach(q => { const k = PLAN_chaveNome_(q._pl.nome); if (!k) return; if (mapa[k]) rep[k] = 1; else mapa[k] = q; });
+  if (!idc) idc = PLAN_colId_(sh, true);
+  const W2 = Math.max(W, idc), usado = {};
+  let n = 0;
+  linhas.forEach(L => {
+    const k = PLAN_chaveNome_(L.nome);
+    const q = k && !rep[k] ? mapa[k] : null;
+    if (!q || usado[q.id]) return;                                 // só reatribui quando o nome aponta para UMA pessoa
+    usado[q.id] = 1;
+    if (q.id === L.id) return;
+    if (PLAN_gravarLinha_(sh, L.lin, W2, null, [{ col: L.colNome, antes: L.nome, soConfere: true }, { col: idc, antes: L.id, valor: q.id }]).length) n++;
+  });
+  out.aviso = (trocados ? 'Os códigos das linhas estavam desalinhados (alguém classificou só parte das colunas?). ' : '') +
+              (nSumidos ? nSumidos + ' passageiro(s) não encontrado(s) na planilha. ' : '') +
+              (n ? 'Conferido pelo nome em ' + n + ' linha(s). ' : '') + 'Por segurança, ninguém foi excluído.';
+  out.msgs.push('reparo: ' + out.aviso);
+  console.warn(out.aviso);
+  return n;
+}
+
