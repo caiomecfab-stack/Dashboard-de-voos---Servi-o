@@ -427,6 +427,17 @@ const mudar = (P, k, id, campos) => { const o = achar(P, k, id); Object.assign(o
     const m = leituras(); passa(60); amb.ctx.PAINEL_importarAuto(); igual(m(), 0, 'sem edição nova, não abre de novo');
   });
 
+  await teste('Relação sem gatilho de edição, editada: a vigia do Drive marca, e o nome entra depois de 20 s estável', () => {
+    const { amb, R, ver } = relacaoFutura(4);
+    R.sh.set(11, 3, 'CAP JOANA LIMA'); R.sh.set(12, 3, '1S MARIA SOUZA');          // sem RELA_aoEditar (relação fora das 8)
+    passa(300); amb.ctx.PLAN_marcarAlterada_(R.arq.id, true);                       // vigia do Drive, minutos depois
+    ver();
+    amb.ctx.BANCO_esquecer_(); igual(amb.ctx.BANCO_lista_('pax').length, 0, 'marcada pela vigia: espera os 20 s');
+    passa(25); ver();
+    amb.ctx.BANCO_esquecer_(); igual(amb.ctx.BANCO_lista_('pax').map(p => p.nome).sort(), ['JOANA LIMA', 'MARIA SOUZA']);
+    passa(10); ver(); igual((amb.cache.PLAN_alt || [])[0], '0', 'lida: marca tirada');
+  });
+
   console.log('\n' + ok + ' teste(s) ok, ' + falhas + ' falha(s).');
   process.exit(falhas ? 1 : 0);
 })();
