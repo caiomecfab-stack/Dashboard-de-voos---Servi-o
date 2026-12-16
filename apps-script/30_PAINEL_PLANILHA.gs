@@ -64,6 +64,8 @@ function PLAN_sincronizarVoo_(v, opc) {
       const sh0 = PAINEL_aba_(ss);
       try { RELA_limparLinhaAviso_(sh0); } catch (e) {}
       try { RELA_garantirInterruptor_(sh0); } catch (e) {}
+      try { RELA_numeracaoAutomatica_(sh0); } catch (e) { console.warn('Numeração: ' + e.message); }   // igual à relação criada pela agenda
+      try { RELA_formatoInicial_(sh0); } catch (e) { console.warn('Formato inicial: ' + e.message); }
     }
     f = DriveApp.getFileById(ss.getId());
     v = BANCO_gravarComTrava_([{ c: 'voos', id: v.id, b: 0, s: { planilhaId: ss.getId(), url: ss.getUrl() } }], { por: 'PLANILHA', servidor: true }).regs[0];
@@ -264,6 +266,60 @@ function PLAN_gravarLinha_(sh, lin, W, idEsperado, celulas) {
   return feitas;
 }
 
+// ======================= RELAÇÕES ALTERADAS =======================
+/**
+ * Relação editada na planilha (gatilho de edição/mudança) -> fica marcada como "alterada".
+ * As relações que não são de ontem/hoje/amanhã só são lidas quando estão marcadas: nada de leitura por tempo.
+ * SUJA_<id> = hora da última edição · VISTA_<id> = hora da edição já lida. Lida = VISTA >= SUJA.
+ */
+var PLAN_QUIETA_ = {};                                            // { planilhaId: hora da última edição } (só nesta execução)
+function PLAN_marcarAlterada_(ssId) {
+  if (!ssId) return;
+  try { PropertiesService.getScriptProperties().setProperty('SUJA_' + ssId, String(Date.now())); } catch (e) {}
+  try { CacheService.getScriptCache().put('PLAN_alt', '1', 21600); } catch (e) {}
+}
+
+/** { planilhaId: hora da edição } das relações alteradas e ainda não lidas. Só abre as propriedades se houve edição. */
+function PLAN_alteradas_() {
+  const cache = CacheService.getScriptCache();
+  if (cache.get('PLAN_alt') === '0') return {};
+  try { cache.put('PLAN_alt', '0', 21600); } catch (e) {}         // antes de ler: uma edição no meio do caminho volta a marcar '1'
+  const props = PropertiesService.getScriptProperties(), p = props.getProperties(), out = {}, velho = Date.now() - 10 * 864e5;
+  Object.keys(p).forEach(k => {
+    if (k.indexOf('SUJA_') !== 0) return;
+    const id = k.slice(5), t = Number(p[k]) || 0, vista = Number(p['VISTA_' + id] || 0);
+    if (vista < t) out[id] = t;
+    else if (t < velho) { try { props.deleteProperty(k); props.deleteProperty('VISTA_' + id); } catch (e) {} }   // limpeza
+  });
+  if (Object.keys(out).length) { try { cache.put('PLAN_alt', '1', 21600); } catch (e) {} }
+  return out;
+}
+
+/** Depois de ler a relação: marca a edição como lida, a não ser que ainda haja nome esperando ficar estável. */
+function PLAN_marcarLida_(ssId, t) {
+  const cache = CacheService.getScriptCache();
+  if (cache.get('est_' + ssId) || cache.get('vaz_' + ssId)) { try { cache.put('PLAN_alt', '1', 21600); } catch (e) {} return; }
+  try { PropertiesService.getScriptProperties().setProperty('VISTA_' + ssId, String(t)); } catch (e) {}
+}
+
+/** Lê as relações alteradas (qualquer data), até "orcamento" ms desde t0. "pular" = ids de voo já lidos nesta rodada. */
+function PLAN_lerAlteradas_(t0, orcamento, pular) {
+  const alt = PLAN_alteradas_(), ids = Object.keys(alt);
+  if (!ids.length) return;
+  const porPl = {};
+  BANCO_lista_('voos').forEach(v => { if (v.planilhaId && alt[v.planilhaId] && !v.del && !v.purged) porPl[v.planilhaId] = v; });
+  ids.forEach(id => {
+    if (Date.now() - t0 > orcamento) return;
+    const v = porPl[id];
+    if (v && v.st !== 'finalizado' && (pular || []).indexOf(v.id) < 0) {
+      PLAN_QUIETA_[id] = alt[id];
+      try { const m = PLAN_sincronizarVoo_(v, { forcar: true }); if (m) console.log(m); }
+      catch (err) { console.error('Voo ' + v.id + ': ' + err.message); return; }
+    }
+    PLAN_marcarLida_(id, alt[id]);                                // relação sem voo no painel ou voo finalizado: só tira a marca
+  });
+}
+
 function PLAN_cacheJson_(cache, k) { try { return JSON.parse(cache.get(k) || '{}'); } catch (e) { return {}; } }
 function PLAN_cacheSalvar_(cache, k, o) { try { if (!Object.keys(o).length) cache.remove(k); else cache.put(k, JSON.stringify(o), 900); } catch (e) {} }
 
@@ -287,6 +343,9 @@ function PLAN_passageiros_(v, ss, sh, jaInseriu) {
   const ehAut = PAINEL_generais_();
   const destinos = String(v.dest || '').split(/[\s,\-–>]+/).filter(Boolean);
   const agora = Date.now(), ESPERA = cfg.NOME_ESTAVEL_SEG * 1000;
+  // relação marcada pelo gatilho de edição e sem nenhuma edição há mais de 20 s: o que está escrito já é definitivo
+  const quieta = PLAN_QUIETA_[fid] && agora - PLAN_QUIETA_[fid] >= ESPERA;
+  const firme = t0 => quieta || agora - t0 >= ESPERA;
   const est = PLAN_cacheJson_(cache, 'est_' + fid), vaz = PLAN_cacheJson_(cache, 'vaz_' + fid);
   const estNovo = {}, vazNovo = {};
   const quando = Utilities.formatDate(new Date(), cfg.FUSO, 'dd/MM HH:mm');
@@ -372,7 +431,7 @@ function PLAN_passageiros_(v, ss, sh, jaInseriu) {
     if (!L.nome) {                                                 // nome apagado na planilha
       if (!p._pl || PLAN_vazio_('nome', p._pl.nome)) return;
       const t0 = vaz[p.id] || agora;
-      if (agora - t0 >= ESPERA) {
+      if (firme(t0)) {
         limparId(L);
         alt(p, { del: 1, _pl: null });
         out.msgs.push('nome apagado na planilha, excluído do painel: ' + PAINEL_nomeCompleto_(p));
@@ -387,7 +446,7 @@ function PLAN_passageiros_(v, ss, sh, jaInseriu) {
     if (!podeEntrar(L)) return;                                    // nome repetido: fica marcado na planilha
     const k = PLAN_chaveNome_(L.nome), e = est[L.lin];
     const t0 = e && e[0] === k ? e[1] : agora;
-    if (agora - t0 < ESPERA) { estNovo[L.lin] = [k, t0]; return; }
+    if (!firme(t0)) { estNovo[L.lin] = [k, t0]; return; }
     const livres = todos.filter(p => !p.del && !usados[p.id]);
     let p = livres.find(q => PLAN_chaveNome_(PAINEL_nomeCompleto_(q)) === k);
     if (!p) {                                                      // mesmo nome sem posto, se for de uma pessoa só
@@ -430,7 +489,7 @@ function PLAN_passageiros_(v, ss, sh, jaInseriu) {
   // ---- 3) passageiros que sumiram da planilha (linha apagada): exclui depois de 20 s (nunca em sumiço em massa)
   if (!muitos) ligados.filter(p => !usados[p.id]).forEach(p => {
     const t0 = vaz[p.id] || agora;
-    if (agora - t0 >= ESPERA) { alt(p, { del: 1, _pl: null }); out.msgs.push('linha apagada na planilha, excluído do painel: ' + PAINEL_nomeCompleto_(p)); }
+    if (firme(t0)) { alt(p, { del: 1, _pl: null }); out.msgs.push('linha apagada na planilha, excluído do painel: ' + PAINEL_nomeCompleto_(p)); }
     else vazNovo[p.id] = t0;
   });
 
@@ -456,6 +515,7 @@ function PLAN_passageiros_(v, ss, sh, jaInseriu) {
       nc.setNote((a ? '★ AUTORIDADE (OFICIAL-GENERAL)\n' : '') + 'Incluído pelo sistema PCAN-BR em ' + quando + '\nid:' + p.id)
         .setFontColor(PAINEL_COR_SISTEMA).setFontWeight(a ? 'bold' : 'normal');
     } catch (e) {}
+    PLAN_acabamento_(sh, L.lin);
     const M = {}; PLAN_CAMPOS.forEach(f => { const S = PLAN_valPlan_(f, L.r, C, SIT); if (S !== null) M[f] = PLAN_valPainel_(f, p); });
     alt(p, { _pl: M });
     usados[p.id] = 1;
@@ -578,4 +638,21 @@ function PLAN_marcarRepetidos_(sh, ini, n, col, porLin) {
     if (outras && cor !== PLAN_AMARELO && neutra(cor)) cel.setBackground(PLAN_AMARELO);
     else if (!outras && cor === PLAN_AMARELO) cel.setBackground(i % 2 === 0 ? cinza : '#ffffff');
   }
+}
+
+
+/**
+ * Linha escrita pelo sistema (passageiro do painel): o mesmo acabamento de quando a pessoa digita na planilha
+ * (o gatilho de edição não roda quando quem escreve é o script): junção das células, Nº e centralização.
+ * Só mexe nesta linha. Relação sem a numeração automática ganha a numeração (como a criada pela agenda).
+ */
+function PLAN_acabamento_(sh, lin) {
+  const ini = CFG_().LINHA_INICIO_PASSAGEIROS;
+  try { RELA_juntarLinhas_(sh, lin, lin); } catch (e) { console.warn('Acabamento/juntar: ' + e.message); }
+  try {
+    const cab = sh.getRange(ini - 1, 1, 1, sh.getMaxColumns()).getDisplayValues()[0];
+    if (cab.indexOf('AUX_NUM') < 0) RELA_numeracaoAutomatica_(sh);
+    else RELA_numeracaoQueFalta_(sh, lin, lin);
+  } catch (e) { console.warn('Acabamento/numero: ' + e.message); }
+  try { RELA_centralizar_(sh, lin, lin, 1, CFG_().COL_FIM_SOMBRA); } catch (e) { console.warn('Acabamento/centralizar: ' + e.message); }
 }

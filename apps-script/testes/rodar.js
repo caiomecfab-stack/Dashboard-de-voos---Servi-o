@@ -6,7 +6,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
-const { novoAmbiente, novaRelacao, T } = require('./simulador');
+const { novoAmbiente, novaRelacao, T, RealDate } = require('./simulador');
 
 let ok = 0, falhas = 0;
 function teste(nome, fn) {
@@ -367,6 +367,64 @@ const mudar = (P, k, id, campos) => { const o = achar(P, k, id); Object.assign(o
     vm.createContext(c); vm.runInContext('var S=this.S;' + linhas.join('\n').replace(/^const /gm, 'var '), c);
     const d = id => vm.runInContext('dupPax', c)(c.S.pax.find(p => p.id === id)).map(p => p.id);
     igual([d('a'), d('b'), d('c'), d('d'), d('e'), d('g')], [['b'], ['a'], [], [], [], []]);
+  });
+
+  // ===================================================================================
+  console.log('\nACABAMENTO E RELAÇÕES DOS PRÓXIMOS DIAS');
+
+  await teste('Passageiro escrito pelo painel ganha a fórmula do Nº na linha dele (como quando a pessoa digita)', () => {
+    const { amb, R, rodada } = cenarioPlanilha();
+    amb.props.RELA_spans = '[]';
+    R.sh.set(10, 17, 'AUX_NUM');                                    // relação com numeração automática (criada pela agenda)
+    gravar(amb, 'ANA', [{ c: 'pax', id: 'pn1', novo: true, s: { vid: 'v1', nome: 'CARLA MENDES', posto: 'CAP', forca: 'FAB', st: 'fila', ck: '', op: '' } }]);
+    rodada();
+    igual(R.sh.get(11, 3), 'CAP CARLA MENDES');
+    verdade(/SUBTOTAL/.test(R.sh.f[R.sh.k(11, 2)] || ''), 'fórmula do Nº na linha 11: ' + (R.sh.f[R.sh.k(11, 2)] || '(nada)'));
+    igual(R.sh.f[R.sh.k(12, 2)] || '', '', 'outras linhas não mexidas');
+  });
+
+  function relacaoFutura(dias) {
+    const amb = novoAmbiente();
+    gravar(amb, 'ADM', ['CEL', 'MAJ', 'CAP', '1S'].map((sig, i) => ({ c: 'postos', id: 'ps' + sig, novo: true, s: { forca: 'FAB', sig, ord: i + 1 } })));
+    const d = new Date(T.now + dias * 864e5), iso = d.toISOString().slice(0, 10), [y, m, dd] = iso.split('-');
+    const R = novaRelacao(amb, 'RELA C-97 BR-GL ' + dd + '.' + m + '.' + y.slice(2) + ' AS 12H00', 15);
+    R.sh.set(5, 3, new RealDate(+y, +m - 1, +dd));                  // DATA DO VOO no cabeçalho
+    gravar(amb, 'ADM', [{ c: 'voos', id: 'v1', novo: true, s: { date: iso, ac: 'C-97', ori: 'SBBR', dest: 'SBGL', st: 'aberto', origem: 'planilha', planilhaId: R.arq.id } }]);
+    const ver = () => { delete amb.cache.PLAN_chk; get(amb, { acao: 'ver' }); };
+    const editar = (lin, col, txt) => { R.sh.set(lin, col, txt); amb.ctx.RELA_aoEditar({ range: R.sh.getRange(lin, col), source: R.arq }); };
+    const leituras = () => { let n = 0; const o = amb.ctx.SpreadsheetApp.open; amb.ctx.SpreadsheetApp.open = f => { n++; return o(f); }; return () => n; };
+    ver();                                                          // o voo acabou de entrar no painel: primeira leitura
+    return { amb, R, ver, editar, leituras };
+  }
+
+  await teste('Relação de daqui a 3 dias: nome colado (gatilho de edição) é lido na rodada e o repetido é marcado', () => {
+    const { amb, R, ver, editar } = relacaoFutura(3);
+    editar(11, 3, 'MAJ PEDRO ALVES'); editar(13, 3, 'MAJ PEDRO ALVES'); ver(); passa(31); ver();
+    igual([R.sh.fundo[R.sh.k(11, 3)], R.sh.fundo[R.sh.k(13, 3)]], ['#fff2cc', '#fff2cc']);
+    amb.ctx.BANCO_esquecer_(); igual(amb.ctx.BANCO_lista_('pax').length, 1);
+    passa(5); ver();
+    igual((amb.cache.PLAN_alt || [])[0], '0', 'depois de lida, a relação deixa de estar marcada');
+  });
+
+  await teste('Relação de daqui a 3 dias que ninguém editou: nunca é aberta (nem pela rodada nem pelo gatilho de 15 min)', () => {
+    const { amb, R, ver, leituras } = relacaoFutura(3);
+    passa(31); ver();
+    const n = leituras();
+    R.sh.set(11, 3, 'MAJ PEDRO ALVES');                              // mudança sem gatilho de edição: não deve ser lida
+    for (let k = 0; k < 20; k++) { passa(31); ver(); }
+    amb.ctx.PAINEL_importarAuto();
+    igual(n(), 0, 'planilhas abertas');
+    amb.ctx.BANCO_esquecer_(); igual(amb.ctx.BANCO_lista_('pax').length, 0);
+  });
+
+  await teste('Relação de daqui a 5 dias editada sem nenhum painel aberto: o gatilho de 15 min lê só ela', () => {
+    const { amb, editar, leituras } = relacaoFutura(5);
+    editar(11, 3, 'CAP JOANA LIMA'); passa(31);
+    const n = leituras();
+    amb.ctx.PAINEL_importarAuto();
+    verdade(n() >= 1, 'a relação editada foi aberta');
+    amb.ctx.BANCO_esquecer_(); igual(amb.ctx.BANCO_lista_('pax').map(p => p.nome), ['JOANA LIMA']);
+    const m = leituras(); passa(60); amb.ctx.PAINEL_importarAuto(); igual(m(), 0, 'sem edição nova, não abre de novo');
   });
 
   console.log('\n' + ok + ' teste(s) ok, ' + falhas + ' falha(s).');

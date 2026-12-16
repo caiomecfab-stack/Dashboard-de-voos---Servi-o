@@ -75,12 +75,11 @@ function CFG_() {
     BUSCAR_RELAS_NO_DRIVE: true,
     BUSCA_DIAS: 45,
     MODO_PADRAO: 'marcadas',            // 'marcadas' ou 'todas'
-    ATUALIZAR_DIAS_ATRAS: 2,
-    INTERVALO_MIN: 15,                  // gatilho de reserva (quando nenhum painel está aberto)
+    INTERVALO_MIN: 15,                  // reserva: relações novas e as editadas sem painel aberto (não abre relação que ninguém mexeu)
     VIGIA_MIN: 5,                 // vigia do Drive (agenda) a cada X minutos (1, 5, 10, 15 ou 30)
 
     // Painel ⇄ planilha
-    CHECAR_SEG: 6,                      // de quantos em quantos segundos as relações de ontem/hoje/amanhã são conferidas
+    CHECAR_SEG: 6,                      // de quantos em quantos segundos as relações de ontem/hoje/amanhã são conferidas (as outras: só quando editadas)
     NOME_ESTAVEL_SEG: 20,               // nome digitado na planilha só vira passageiro depois de ficar igual por X segundos
     LIMITE_SUMICO: 0.3,                 // se mais de 30% dos passageiros "sumirem" de uma vez, nada é excluído (proteção)
     JORNAL_MAX: 20000,                  // linhas guardadas no jornal de mudanças do banco
@@ -111,7 +110,10 @@ function AUTOMACAO_desligada_() {
 }
 function AUTOMACAO_definir_(ligada) {
   const p = PropertiesService.getScriptProperties();
-  if (ligada) { p.deleteProperty('AUTOMACAO_DESLIGADA'); p.deleteProperty('RELA_DESLIGADO'); }
+  if (ligada) {
+    p.deleteProperty('AUTOMACAO_DESLIGADA'); p.deleteProperty('RELA_DESLIGADO');
+    try { RELA_sincronizarGatilhosRelas_(); } catch (e) { console.warn('Gatilhos das relações: ' + e.message); }   // numeração, CPF, DEST... nas relações
+  }
   else p.setProperty('AUTOMACAO_DESLIGADA', '1');
   try { CacheService.getScriptCache().put('AUT_OFF', ligada ? '0' : '1', 20); } catch (e) {}
   console.log(ligada ? 'AUTOMAÇÃO LIGADA.' : 'AUTOMAÇÃO DESLIGADA: nenhuma relação será alterada (agenda e painel). O check-in no painel continua.');
