@@ -1798,9 +1798,11 @@ function RELA_gravarSeIgual_(cel, lidoAntes, novo) {
  * Nada de cor. Nada de conferir a lista inteira.
  */
 function RELA_aoEditar(e) {
-  if (!e || !e.range || RELA_desligado_()) return;
+  if (!e || !e.range) return;
   const sh = e.range.getSheet();
   if (sh.getSheetId() !== RELA_config_().ABA_GID) return;
+  try { PLAN_marcarAlterada_(sh.getParent().getId()); } catch (err) {}   // [v2] o painel lê esta relação na próxima rodada
+  if (RELA_desligado_()) return;
   if (!RELA_automacaoLigada_(sh)) return;
 
   const ini = RELA_config_().LINHA_INICIO_PASSAGEIROS;
@@ -1845,7 +1847,9 @@ function RELA_aoEditar(e) {
  * Linha apagada -> cinza/branco na sequência. Cor pintada à mão: não faz nada.
  */
 function RELA_aoMudar(e) {
-  if (!e || RELA_desligado_() || !['INSERT_ROW', 'REMOVE_ROW'].includes(e.changeType)) return;
+  if (!e) return;
+  if (e.changeType !== 'EDIT' && e.changeType !== 'FORMAT') { try { PLAN_marcarAlterada_(e.source.getId()); } catch (err) {} }   // [v2]
+  if (RELA_desligado_() || !['INSERT_ROW', 'REMOVE_ROW'].includes(e.changeType)) return;
   const sh = e.source.getSheets().find(x => x.getSheetId() === RELA_config_().ABA_GID);
   if (!sh || !RELA_automacaoLigada_(sh)) return;
   if (e.changeType === 'INSERT_ROW') {

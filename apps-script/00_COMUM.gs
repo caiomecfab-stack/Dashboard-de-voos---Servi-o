@@ -75,14 +75,11 @@ function CFG_() {
     BUSCAR_RELAS_NO_DRIVE: true,
     BUSCA_DIAS: 45,
     MODO_PADRAO: 'marcadas',            // 'marcadas' ou 'todas'
-    ATUALIZAR_DIAS_ATRAS: 2,
-    INTERVALO_MIN: 15,                  // gatilho de reserva (quando nenhum painel está aberto)
+    INTERVALO_MIN: 15,                  // reserva: relações novas e as editadas sem painel aberto (não abre relação que ninguém mexeu)
     VIGIA_MIN: 5,                 // vigia do Drive (agenda) a cada X minutos (1, 5, 10, 15 ou 30)
 
     // Painel ⇄ planilha
-    CHECAR_SEG: 6,                      // de quantos em quantos segundos as relações de ontem/hoje/amanhã são conferidas
-    DIAS_A_CONFERIR: 7,                 // relações dos próximos X dias também são conferidas (a cada LONGE_SEG segundos)
-    LONGE_SEG: 30,
+    CHECAR_SEG: 6,                      // de quantos em quantos segundos as relações de ontem/hoje/amanhã são conferidas (as outras: só quando editadas)
     NOME_ESTAVEL_SEG: 20,               // nome digitado na planilha só vira passageiro depois de ficar igual por X segundos
     LIMITE_SUMICO: 0.3,                 // se mais de 30% dos passageiros "sumirem" de uma vez, nada é excluído (proteção)
     JORNAL_MAX: 20000,                  // linhas guardadas no jornal de mudanças do banco

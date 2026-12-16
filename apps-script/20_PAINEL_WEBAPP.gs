@@ -179,26 +179,35 @@ function PLAN_rodada_(orcamento) {
     } finally { lock.releaseLock(); }
   } else if (!pend.length) { try { cache.put('PAINEL_pend', '0', 21600); } catch (e) {} }
 
-  // 2) relações de ontem, hoje e amanhã: alguém digitou na planilha?
-  //    e, a cada LONGE_SEG segundos, as dos próximos DIAS_A_CONFERIR dias (nome digitado ou colado lá também é lido)
-  const longe = !cache.get('PLAN_longe');
-  if (longe) { try { cache.put('PLAN_longe', '1', cfg.LONGE_SEG || 30); } catch (e) {} }
-  const ini = PAINEL_isoDias_(-1), fim = PAINEL_isoDias_(longe ? (cfg.DIAS_A_CONFERIR || 7) : 1);
+  // 2) relações de ontem, hoje e amanhã (as do embarque): alguém digitou na planilha?
+  //    (só abre a planilha se o arquivo mudou desde a última leitura)
+  const ini = PAINEL_isoDias_(-1), fim = PAINEL_isoDias_(1), lidos = feitos.slice();
   BANCO_lista_('voos').filter(v => v.planilhaId && !v.del && !v.purged && v.date >= ini && v.date <= fim && v.st !== 'finalizado')
     .sort((a, b) => (a.date + (a.dec || '')).localeCompare(b.date + (b.dec || '')))
     .forEach(v => {
       if (Date.now() - t0 > orcamento || feitos.indexOf(v.id) >= 0) return;
+      lidos.push(v.id);
       try { PLAN_sincronizarVoo_(v, {}); } catch (err) { console.error('Voo ' + v.id + ': ' + err.message); }
     });
+
+  // 3) relações dos outros dias: SÓ as que foram editadas (marcadas pelo gatilho de edição). Nenhuma leitura por tempo.
+  PLAN_lerAlteradas_(t0, orcamento, lidos);
 }
 
-/** Gatilho de reserva (a cada 15 min): importa relações novas e atualiza as dos próximos dias, mesmo sem painel aberto. */
+/**
+ * Gatilho de reserva (a cada 15 min): manutenção do banco, relações NOVAS (as que ainda não estão no painel)
+ * e as relações EDITADAS enquanto nenhum painel estava aberto. Relação que ninguém mexeu não é aberta.
+ */
 function PAINEL_importarAuto() {
   try { BANCO_manutencao_(); } catch (e) { console.warn('Manutenção do banco: ' + e.message); }
   if (AUTOMACAO_desligada_()) return;
   const lock = TRAVA_rela_();
   if (!lock.tryLock(1000)) return;
-  try { console.log(PAINEL_importar_('').msg); } finally { lock.releaseLock(); }
+  try {
+    const r = PAINEL_importar_('');
+    if (r.lidas || r.erros.length) console.log(r.msg);
+    PLAN_lerAlteradas_(Date.now(), 240e3, []);
+  } finally { lock.releaseLock(); }
 }
 
 /** Teste manual: importa tudo agora e mostra o resultado no registro. */
@@ -257,7 +266,8 @@ function PAINEL_importar_(src, opc) {
   if (opc.ids && opc.ids.length) ign = ign.filter(i => opc.ids.indexOf(i) < 0);
   PAINEL_salvarIgnoradas_(ign);
 
-  const ids = [], forcadas = {}, add = id => { if (id && ids.indexOf(id) < 0 && id !== cfg.MODELO_ID) ids.push(id); };
+  const ids = [], forcadas = {};
+  let add = id => { if (id && ids.indexOf(id) < 0 && id !== cfg.MODELO_ID) ids.push(id); };
   if (src) {
     const id = PAINEL_idDoLink_(src);
     if (!id) throw new Error('link inválido. Cole o link da planilha (docs.google.com/spreadsheets/d/...)');
@@ -266,8 +276,11 @@ function PAINEL_importar_(src, opc) {
   } else if ((opc.ids || []).length) {
     opc.ids.forEach(id => { add(id); forcadas[id] = 1; });
   } else {
-    const lim = PAINEL_isoDias_(-cfg.ATUALIZAR_DIAS_ATRAS);
-    BANCO_lista_('voos').forEach(v => { if (v.planilhaId && !v.del && !v.purged && v.date >= lim) add(v.planilhaId); });
+    // rodada automática: só relações que ainda NÃO estão no painel (as que já estão são lidas quando alguém edita)
+    const jaNoPainel = {};
+    BANCO_lista_('voos').forEach(v => { if (v.planilhaId) jaNoPainel[v.planilhaId] = 1; });
+    const add0 = add;
+    add = id => { if (id && !jaNoPainel[id]) add0(id); };
     const fontes = BANCO_ss_().getSheetByName('fontes');
     if (fontes && fontes.getLastRow() > 1)
       fontes.getRange(2, 1, fontes.getLastRow() - 1, 1).getDisplayValues().forEach(r => add(PAINEL_idDoLink_(r[0])));

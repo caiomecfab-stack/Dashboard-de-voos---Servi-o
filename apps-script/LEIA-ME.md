@@ -273,8 +273,13 @@ Por isso, atualize os dois no mesmo dia: primeiro o Web App (passo 2), depois o 
 
 - Os gatilhos rodam no máximo 90 minutos por dia. Por isso:
   - a vigia do Drive roda a cada **5 min** (antes era a cada 1 min);
-  - a importação roda a cada **15 min**;
+  - a importação roda a cada **15 min**, mas só traz relações **novas** e lê as que foram **editadas** sem nenhum painel aberto. Relação que ninguém mexeu não é aberta;
   - o trabalho do dia a dia acontece nas consultas dos painéis abertos, que não entram nessa cota.
+- **Quais relações são lidas, e quando:**
+  - ontem, hoje e amanhã (embarque): conferidas a cada poucos segundos enquanto houver painel aberto, mas a planilha só é aberta se o arquivo mudou;
+  - os outros dias (por exemplo, daqui a 3 ou 7 dias): **só quando alguém edita** a relação. O gatilho de edição da relação marca "alterada" e a leitura acontece na próxima consulta de um painel aberto (ou na importação de 15 min, se não houver painel). Não há leitura por tempo;
+  - o que o painel muda (check-in, passageiro novo) é escrito na relação na hora, em qualquer dia.
+- Só as **8 relações** com gatilho de edição (veja `RELA_verGatilhos`) avisam quando são editadas. Uma relação de outro dia sem gatilho só é lida quando chega a véspera do voo, ou quando o voo é mexido no painel.
 - O limite é de 20 gatilhos por projeto: agenda (1) + vigia (1) + importação (1) + 8 relações × 2 = **19**.
 - A TV (📺) só lê, a cada 15 s.
 - Se a conta for **Google Workspace**, os limites são maiores. Nada precisa mudar.
