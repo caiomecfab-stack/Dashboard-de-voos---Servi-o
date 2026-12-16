@@ -78,6 +78,8 @@ Agora:
 
 ### PASSO 1: no projeto ANTIGO da Agenda, salvar as anotações e desligá-lo
 
+Você **não precisa desligar nada à mão** nem mexer no arquivo do script antigo (ex.: `automação da rela.gs`): é a função `MIGRAR_exportarRela`, rodada abaixo, que salva as anotações **e** desliga o projeto antigo. O arquivo `EXPORTAR` é criado **ao lado** do arquivo antigo, no mesmo projeto.
+
 O projeto antigo da Agenda é onde está o script que começa com `AUTOMAÇÃO: Google Agenda -> Relação de Passageiros`.
 
 1. Na **aba B**, abra `script.google.com`. Aparece a lista **Meus projetos**.
@@ -92,7 +94,8 @@ O projeto antigo da Agenda é onde está o script que começa com `AUTOMAÇÃO: 
 8. No **Registro de execução** devem aparecer:
    - `Arquivo salvo no Drive: PCAN-BR migração RELA.json (… anotação(ões))`;
    - `PRÓXIMO PASSO: no projeto do painel, rode MIGRAR_importarRela`.
-9. Pronto, pode fechar esse projeto. **Não apague nada dele.** Ele serve de reserva para desfazer, se precisar.
+9. Confira que desligou: clique no relógio **⏰ Acionadores**, na barra da esquerda. **Não** devem aparecer mais `RELA_aoMudarAgenda`, `RELA_vigiaDrive`, `RELA_aoEditar` nem `RELA_aoMudar`. Se ainda aparecer algum, passe o mouse sobre ele, clique nos **⋮** e em **Excluir acionador**.
+10. Pronto, pode fechar esse projeto. **Não apague nada dele.** Ele serve de reserva para desfazer, se precisar.
 
 > O que isso fez: salvou no seu Drive um arquivo com as anotações da agenda (qual evento é de qual relação, etc.) e desligou só os gatilhos da RELA nesse projeto antigo. Se houver outros scripts nesse projeto, como o da impressora, eles continuam funcionando.
 
