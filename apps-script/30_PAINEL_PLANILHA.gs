@@ -18,12 +18,17 @@
  *     Se muitos passageiros "somem" de uma vez (ex.: alguém classificou só parte das colunas e os códigos
  *     se desalinharam), NADA é excluído: o sistema reconfere os códigos pelo nome e avisa no painel.
  *  7. Passageiro incluído no painel vai para a primeira linha VAZIA (nome em azul, com uma nota).
+ * 10. NOME REPETIDO na lista (mesmo nome; mesmo posto ou um deles sem posto): a célula do nome fica AMARELO-CLARO
+ *     com uma nota "⚠ Nome repetido com a linha X" (nas duas linhas) e o painel mostra o aviso. Só a primeira
+ *     linha entra no painel. Resolvida a repetição, a cor e a nota saem sozinhas. Cor pintada à mão não é trocada.
  *  8. Cabeçalho: voo da agenda -> quem manda é a agenda (o painel só lê). Voo criado no painel -> 3 vias.
  *  9. Caixinha R1 desmarcada, chave geral desligada ou voo antes de DATA_INICIO: a relação não é tocada.
  */
 
 const PLAN_ID_TITULO = 'ID_PCAN';
 const PLAN_CAMPOS = ['nome', 'cpf', 'dest', 'pri', 'wp', 'wb', 'bg', 'resp', 'mot', 'sit'];
+const PLAN_AMARELO = '#fff2cc';
+const PLAN_MARCA_REP = '⚠ Nome repetido';
 
 // ---------------------------------------------------------------------------
 // UM VOO
@@ -268,6 +273,7 @@ function PLAN_cacheSalvar_(cache, k, o) { try { if (!Object.keys(o).length) cach
 function PLAN_passageiros_(v, ss, sh, jaInseriu) {
   const cfg = CFG_(), ini = cfg.LINHA_INICIO_PASSAGEIROS, cache = CacheService.getScriptCache(), fid = ss.getId();
   const out = { alts: [], aviso: '', msgs: [] };
+  const avisar = t => { if (out.aviso.indexOf(t) < 0) out.aviso = out.aviso ? out.aviso + ' · ' + t : t; };
   const C = PAINEL_colunas_(sh);
   let idc = PLAN_colId_(sh, false);
   const rod = RELA_linhaRodape_(sh), n = rod - ini;
@@ -313,6 +319,14 @@ function PLAN_passageiros_(v, ss, sh, jaInseriu) {
     const n = PLAN_reparar_(sh, linhas, ligados, idc, W, out, trocados, sumidos.length);
     if (trocados || n) return out;                                 // códigos reconferidos: a próxima rodada segue normal
   }
+
+  // ---- nomes repetidos na lista: marca (amarelo + nota) e avisa o painel. Não apaga nem move nada.
+  const rep = PLAN_repetidos_(linhas);
+  try { PLAN_marcarRepetidos_(sh, ini, n, C.nome, rep.porLin); } catch (e) { console.warn('Marcar repetidos: ' + e.message); }
+  rep.grupos.forEach(gr => avisar('Repetido na planilha: ' + gr.nome + ' (linhas ' + gr.lins.join(' e ') + ')'));
+  const porLinha = {}; linhas.forEach(L => { porLinha[L.lin] = L; });
+  // linha digitada que repete outra: só entra no painel se for a primeira e a outra ainda não estiver no painel
+  const podeEntrar = L => (rep.porLin[L.lin] || []).every(x => x > L.lin && !(porLinha[x] && porLinha[x].id));
 
   // ---- falta linha vazia para os passageiros novos do painel? insere ANTES de qualquer gravação e relê
   const digitadas = linhas.filter(L => !L.id && L.nome);
@@ -370,6 +384,7 @@ function PLAN_passageiros_(v, ss, sh, jaInseriu) {
 
   // ---- 2) nomes digitados na planilha (sem código), depois de ficarem iguais por 20 s
   digitadas.forEach(L => {
+    if (!podeEntrar(L)) return;                                    // nome repetido: fica marcado na planilha
     const k = PLAN_chaveNome_(L.nome), e = est[L.lin];
     const t0 = e && e[0] === k ? e[1] : agora;
     if (agora - t0 < ESPERA) { estNovo[L.lin] = [k, t0]; return; }
@@ -389,14 +404,7 @@ function PLAN_passageiros_(v, ss, sh, jaInseriu) {
       return;
     }
     const outro = todos.find(q => !q.del && usados[q.id] && PLAN_chaveNome_(PAINEL_nomeCompleto_(q)) === k);
-    if (outro) {                                                   // nome repetido na lista: avisa, não duplica
-      try {
-        const nc = sh.getRange(L.lin, C.nome);
-        if (!/Nome repetido/.test(nc.getNote())) nc.setNote('⚠ Nome repetido: este passageiro já está em outra linha desta relação.');
-      } catch (er) {}
-      out.aviso = out.aviso || 'Há nome repetido na planilha (veja a nota na célula).';
-      return;
-    }
+    if (outro) { avisar('Repetido na planilha: ' + L.nome); return; }   // nome repetido na lista: não duplica
     // passageiro novo, digitado na planilha
     const sep = PAINEL_separarPosto_(L.nome, PLAN_postos_()), pm = sep.posto, fo = pm ? (pm.forca || 'FAB') : 'FAB';
     const val = {}; PLAN_CAMPOS.forEach(f => { val[f] = PLAN_valPlan_(f, L.r, C, SIT); });
@@ -434,7 +442,7 @@ function PLAN_passageiros_(v, ss, sh, jaInseriu) {
     if (usados[p.id]) return;
     while (iv < vazias.length && !vazia(vazias[iv])) iv++;
     const L = vazias[iv++];
-    if (!L) { out.aviso = out.aviso || 'Lista cheia: há passageiro(s) do painel sem linha na planilha.'; return; }
+    if (!L) { avisar('Lista cheia: há passageiro(s) do painel sem linha na planilha.'); return; }
     const cel = [];
     PLAN_CAMPOS.forEach(f => PLAN_celulas_(f, p, C, SIT).forEach(c => { if (c.col) cel.push(Object.assign({ antes: L.r[c.col - 1], formula: L.fm[c.col - 1] }, c)); }));
     // confere que a linha continua vazia (nome, responsável e código) antes de escrever
@@ -513,3 +521,61 @@ function PLAN_reparar_(sh, linhas, ligados, idc, W, out, trocados, nSumidos) {
   return n;
 }
 
+
+/**
+ * Nomes repetidos na lista. Repetido = mesmo nome e (mesmo posto, ou um dos dois sem posto).
+ * "1S BRUNO CARVALHO" e "BRUNO CARVALHO" se repetem; "1S BRUNO CARVALHO" e "CAP BRUNO CARVALHO" não.
+ * Devolve { porLin: { linha: [outras linhas] }, grupos: [{ nome, lins }] }.
+ */
+function PLAN_repetidos_(linhas) {
+  const grupos = {};
+  linhas.forEach(L => {
+    const k = L.nome ? PLAN_chaveNome_(L.nome) : '';
+    if (!k) return;
+    const po = k.split('|')[0], nm = k.split('|')[1];
+    if (nm.length < 3) return;
+    (grupos[nm] = grupos[nm] || []).push({ L: L, po: po });
+  });
+  const porLin = {}, lista = [];
+  Object.keys(grupos).forEach(nm => {
+    const g = grupos[nm];
+    if (g.length < 2) return;
+    const lins = {};
+    g.forEach(a => g.forEach(b => {
+      if (a === b || !(a.po === b.po || !a.po || !b.po)) return;
+      (porLin[a.L.lin] = porLin[a.L.lin] || []).push(b.L.lin);
+      lins[a.L.lin] = a.L.nome;
+    }));
+    const ls = Object.keys(lins).map(Number).sort((x, y) => x - y);
+    if (ls.length) lista.push({ nome: lins[ls[0]], lins: ls });
+  });
+  return { porLin: porLin, grupos: lista };
+}
+
+/**
+ * Pinta de amarelo-claro e põe a nota nas células de nome repetidas; tira a cor e a nota quando deixam de ser.
+ * Grava só as células que precisam mudar. Cor pintada à mão (que não seja cinza/branco) nunca é trocada.
+ * O resto da nota (ex.: "Incluído pelo sistema PCAN-BR") é mantido.
+ */
+function PLAN_marcarRepetidos_(sh, ini, n, col, porLin) {
+  if (!col || n < 1) return;
+  const rg = sh.getRange(ini, col, n, 1), notas = rg.getNotes(), cores = rg.getBackgrounds();
+  const rgb = c => { const m = String(c || '').match(/^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i); return m ? [1, 2, 3].map(i => parseInt(m[i], 16)) : null; };
+  const neutra = c => { const v = rgb(c); return !c || (v && Math.max.apply(null, v) - Math.min.apply(null, v) <= 8); };
+  const foto = RELA_lerFoto_(sh);
+  const cinza = String((foto && foto.cz) || '#d9d9d9').toLowerCase();
+  for (let i = 0; i < n; i++) {
+    const lin = ini + i, outras = porLin[lin];
+    const nota = String(notas[i][0] || ''), cor = String(cores[i][0] || '').toLowerCase();
+    const resto = nota.split('\n').filter(l => l.indexOf(PLAN_MARCA_REP) !== 0).join('\n').trim();
+    const quer = outras
+      ? PLAN_MARCA_REP + ' com a linha ' + outras.filter((x, j) => outras.indexOf(x) === j).sort((a, b) => a - b).join(', ') +
+        ' (aviso do sistema PCAN-BR)' + (resto ? '\n' + resto : '')
+      : resto;
+    if (!outras && nota.indexOf(PLAN_MARCA_REP) < 0 && cor !== PLAN_AMARELO) continue;   // nada a fazer nesta linha
+    const cel = sh.getRange(lin, col);
+    if (quer !== nota.trim()) cel.setNote(quer);
+    if (outras && cor !== PLAN_AMARELO && neutra(cor)) cel.setBackground(PLAN_AMARELO);
+    else if (!outras && cor === PLAN_AMARELO) cel.setBackground(i % 2 === 0 ? cinza : '#ffffff');
+  }
+}
