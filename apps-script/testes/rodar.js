@@ -1,0 +1,312 @@
+/**
+ * Testes do PCAN-BR (servidor + painel + planilha), sem o Google.
+ *   node apps-script/testes/rodar.js
+ */
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const { novoAmbiente, novaRelacao, T } = require('./simulador');
+
+let ok = 0, falhas = 0;
+function teste(nome, fn) {
+  return Promise.resolve().then(fn).then(() => { ok++; console.log('  ✔ ' + nome); })
+    .catch(e => { falhas++; console.log('  ✘ ' + nome + '\n      ' + (e && e.stack || e).split('\n').slice(0, 4).join('\n      ')); });
+}
+function igual(a, b, msg) { const x = JSON.stringify(a), y = JSON.stringify(b); if (x !== y) throw new Error((msg || 'diferente') + ': ' + x + ' ≠ ' + y); }
+function verdade(c, msg) { if (!c) throw new Error(msg || 'falhou'); }
+
+// ---------------------------------------------------------------- servidor: atalhos
+const post = (amb, body) => JSON.parse(amb.ctx.doPost({ postData: { contents: JSON.stringify(body) } }).getContent());
+const get = (amb, p) => JSON.parse(amb.ctx.doGet({ parameter: p || {} }).getContent());
+const gravar = (amb, por, regs) => post(amb, { v: 2, por, regs });
+function base(amb, nPax) {
+  const regs = [{ c: 'voos', id: 'v1', novo: true, s: { date: '2026-12-16', ac: 'C-97', ori: 'SBBR', dest: 'SBGL', st: 'aberto', ck: '' } }];
+  for (let i = 0; i < nPax; i++) regs.push({ c: 'pax', id: 'p' + i, novo: true, s: { vid: 'v1', nome: 'PASSAGEIRO ' + i, posto: '', forca: 'FAB', cpf: '', wp: '', wb: '', bg: '', st: 'fila', ck: '', op: '' } });
+  const r = gravar(amb, 'ADM', regs);
+  verdade(r.ok, 'base: ' + r.erro);
+  return r;
+}
+const rec = (amb, c, id) => amb.ctx.BANCO_esquecer_() || amb.ctx.BANCO_mapa_(c)[id];
+
+// ---------------------------------------------------------------- painel: carrega o código de sincronização do index.html
+const HTML = fs.readFileSync(path.join(__dirname, '..', '..', 'index.html'), 'utf8').replace(/\r/g, '');
+function trecho(a, b) { const i = HTML.indexOf(a); const j = HTML.indexOf(b, i); if (i < 0 || j < 0) throw new Error('trecho não achado: ' + a); return HTML.slice(i, j + b.length); }
+const COD_H = HTML.split('\n').find(l => l.startsWith('const H=s=>{'));
+const COD_SYNC = trecho("function save(){try{localStorage", "if(ch){softRender();stat()}});");
+
+function novoPainel(amb, nome, dev) {
+  const guardado = {};
+  const ctx = {
+    S: { voos: [], pax: [], users: [], postos: [], pris: [], acs: [], logs: [], cfg: { url: 'https://script/exec', dev: dev || '' } },
+    TV: false, V: 'voos', console,
+    $: () => ({ className: '', textContent: '', set innerHTML(x) {} }),
+    document: { activeElement: null, querySelectorAll: () => [], addEventListener() {}, getElementById: () => null, createElement: () => ({ style: {}, appendChild() {}, remove() {} }), body: { appendChild() {} } },
+    addEventListener() {}, setInterval() {}, setTimeout() {}, clearTimeout() {}, scrollTo() {}, scrollY: 0,
+    render() {}, softRender() {}, stat() {}, U: () => ({ n: nome, l: 'adm' }), opN: () => nome, hNome: p => p.nome, hVoo: v => v.id,
+    localStorage: { getItem: k => guardado[k] || null, setItem: (k, v) => { guardado[k] = v; } },
+    navigator: { onLine: true }, avisos: [],
+    fetch: async (url, op) => {
+      await null;
+      let out;
+      if (op && op.method === 'POST') out = amb.ctx.doPost({ postData: { contents: op.body } });
+      else { const q = {}; new URL(url).searchParams.forEach((v, k) => { q[k] = v; }); out = amb.ctx.doGet({ parameter: q }); }
+      const t = out.getContent();
+      return { json: async () => JSON.parse(t) };
+    }
+  };
+  vm.createContext(ctx);
+  vm.runInContext(COD_H + '\n' + 'var S=this.S;' + COD_SYNC.replace(/^const (\w+)=/gm, 'var $1=').replace(/^let /gm, 'var ') + '\nthis.aviso=t=>avisos.push(t);', ctx);
+  ctx.aviso = t => ctx.avisos.push(t);
+  vm.runInContext('aviso=t=>avisos.push(t);', ctx);
+  return ctx;
+}
+const sync = async P => { await vm.runInContext('sync()', P); };
+const achar = (P, k, id) => vm.runInContext('S', P)[k].find(x => x.id === id);
+const mudar = (P, k, id, campos) => { const o = achar(P, k, id); Object.assign(o, campos); vm.runInContext('up', P)(o, 0); };
+
+// =====================================================================================
+(async () => {
+  console.log('\nSERVIDOR (banco, gravação campo a campo)');
+
+  await teste('10 check-ins simultâneos em passageiros diferentes (todos com a mesma versão antiga): nenhum se perde', () => {
+    const amb = novoAmbiente(); base(amb, 10);
+    const bs = []; for (let i = 0; i < 10; i++) bs.push(rec(amb, 'pax', 'p' + i)._r);   // a versão que cada painel tinha
+    const res = [];
+    for (let i = 0; i < 10; i++) res.push(gravar(amb, 'OP' + i, [{ c: 'pax', id: 'p' + i, b: bs[i], s: { st: 'ok', ck: '2026-12-16T10:0' + i + ':00', op: 'OP' + i, wp: '80' } }]));
+    res.forEach(r => { verdade(r.ok); igual(r.conflitos.length, 0, 'conflitos'); });
+    for (let i = 0; i < 10; i++) { const p = rec(amb, 'pax', 'p' + i); igual([p.st, p.op, p.wp], ['ok', 'OP' + i, '80']); }
+  });
+
+  await teste('10 operadores fazem check-in do MESMO passageiro ao mesmo tempo: vale o primeiro, os outros 9 são avisados', () => {
+    const amb = novoAmbiente(); base(amb, 1);
+    const b = rec(amb, 'pax', 'p0')._r;
+    const res = [];
+    for (let i = 0; i < 10; i++) res.push(gravar(amb, 'OP' + i, [{ c: 'pax', id: 'p0', b, s: { st: 'ok', ck: '2026-12-16T10:0' + i + ':00', op: 'OP' + i } }]));
+    const p = rec(amb, 'pax', 'p0');
+    igual([p.op, p.ck], ['OP0', '2026-12-16T10:00:00'], 'ficou o primeiro');
+    igual(res.slice(1).map(r => r.conflitos.length && r.conflitos[0].tipo), Array(9).fill('checkin'));
+    igual(res.slice(1).map(r => r.regs[0].op), Array(9).fill('OP0'), 'cada um recebe o registro certo de volta');
+  });
+
+  await teste('Dois operadores, campos diferentes do mesmo passageiro (peso e malas): os dois ficam', () => {
+    const amb = novoAmbiente(); base(amb, 1);
+    const b = rec(amb, 'pax', 'p0')._r;
+    const r1 = gravar(amb, 'ANA', [{ c: 'pax', id: 'p0', b, s: { wp: '75' } }]);
+    const r2 = gravar(amb, 'BETO', [{ c: 'pax', id: 'p0', b, s: { bg: '2' } }]);
+    igual([r1.conflitos.length, r2.conflitos.length], [0, 0]);
+    const p = rec(amb, 'pax', 'p0'); igual([p.wp, p.bg], ['75', '2']);
+  });
+
+  await teste('Mesmo campo ao mesmo tempo: fica o mais recente e quem enviou é avisado (sem aviso se for o mesmo computador)', () => {
+    const amb = novoAmbiente(); base(amb, 1);
+    const b = rec(amb, 'pax', 'p0')._r;
+    gravar(amb, 'ANA', [{ c: 'pax', id: 'p0', b, s: { wp: '75' } }]);
+    const r2 = gravar(amb, 'BETO', [{ c: 'pax', id: 'p0', b, s: { wp: '90' } }]);
+    igual(rec(amb, 'pax', 'p0').wp, '90'); igual(r2.conflitos[0].por, 'ANA');
+    const r3 = gravar(amb, 'BETO', [{ c: 'pax', id: 'p0', b, s: { wp: '91' } }]);
+    igual(r3.conflitos.length, 0, 'mesmo remetente');
+  });
+
+  await teste('Hora do 1º check-in do voo: fica a primeira, sem aviso', () => {
+    const amb = novoAmbiente(); base(amb, 0);
+    const b = rec(amb, 'voos', 'v1')._r;
+    gravar(amb, 'ANA', [{ c: 'voos', id: 'v1', b, s: { ck: '2026-12-16T10:00:00' } }]);
+    const r = gravar(amb, 'BETO', [{ c: 'voos', id: 'v1', b, s: { ck: '2026-12-16T10:00:05' } }]);
+    igual(rec(amb, 'voos', 'v1').ck, '2026-12-16T10:00:00'); igual(r.conflitos.length, 0);
+  });
+
+  await teste('Consulta por nº de sequência nunca perde gravação (gravações intercaladas)', () => {
+    const amb = novoAmbiente(); base(amb, 5);
+    let seq = get(amb, {}).seq; const visto = {};
+    for (let k = 0; k < 30; k++) {
+      const i = k % 5;
+      gravar(amb, 'OP', [{ c: 'pax', id: 'p' + i, b: rec(amb, 'pax', 'p' + i)._r, s: { wp: String(k) } }]);
+      if (k % 3 === 0) { const R = get(amb, { seq: String(seq) }); (R.regs.pax || []).forEach(p => { visto[p.id] = p.wp; }); seq = R.seq; }
+    }
+    const R = get(amb, { seq: String(seq) }); (R.regs.pax || []).forEach(p => { visto[p.id] = p.wp; });
+    for (let i = 0; i < 5; i++) igual(visto['p' + i], rec(amb, 'pax', 'p' + i).wp, 'p' + i);
+  });
+
+  await teste('Painel antigo (sem v:2) é recusado com aviso para recarregar — nada é gravado', () => {
+    const amb = novoAmbiente(); base(amb, 1);
+    const r = post(amb, { pax: [{ id: 'p0', wp: '1' }] });
+    verdade(!r.ok && /recarregue/.test(r.erro)); igual(rec(amb, 'pax', 'p0').wp, '');
+  });
+
+  await teste('Chave de acesso: sem a chave certa, nada é lido nem gravado', () => {
+    const amb = novoAmbiente(); base(amb, 1);
+    amb.props.PAINEL_CHAVE = 'segredo123'; delete amb.cache.PAINEL_CHAVE;
+    verdade(get(amb, {}).chave, 'leitura sem chave');
+    verdade(post(amb, { v: 2, k: 'errada', regs: [] }).chave, 'gravação com chave errada');
+    verdade(get(amb, { k: 'segredo123' }).ok, 'com a chave');
+  });
+
+  await teste('Dados do servidor não vazam campos internos (_fr, _fp, _pl)', () => {
+    const amb = novoAmbiente(); base(amb, 1);
+    const R = get(amb, {}); const p = R.regs.pax[0];
+    verdade(!('_fr' in p) && !('_fp' in p) && !('_pl' in p) && p._r > 0);
+  });
+
+  // ===================================================================================
+  console.log('\nPAINEL (index.html) ⇄ servidor');
+
+  await teste('10 computadores fazem check-in ao mesmo tempo (passageiros diferentes): todos terminam iguais', async () => {
+    const amb = novoAmbiente(); base(amb, 10);
+    const P = []; for (let i = 0; i < 10; i++) P.push(novoPainel(amb, 'OP' + i, 'Balcão ' + i));
+    await Promise.all(P.map(sync));
+    P.forEach((p, i) => mudar(p, 'pax', 'p' + i, { st: 'ok', ck: '2026-12-16T10:00:00', op: 'OP' + i, wp: String(70 + i) }));
+    await Promise.all(P.map(sync));
+    await Promise.all(P.map(sync));
+    P.forEach(p => { for (let i = 0; i < 10; i++) { const x = achar(p, 'pax', 'p' + i); igual([x.st, x.op, x.wp, !!x.d], ['ok', 'OP' + i, String(70 + i), false]); } });
+  });
+
+  await teste('10 computadores, check-in do MESMO passageiro: todos mostram o primeiro; os outros recebem aviso', async () => {
+    const amb = novoAmbiente(); base(amb, 1);
+    const P = []; for (let i = 0; i < 10; i++) P.push(novoPainel(amb, 'OP' + i));
+    await Promise.all(P.map(sync));
+    P.forEach((p, i) => mudar(p, 'pax', 'p0', { st: 'ok', ck: '2026-12-16T10:00:0' + i, op: 'OP' + i }));
+    await Promise.all(P.map(sync)); await Promise.all(P.map(sync));
+    const ops = P.map(p => achar(p, 'pax', 'p0').op);
+    verdade(ops.every(o => o === ops[0]), 'todos iguais: ' + ops);
+    igual(P.filter(p => p.avisos.length).length, 9, 'avisados');
+  });
+
+  await teste('Alteração feita enquanto o envio estava a caminho não se perde', async () => {
+    const amb = novoAmbiente(); base(amb, 1);
+    const A = novoPainel(amb, 'ANA'); await sync(A);
+    mudar(A, 'pax', 'p0', { wp: '80' });
+    const envio = sync(A);                       // sai o envio do peso...
+    mudar(A, 'pax', 'p0', { bg: '3' });          // ...e a pessoa já digita as malas
+    await envio; await sync(A);
+    const p = rec(amb, 'pax', 'p0'); igual([p.wp, p.bg], ['80', '3']);
+    igual(!!achar(A, 'pax', 'p0').d, false, 'sem pendência no final');
+  });
+
+  await teste('Campos diferentes em computadores diferentes: ninguém apaga o do outro', async () => {
+    const amb = novoAmbiente(); base(amb, 1);
+    const A = novoPainel(amb, 'ANA'), B = novoPainel(amb, 'BETO');
+    await sync(A); await sync(B);
+    mudar(A, 'pax', 'p0', { wp: '80' }); mudar(B, 'pax', 'p0', { cpf: '123.456.789-09' });
+    await Promise.all([sync(A), sync(B)]); await sync(A); await sync(B);
+    [A, B].forEach(X => { const p = achar(X, 'pax', 'p0'); igual([p.wp, p.cpf], ['80', '123.456.789-09']); });
+  });
+
+  await teste('Computador que ficou sem internet envia depois, sem apagar o que os outros fizeram', async () => {
+    const amb = novoAmbiente(); base(amb, 2);
+    const A = novoPainel(amb, 'ANA'), B = novoPainel(amb, 'BETO');
+    await sync(A); await sync(B);
+    A.navigator.onLine = false;
+    mudar(A, 'pax', 'p0', { wp: '60' }); await sync(A);
+    mudar(B, 'pax', 'p0', { bg: '1' }); mudar(B, 'pax', 'p1', { wp: '99' }); await sync(B);
+    A.navigator.onLine = true; await sync(A); await sync(B);
+    [A, B].forEach(X => { igual([achar(X, 'pax', 'p0').wp, achar(X, 'pax', 'p0').bg, achar(X, 'pax', 'p1').wp], ['60', '1', '99']); });
+  });
+
+  // ===================================================================================
+  console.log('\nPLANILHA (relação) ⇄ painel: linhas nunca mudam de lugar');
+
+  function cenarioPlanilha(nLinhas) {
+    const amb = novoAmbiente();
+    amb.ctx.CFG_ = (orig => () => Object.assign(orig(), {}))(amb.ctx.CFG_);
+    const R = novaRelacao(amb, 'RELA C-97 BR-GL 16.12.26 AS 12H00', nLinhas || 15);
+    gravar(amb, 'ADM', ['TB', 'MB', 'BRIG', 'CEL', 'TC', 'MAJ', 'CAP', '1T', '2T', 'SO', '1S', '2S', '3S', 'CB'].map((sig, i) => ({ c: 'postos', id: 'ps' + sig, novo: true, s: { forca: 'FAB', sig, ord: i + 1, gen: i < 3 ? '1' : '' } })));
+    gravar(amb, 'ADM', [{ c: 'voos', id: 'v1', novo: true, s: { date: '2026-12-16', ac: 'C-97', ori: 'SBBR', dest: 'SBGL', st: 'aberto', ck: '', origem: 'planilha', planilhaId: R.arq.id, cha: '10:30', dec: '12:00' } }]);
+    const rodada = () => { amb.cache.PLAN_chk && delete amb.cache.PLAN_chk; amb.ctx.CacheService.getScriptCache().put('PAINEL_pend', '1', 600); amb.props.PAINEL_pend = JSON.stringify(['v1']); get(amb, { acao: 'ver' }); };
+    const nomes = () => { const o = {}; for (let r = 11; r < R.rod; r++) { const n = String(R.sh.get(r, 3)); if (n) o[r] = n; } return o; };
+    const pax = () => { amb.ctx.BANCO_esquecer_(); return amb.ctx.BANCO_lista_('pax').filter(p => !p.del); };
+    return { amb, R, rodada, nomes, pax };
+  }
+  const passa = s => { T.now += s * 1000; };
+
+  await teste('Nome sendo digitado ("BRU" → "BRUNO CARVALHO") só vira passageiro depois de 20 s parado — e na mesma linha', () => {
+    const { R, rodada, nomes, pax } = cenarioPlanilha();
+    R.sh.set(15, 3, 'BRU'); rodada(); passa(5);
+    igual(pax().length, 0, 'meio nome não vira passageiro');
+    R.sh.set(15, 3, '1S BRUNO CARVALHO'); rodada(); passa(10); rodada();
+    igual(pax().length, 0, 'ainda esperando');
+    passa(15); rodada();
+    igual(pax().map(p => p.nome), ['BRUNO CARVALHO']);
+    igual(nomes(), { 15: '1S BRUNO CARVALHO' }, 'nome continua como foi digitado, na linha 15');
+  });
+
+  await teste('Passageiro incluído no painel vai para a primeira linha vazia; nada mais muda', () => {
+    const { amb, R, rodada, nomes } = cenarioPlanilha();
+    R.sh.set(11, 3, 'CEL JOAO SILVA'); R.sh.set(12, 3, 'MAJ PEDRO ALVES'); rodada(); passa(25); rodada();
+    gravar(amb, 'ANA', [{ c: 'pax', id: 'pn1', novo: true, s: { vid: 'v1', nome: 'CARLA MENDES', posto: 'CAP', forca: 'FAB', cpf: '', st: 'fila', ck: '', op: '' } }]);
+    rodada();
+    igual(nomes(), { 11: 'CEL JOAO SILVA', 12: 'MAJ PEDRO ALVES', 13: 'CAP CARLA MENDES' });
+  });
+
+  await teste('Pessoa arrasta a linha 20 para a 12: o sistema NÃO desfaz, não duplica e não exclui ninguém', () => {
+    const { R, rodada, nomes, pax } = cenarioPlanilha(15);
+    const L = { 11: 'CEL JOAO SILVA', 12: 'MAJ PEDRO ALVES', 13: 'CAP ANA LIMA', 20: 'SO MARCOS VIANA' };
+    Object.keys(L).forEach(r => R.sh.set(+r, 3, L[r])); rodada(); passa(25); rodada();
+    igual(pax().length, 4);
+    R.sh.moverLinha(20, 12);
+    const depois = nomes(); rodada(); passa(25); rodada(); passa(25); rodada();
+    igual(nomes(), depois, 'linhas ficaram onde a pessoa colocou');
+    igual(pax().length, 4, 'ninguém excluído nem duplicado');
+  });
+
+  await teste('Check-in no painel escreve só a célula CHECK-IN da linha certa (mesmo depois de a linha ser movida)', () => {
+    const { amb, R, rodada, pax } = cenarioPlanilha(15);
+    R.sh.set(11, 3, 'CEL JOAO SILVA'); R.sh.set(14, 3, 'MAJ PEDRO ALVES'); rodada(); passa(25); rodada();
+    R.sh.moverLinha(14, 12); rodada();
+    const p = pax().find(x => x.nome === 'PEDRO ALVES');
+    gravar(amb, 'ANA', [{ c: 'pax', id: p.id, b: p._r, s: { st: 'ok', ck: '2026-12-16T10:15:00', op: 'ANA' } }]);
+    rodada();
+    igual([R.sh.get(12, 3), R.sh.get(12, 14), R.sh.get(11, 14)], ['MAJ PEDRO ALVES', '10:15', '']);
+  });
+
+  await teste('Nome corrigido na planilha atualiza o painel (vale quem mudou por último), sem criar outra pessoa', () => {
+    const { R, rodada, pax } = cenarioPlanilha();
+    R.sh.set(11, 3, 'CEL JOAO SILVA'); rodada(); passa(25); rodada();
+    R.sh.set(11, 3, 'CEL JOAO SILVA SOUZA'); rodada();
+    igual(pax().map(p => p.nome), ['JOAO SILVA SOUZA']);
+  });
+
+  await teste('Nome apagado na planilha: só exclui no painel depois de 20 s (apagar e redigitar não perde nada)', () => {
+    const { R, rodada, pax } = cenarioPlanilha();
+    R.sh.set(11, 3, 'CEL JOAO SILVA'); rodada(); passa(25); rodada();
+    R.sh.set(11, 3, ''); rodada(); passa(5); rodada();
+    igual(pax().length, 1, 'ainda não excluiu');
+    R.sh.set(11, 3, 'CEL JOAO SILVA'); rodada(); passa(25); rodada();
+    igual(pax().length, 1, 'redigitado: continua o mesmo');
+    R.sh.set(11, 3, ''); rodada(); passa(25); rodada();
+    igual(pax().length, 0, 'apagado de verdade');
+  });
+
+  await teste('Alguém classifica só a coluna de nomes (códigos desalinham): ninguém é excluído, e o sistema avisa', () => {
+    const { amb, R, rodada, pax } = cenarioPlanilha();
+    ['CEL JOAO SILVA', 'MAJ PEDRO ALVES', 'CAP ANA LIMA', 'SO MARCOS VIANA'].forEach((n, i) => R.sh.set(11 + i, 3, n));
+    rodada(); passa(25); rodada();
+    const ordenados = ['CAP ANA LIMA', 'CEL JOAO SILVA', 'MAJ PEDRO ALVES', 'SO MARCOS VIANA'];
+    ordenados.forEach((n, i) => R.sh.set(11 + i, 3, n));            // só a coluna C foi classificada
+    rodada(); passa(25); rodada(); passa(25); rodada();
+    igual(pax().length, 4, 'ninguém excluído');
+    for (let r = 11; r <= 14; r++) { const id = R.sh.get(r, 18) || R.sh.get(r, 19); const p = pax().find(x => x.id === id); verdade(p && R.sh.get(r, 3).includes(p.nome), 'linha ' + r + ' com o código certo'); }
+  });
+
+  await teste('Chave geral desligada: a planilha não é tocada (e o check-in no painel continua)', () => {
+    const { amb, R, rodada, nomes } = cenarioPlanilha();
+    amb.ctx.AUTOMACAO_desligar();
+    gravar(amb, 'ANA', [{ c: 'pax', id: 'pn1', novo: true, s: { vid: 'v1', nome: 'CARLA MENDES', posto: 'CAP', forca: 'FAB', st: 'ok', ck: '2026-12-16T10:00:00', op: 'ANA' } }]);
+    R.sh.set(11, 3, 'CEL JOAO SILVA'); rodada(); passa(30); rodada();
+    igual(nomes(), { 11: 'CEL JOAO SILVA' }, 'planilha sem nenhuma escrita do sistema');
+    igual(R.sh.get(11, 18) || R.sh.get(11, 19), '', 'nenhum código gravado');
+  });
+
+  await teste('Pessoa digitando na linha enquanto o sistema quer escrever nela: o sistema desiste e não grava por cima', () => {
+    const { amb, R } = cenarioPlanilha();
+    const sh = R.sh, C = amb.ctx.PAINEL_colunas_(sh);
+    sh.set(13, C.nome, 'NOME NOVO DIGITADO');                         // mudou depois da leitura
+    const feitas = amb.ctx.PLAN_gravarLinha_(sh, 13, 18, null, [{ col: C.nome, antes: '', valor: 'SISTEMA' }, { col: C.cpf, antes: '', valor: '1' }]);
+    igual([sh.get(13, C.nome), feitas.length], ['NOME NOVO DIGITADO', 1]);
+    const f2 = amb.ctx.PLAN_gravarLinha_(sh, 13, 18, null, [{ col: C.nome, antes: '', soConfere: true }, { col: C.resp, antes: '', valor: 'X' }]);
+    igual([f2.length, sh.get(13, C.resp)], [0, '']);
+  });
+
+  console.log('\n' + ok + ' teste(s) ok, ' + falhas + ' falha(s).');
+  process.exit(falhas ? 1 : 0);
+})();

@@ -372,6 +372,13 @@ const acf=v=>{const a=S.acs.find(x=>!x.del&&x.mod==v.ac&&x.foto&&(!v.mat||!x.mat
 const rz=f=>new Promise(r=>{if(!f)return r('');const R=new FileReader();R.onload=()=>{const i=new Image();i.onload=()=>{const k=Math.min(1,360/i.width),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);r(c.toDataURL('image/jpeg',.6))};i.src=R.result};R.readAsDataURL(f)});
 const pl=f=>'<option></option>'+S.postos.filter(x=>!x.del&&(x.forca||'FAB')==f).sort((a,b)=>a.ord-b.ord).map(x=>`<option>${E(x.sig)}</option>`).join('');
 const rid=x=>x+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+/* senhas: PBKDF2-SHA256 com sal (formato s2$sal$hash). Senhas antigas (H) são aceitas e trocadas no primeiro acesso. */
+const b64=a=>btoa(String.fromCharCode(...new Uint8Array(a)));
+async function pbk(pw,salt){const en=new TextEncoder(),k=await crypto.subtle.importKey('raw',en.encode(pw),'PBKDF2',false,['deriveBits']);return b64(await crypto.subtle.deriveBits({name:'PBKDF2',salt:en.encode(salt),iterations:120000,hash:'SHA-256'},k,256))}
+const PWsub=()=>!!(window.crypto&&crypto.subtle);
+async function PWmk(pw){if(!PWsub())return H(pw);const s=Date.now().toString(36)+Math.random().toString(36).slice(2,10);return's2$'+s+'$'+await pbk(pw,s)}
+async function PWok(u,pw){const st=u.pw||H('admin');if(/^s2\$/.test(st)){if(!PWsub())return false;const[,s,h]=st.split('$');return await pbk(pw,s)===h}if(H(pw)!==st)return false;
+ try{const n=await PWmk(pw);if(/^s2\$/.test(n)){u.pw=n;up(u,0)}}catch(_){}return true}
 const H=s=>{let a=3735928559,b=1103547991;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)}a=Math.imul(a^a>>>16,2246822507)^Math.imul(b^b>>>13,3266489909);b=Math.imul(b^b>>>16,2246822507)^Math.imul(a^a>>>13,3266489909);return(4294967296*(2097151&b)+(a>>>0)).toString(36)};
 /* ---------- relação no Google Planilhas: chamada por aeronave e nome do arquivo (iguais ao script) ---------- */
 const CH={'C-95':1,'C-97':1.5,'C-98':1,'C-99':2,'C-105':2,'KC-30':3,'KC-390':3},CH0=2;
@@ -407,12 +414,91 @@ function seed(){let s=11;const r=()=>(s=s*16807%2147483647)/2147483647,T=new Dat
   S.voos.push({id,date,ac,mat,ori,dest,uf:IC[ds[ds.length-1]]||'DF',term:'PIONEIROS DO CAN',cha:dec?chm(ac,dec):'',dec,pou,hemb:'',chefe:'',desp:'',cmt:'',mec:'',ck:pas?date+'T'+(chm(ac,dec)||'08:00')+':00':'',st:pas?'finalizado':'aberto',fim:pas?date+'T'+(dec||pou)+':00':'',u:1,demo:1});
   const L=[];if(aut)L.push({forca:aut[0],posto:aut[1],nome:aut[2],pri:'1'});for(let j=L.length;j<np;j++){const[f,p]=PG[r()*PG.length|0];L.push({forca:f,posto:p,nome:NM[k++%NM.length],pri:f=='MB'||f=='EB'?'8':['2','2','3','5.1','13'][r()*5|0]})}
   L.forEach((x,j)=>S.pax.push({id:id+'p'+j,vid:id,posto:x.posto,forca:x.forca,nome:x.nome,cpf:cpf(),dest:x.forca=='CIV'&&ds.length>1?ds[1]:ds[0],wp:pas?60+(r()*40|0):'',wb:pas?r()*23|0:'',bg:pas?1+(r()*2|0):'',pri:x.pri,mot:x.forca=='CIV'?'PARTICULAR':'SERVIÇO',resp:x.pri=='2'?'PAX OFRAG':'PCAN-BR',st:pas?'ok':'fila',ck:pas?date+'T'+(chm(ac,dec)||'08:00')+':10':'',op:pas?'EXEMPLO':'',u:1,demo:1}))})}
-function save(){localStorage.setItem('pcan',JSON.stringify(S))}
+function save(){try{localStorage.setItem('pcan',JSON.stringify(S))}catch(e){console.error(e)}}
 const up=(o,r=1,ms)=>{o.u=Date.now();o.d=1;save();r&&render();push(ms)};
-/* ---------- sincronização (Google Apps Script) ---------- */
-const KS=['voos','pax','users','postos','pris','acs','logs'];let tm;const push=(ms=300)=>{clearTimeout(tm);tm=setTimeout(sync,ms)};const clean=o=>{const c={...o};delete c.d;delete c.demo;return c};
+/* ---------- sincronização (Google Apps Script) · protocolo 2 ----------
+   - envia SÓ os campos alterados de cada registro, com o nº (_r) que o painel conhecia;
+   - o servidor junta campo a campo (duas pessoas em campos diferentes nunca se apagam) e avisa conflitos;
+   - check-in: o primeiro vale; quem chegou depois recebe o aviso;
+   - recebe "o que mudou depois do nº X" (nada fica para trás) e, a cada 30 min, tudo de novo para conferir. */
+const KS=['voos','pax','users','postos','pris','acs','logs'];let tm;const push=(ms=300)=>{clearTimeout(tm);tm=setTimeout(sync,ms)};
+const NOSYNC={id:1,_r:1,_h:1,d:1,u:1,s:1,demo:1,_fr:1,_fp:1};
+const hv=v=>v===undefined||v===null||v===''?'':H(typeof v=='object'?'o'+JSON.stringify(v):'p'+String(v));
+const hs=o=>{const h={};for(const f in o)if(!NOSYNC[f]){const x=hv(o[f]);if(x)h[f]=x}return h};
+/* campos alterados aqui desde a última vez que o servidor confirmou */
+const dff=o=>{const h=o._h,s={};if(!h){for(const f in o)if(!NOSYNC[f]&&hv(o[f]))s[f]=o[f];return s}
+ new Set([...Object.keys(o),...Object.keys(h)]).forEach(f=>{if(NOSYNC[f])return;if(hv(o[f])!==(h[f]||''))s[f]=o[f]===undefined?'':o[f]});return s};
+const pend=()=>KS.some(k=>S[k].some(x=>x.d&&!x.demo));
+const limpa=r=>{if(r.del==='')delete r.del;if(r.purged==='')delete r.purged;r.u=+r.u||0;return r};
+const repor=(l,r)=>{Object.keys(l).forEach(f=>{if(!(f in r))delete l[f]});Object.assign(l,r)};
+/* junta o registro do servidor (r) no local (l). ref = como cada campo estava quando o painel enviou/conheceu:
+   campo diferente de ref = alterado aqui e ainda não confirmado -> fica o daqui (e é enviado depois). */
+function fundir(l,r,ref){const nh=hs(r),h0=l._h||{};let ch=0,conc=0,suj=0;
+ new Set([...Object.keys(l),...Object.keys(r)]).forEach(f=>{if(NOSYNC[f])return;const loc=hv(l[f]),sv=nh[f]||'';
+  if(loc!==(ref[f]||'')){if(loc!==sv){suj=1;if(sv!==(h0[f]||''))conc=1}return}
+  if(loc!==sv){if(r[f]===undefined)delete l[f];else l[f]=r[f];ch=1}});
+ if(r.del===undefined&&l.del!==undefined&&!suj)delete l.del;
+ l._h=nh;if(suj)l.d=1;else delete l.d;l.u=Math.max(+l.u||0,+r.u||0);return{ch,conc}}
+function mesclar(k,r){limpa(r);const L=S[k],l=L.find(x=>x.id==r.id);
+ if(!l){r._h=hs(r);L.push(r);return 1}
+ if(l._r&&r._r&&+r._r<+l._r)return 0;                                     /* versão mais velha do que a que já está aqui */
+ if(!l.d){r._h=hs(r);repor(l,r);return 1}
+ const x=fundir(l,r,l._h||{});if(!x.conc)l._r=r._r;return 1}              /* alteração pendente aqui: só os outros campos */
+let SYrun=false,SYagain=false,SYfull=0,SYkey=false,SYold=false,AUT=null,PLrun=false;
+const qs=(u,q)=>u+(u.includes('?')?'&':'?')+q;
+const wq=q=>qs(S.cfg.url,[q,S.cfg.k?'k='+encodeURIComponent(S.cfg.k):''].filter(Boolean).join('&'));
+const getJ=async q=>(await fetch(wq(q),{cache:'no-store'})).json();
+const postJ=async b=>(await fetch(S.cfg.url,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(b)})).json();
+const porN=()=>{let n='';try{n=(typeof opN=='function'&&U()?opN():'')||(U()?U().n:'')}catch(_){}return(n||'?')+(S.cfg.dev?' · '+S.cfg.dev:'')};
+const srvErr=R=>{if(R&&R.chave)SYkey=true;return new Error(R&&R.erro||'falha')};
 function stat(k){const n=KS.reduce((s,x)=>s+S[x].filter(y=>y.d&&!y.demo).length,0),e=$('#st');
- if(!S.cfg.url){e.className='pill';e.textContent='Local · sem planilha'}else if(!navigator.onLine||k=='err'){e.className='pill off';e.textContent='Offline · '+n+' pendente(s)'}else{e.className='pill ok';e.textContent=n?'Sincronizando…':'● Sincronizado'}}
+ if(!S.cfg.url){e.className='pill';e.textContent='Local · sem planilha'}
+ else if(SYkey){e.className='pill off';e.textContent='🔑 Chave de acesso inválida · ⚙ Configurar'}
+ else if(SYold){e.className='pill off';e.textContent='Web App desatualizado · '+n+' pendente(s)'}
+ else if(!navigator.onLine||k=='err'){e.className='pill off';e.textContent='Offline · '+n+' pendente(s)'}
+ else{e.className='pill ok';e.textContent=n?'Sincronizando…':'● Sincronizado'}}
+/* avisos curtos no canto da tela (conflitos, check-in já feito por outro operador) */
+function aviso(t){let b=$('#avs');if(!b){b=document.createElement('div');b.id='avs';b.style.cssText='position:fixed;right:14px;bottom:14px;z-index:9999;display:flex;flex-direction:column;gap:8px;max-width:420px';document.body.appendChild(b)}
+ const d=document.createElement('div');d.style.cssText='background:#3a2a08;color:#ffe6a6;border:1px solid #E0B84C;border-radius:10px;padding:10px 14px;font-size:13px;box-shadow:0 4px 18px #0008;cursor:pointer';d.textContent=t;d.onclick=()=>d.remove();b.appendChild(d);setTimeout(()=>d.remove(),15000)}
+const CAMPO={nome:'nome',cpf:'CPF',wp:'peso pax',wb:'peso bagagem',bg:'malas',dest:'destino',pri:'prioridade',posto:'posto',forca:'força',mot:'motivo',resp:'responsável',st:'situação',ck:'hora do check-in',op:'operador',del:'exclusão'};
+function conflitos(L,k){(L||[]).forEach(c=>{const o=(S[c.c]||[]).find(x=>x.id==c.id),q=c.c=='pax'&&o?hNome(o):c.c=='voos'&&o?hVoo(o):c.c;
+ aviso(c.tipo=='checkin'?'⚠ '+q+': check-in já tinha sido feito'+(c.por?' por '+c.por:'')+(c.ck?' às '+String(c.ck).slice(11,16):'')+'. Ficou o primeiro.'
+  :'⚠ '+q+': '+(CAMPO[c.campo]||c.campo)+' também foi alterado'+(c.por?' por '+c.por:'')+'. Ficou o seu (o mais recente). Confira.')})}
+async function sync(){const u=S.cfg.url;if(!u||!navigator.onLine)return stat();
+ if(SYrun){SYagain=true;return}SYrun=true;let busy=false;
+ try{
+  if(!TV){const regs=[],sent=[];
+   KS.forEach(k=>S[k].forEach(x=>{if(!x.d)return;if(x.demo){delete x.d;return}const s=dff(x);if(!Object.keys(s).length&&x._r){delete x.d;return}
+    const ref=Object.assign({},x._h||{});Object.keys(s).forEach(f=>ref[f]=hv(s[f]));regs.push({c:k,id:x.id,b:+x._r||0,s,novo:!x._r});sent.push([k,x,ref])}));
+   for(let i=0;i<regs.length;i+=150){const R=await postJ({v:2,k:S.cfg.k||'',por:porN(),regs:regs.slice(i,i+150)});
+    if(!R.ok){if(R.ocupado){busy=true;break}throw srvErr(R)}SYkey=false;
+    if(!R.regs){SYold=true;throw new Error('Web App desatualizado')}SYold=false;
+    const sv=sent.slice(i,i+150);R.regs.forEach(r=>{const c=r.c;delete r.c;const it=sv.find(z=>z[0]==c&&z[1].id==r.id);if(!it)return;limpa(r);fundir(it[1],r,it[2]);it[1]._r=r._r});
+    conflitos(R.conflitos);save()}}
+  const full=!S.cfg.seq||Date.now()-SYfull>30*60e3;
+  const R=await getJ(full?'':'seq='+S.cfg.seq);if(R.ok===false)throw srvErr(R);SYkey=false;
+  if(R.seq===undefined){SYold=true;throw new Error('Web App desatualizado')}SYold=false;
+  if(TV)try{S=JSON.parse(localStorage.getItem('pcan'))||S}catch(_){}/* TV só lê: parte do que está salvo agora, para não apagar nada do painel aberto ao lado */
+  let ch=0;KS.forEach(k=>((R.regs||{})[k]||[]).forEach(r=>{if(mesclar(k,r))ch=1}));
+  if(R.cheio)SYfull=Date.now();S.cfg.seq=R.seq;S.cfg.ls=Date.now();
+  save();ch&&(TV?0:softRender());stat()}catch(e){console.warn(e);stat('err')}
+ finally{SYrun=false;if(SYagain){SYagain=false;setTimeout(sync,150)}else if(busy)setTimeout(sync,1500+Math.random()*2500);else if(!TV&&pend())setTimeout(sync,5000)}}
+/* tempo real: a cada 4 s (TV: 15 s) pergunta ao servidor o nº da última gravação (consulta leve); só então baixa o que mudou */
+let SYver=0;async function poll(){const u=S.cfg.url;if(!u||!navigator.onLine||SYrun||PLrun)return;
+ if(!S.cfg.seq||SYold){if(Date.now()-SYver>15000){SYver=Date.now();sync()}return}
+ PLrun=true;try{const R=await getJ('acao=ver'+(TV?'&tv=1':''));if(R.ok===false)throw srvErr(R);SYkey=false;
+  if(typeof R.aut=='boolean'&&R.aut!==AUT){AUT=R.aut;if(V=='pls'&&!TV)softRender()}
+  if(R.seq>S.cfg.seq||pend()||Date.now()-SYfull>30*60e3)sync();else stat()}catch(e){stat('err')}finally{PLrun=false}}
+setInterval(()=>{if(!TV&&!document.hidden)poll()},4000);setInterval(()=>{if(TV)poll()},15000);
+addEventListener('online',()=>sync());addEventListener('offline',()=>stat());
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});
+/* várias abas no mesmo computador: o que uma aba altera chega nas outras (nada se perde quando duas abas salvam) */
+addEventListener('storage',e=>{if(e.key!=='pcan'||!e.newValue||TV)return;let O;try{O=JSON.parse(e.newValue)}catch(_){return}let ch=0;
+ KS.forEach(k=>(O[k]||[]).forEach(o=>{const L=S[k];if(!L)return;const l=L.find(x=>x.id==o.id);
+  if(!l){L.push(o);ch=1;return}if(l.d)return;
+  if(o.d||(+o._r||0)>(+l._r||0)){repor(l,o);ch=1}}));
+ if(O.cfg)['url','k','dev'].forEach(f=>{if(O.cfg[f]!==undefined)S.cfg[f]=O.cfg[f]});
+ if(ch){softRender();stat()}});
 /* atualização vinda de outro aparelho: não atrapalha quem está digitando ou clicando, e mantém a rolagem */
 let RNpend=false,PDown=false;
 function softRender(){const a=document.activeElement,ed=a&&a.matches('input,select,textarea');
@@ -424,28 +510,7 @@ function softRender(){const a=document.activeElement,ed=a&&a.matches('input,sele
 const rnLater=()=>{if(RNpend)setTimeout(()=>{if(RNpend)softRender()},400)};
 addEventListener('pointerdown',()=>{PDown=true},true);addEventListener('pointerup',()=>{PDown=false;rnLater()},true);
 addEventListener('focusout',rnLater,true);addEventListener('click',e=>{if(e.target.closest('#md .b'))rnLater()},true);
-let SYrun=false,SYagain=false,SYlegacy=false;
-const qs=(u,q)=>u+(u.includes('?')?'&':'?')+q;
-async function sync(){const u=S.cfg.url;if(!u||!navigator.onLine)return stat();
- if(SYrun){SYagain=true;return}SYrun=true;
- try{KS.forEach(k=>S[k].forEach(x=>{if(x.demo)delete x.d}));
- if(!TV){const D=KS.map(k=>S[k].filter(x=>x.d)),sent={};D.forEach(a=>a.forEach(x=>sent[x.id]=x.u));/* exemplo nunca vai para a planilha */
-  if(D.some(a=>a.length)){const res=await fetch(u,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(Object.fromEntries(KS.map((k,i)=>[k,D[i].map(clean)])))});
-   const R0=await res.json().catch(()=>({}));if(!R0.ok)throw new Error(R0.erro||'falha ao gravar');
-   const ok=R0.ids?new Set(R0.ids):null;/* só sai da fila o que o servidor confirmou e não mudou enquanto ia */
-   D.forEach(a=>a.forEach(x=>{if((!ok||ok.has(x.id))&&x.u==sent[x.id])delete x.d}))}}
- const sv=+S.cfg.sv||0,R=await(await fetch(sv&&!SYlegacy?qs(u,'desde='+(sv-20000)):u)).json();if(R.ok===false)throw new Error(R.erro);
- if(TV)try{S=JSON.parse(localStorage.getItem('pcan'))||S}catch(_){}/* TV só lê: parte do que está salvo agora, para não apagar nada do painel aberto ao lado */
- if(R.ver){S.cfg.sv=R.ver;SYlegacy=false}else SYlegacy=true;S.cfg.ls=Date.now();let ch=0;
- KS.forEach(k=>(R[k]||[]).forEach(r=>{r.u=+r.u;if(r.del==='')delete r.del;if(r.purged==='')delete r.purged;const l=S[k].find(x=>x.id==r.id);if(!l){S[k].push(r);ch=1}else if(r.u>l.u&&!l.d){Object.assign(l,r);if(!r.del)delete l.del;if(!r.purged)delete l.purged;ch=1}}));
- save();ch&&(TV?0:softRender());stat()}catch(e){stat('err')}
- finally{SYrun=false;if(SYagain){SYagain=false;setTimeout(sync,150)}else if(!TV&&KS.some(k=>S[k].some(x=>x.d&&!x.demo)))setTimeout(sync,5000)}}
-/* tempo real: a cada 4 s pergunta ao servidor se houve mudança (consulta leve); só então baixa o que mudou */
-let SYver=0;async function poll(){const u=S.cfg.url;if(!u||!navigator.onLine||SYrun)return;
- if(SYlegacy||!S.cfg.sv){if(Date.now()-SYver>15000){SYver=Date.now();sync()}return}
- try{const R=await(await fetch(qs(u,'acao=ver'))).json();if(!R.ver){SYlegacy=true;return}if(R.ver>S.cfg.sv||KS.some(k=>S[k].some(x=>x.d&&!x.demo)))sync()}catch(e){stat('err')}}
-setInterval(()=>{if(!document.hidden||TV)poll()},4000);addEventListener('online',()=>sync());addEventListener('offline',()=>stat());
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});
+
 /* ---------- filtros e métricas ---------- */
 function rng(){if(F.from||F.to)return[F.from||'0000',F.to||'9999'];if(F.m){const[y,m]=F.m.split('-');return[F.m+'-01',F.m+'-'+pad(new Date(y,m,0).getDate())]}const y=new Date().getFullYear();return[y+'-01-01',y+'-12-31']}
 function sel(r,all){const vm=Object.fromEntries(S.voos.filter(v=>!v.del).map(v=>[v.id,v])),n=F.n.toLowerCase(),c=F.c.replace(/\D/g,'');
@@ -634,24 +699,24 @@ function impGrid(G,nome){const up=x=>String(x??'').trim().toUpperCase(),find=lab
  for(let r=hr+(sub?2:1);r<G.length;r++){const nm=String(G[r][C.nome]??'').trim();if(!nm)break;const tk=nm.toUpperCase().split(/\s+/),pm=S.postos.find(x=>!x.del&&x.sig==tk[0]),g=k=>C[k]<0?'':String(G[r][C[k]]??'').trim(),wp=g('wp').replace(',','.'),wb=g('wb').replace(',','.'),fo=pm?(pm.forca||'FAB'):'FAB';
   ps.push({id:vid+'r'+r,vid,posto:pm?pm.sig:'',forca:fo,nome:pm?tk.slice(1).join(' '):nm.toUpperCase(),cpf:cpfF(g('cpf')),dest:g('dest').toUpperCase()||rt[1]||'',wp,wb,bg:g('bg'),pri:g('pri')||pri8(fo),mot:g('mot').toUpperCase(),resp:g('resp').toUpperCase(),st:wp?'ok':'fila',ck:wp?date+'T00:00:00':'',op:wp?'IMPORTADO':'',u:Date.now(),d:1})}
  if(ps.some(p=>p.st=='ok'))v.st='finalizado';S.voos.push(v);ps.forEach(p=>S.pax.push(p));save();render();push();alert('Relação importada: '+fd(date)+' · '+rt.join('-')+' · '+ps.length+' passageiro(s).')}
-async function impPl(src){if(!S.cfg.url)return alert('Configure a URL do Web App em ⚙ Configurar (veja a aba ☁ Planilhas, passo 1).');const b=$('[data-pi=all]');b&&(b.textContent='☁ Importando…',b.disabled=true);try{const r=await(await fetch(S.cfg.url+(S.cfg.url.includes('?')?'&':'?')+'acao=importar'+(src?'&src='+encodeURIComponent(src):''))).json();if(!r.ok)throw new Error(r.erro||'falha');await sync();render();alert(r.msg||'Importação concluída.')}catch(e){alert('Não foi possível importar: '+e.message);render()}}
+async function impPl(src){if(!S.cfg.url)return alert('Configure a URL do Web App em ⚙ Configurar (veja a aba ☁ Planilhas, passo 1).');const b=$('[data-pi=all]');b&&(b.textContent='☁ Importando…',b.disabled=true);try{const r=await getJ('acao=importar'+(src?'&src='+encodeURIComponent(src):''));if(!r.ok)throw new Error(r.erro||'falha');await sync();render();alert(r.msg||'Importação concluída.')}catch(e){alert('Não foi possível importar: '+e.message);render()}}
 document.addEventListener('input',e=>{if(e.target.id=='pq'){PQ=e.target.value;const v=S.voos.find(x=>x.id==cur);if(v)$('#pl').innerHTML=plist(v)}});
 function pov(){const w=W()?'':'disabled',L=S.voos.filter(v=>!v.del&&dl(v).includes(BASE0)).sort((a,b)=>(b.date+(b.pou||'')).localeCompare(a.date+(a.pou||''))).slice(0,30);
  $('#vpo').innerHTML=`<div style="display:grid;grid-template-columns:420px 1fr;gap:22px;height:100%;min-height:0"><div style="overflow:auto"><h2>Incluir pouso</h2><small>Voo com destino ${BASE0} (Brasília). Depois adicione os passageiros e as autoridades na aba Check-in.</small><div class="fm"><label>Data<input id="pu_d" type="date" value="${iso(new Date())}" ${w}></label><label>Pouso previsto<input id="pu_h" type="time" ${w}></label><label>Origem (ICAO)<input id="pu_o" placeholder="Ex.: SBGR" ${w}></label><label>Aeronave<input id="pu_a" list="pu_al" ${w}><datalist id="pu_al">${[...new Set([...S.acs.filter(a=>!a.del).map(a=>a.mod),...S.voos.map(a=>a.ac)])].map(m=>`<option>${E(m)}`).join('')}</datalist></label><label class="s2">Matrícula (facultativo)<input id="pu_m" ${w}></label><button class="b pr s2" id="puok" ${w}>Incluir pouso</button></div><h3 style="margin-top:20px;font-size:14px">Importar pousos</h3><div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0"><button class="b" data-pu="f" ${w}>⬆ Arquivo (CSV/Excel)</button><button class="b" data-pu="g" ${w}>☁ Google Planilhas</button></div><small>Relação no modelo do CAN. Em ☁ Google Planilhas você escolhe quais relações sobem.</small></div><div style="overflow:auto"><h3>Pousos registrados <span>${L.length}</span></h3>${L.map(v=>`<div class="lxr" style="cursor:pointer" data-open="${v.id}"><div><b>${fd(v.date)}</b> ${E(v.pou||'--:--')} · ${vt(v)}<br><small>${S.pax.filter(p=>p.vid==v.id&&!p.del).length} passageiro(s)</small></div><span class="tag ${v.st}">${v.st}</span></div>`).join('')||'<p class="mu">Nenhum pouso registrado.</p>'}</div></div>`}
 /* ---------- aba Planilhas: como o painel conversa com o Google Planilhas ---------- */
-const pst=v=>v.demo?'<span class="tag">EXEMPLO · SEM PLANILHA</span>':v.url?`<a class="b" href="${E(v.url)}" target="_blank">📄 Abrir planilha</a>`:!S.cfg.url?'<span class="pill">SÓ NO PAINEL · LIGUE O WEB APP</span>':v.d?'<span class="pill wt">⏳ ENVIANDO…</span>':'<span class="pill wt">⏳ CRIANDO A PLANILHA…</span>';
+const pst=v=>(v.avisoPl&&!v.demo?`<span class="pill off" title="${E(v.avisoPl)}">⚠ ${E(String(v.avisoPl).slice(0,90))}</span> `:'')+(v.demo?'<span class="tag">EXEMPLO · SEM PLANILHA</span>':v.url?`<a class="b" href="${E(v.url)}" target="_blank">📄 Abrir planilha</a>`:!S.cfg.url?'<span class="pill">SÓ NO PAINEL · LIGUE O WEB APP</span>':v.d?'<span class="pill wt">⏳ ENVIANDO…</span>':'<span class="pill wt">⏳ CRIANDO A PLANILHA…</span>');
 function plv(){const w=W()?'':'disabled',on=!!S.cfg.url,td=iso(new Date()),ex=relaNome({date:iso(new Date(Date.now()+864e5)),ac:'C-97',ori:'SBBR',dest:'SBGL',dec:'12:00'}),
  L=S.voos.filter(v=>!v.del&&v.date>=iso(new Date(Date.now()-7*864e5))).sort((a,b)=>(a.date+(a.dec||a.pou||'')).localeCompare(b.date+(b.dec||b.pou||''))),sp=L.filter(v=>!v.url&&!v.demo).length;
- $('#pls').innerHTML=`<div class="p"><h3>Como o painel conversa com o Google Planilhas <span class="pill ${on?'ok':'off'}">${on?'● Web App ligado':'Web App não configurado'}</span></h3>
- <div class="flx"><div><b>Painel PCAN-BR</b>voos, check-in, pesos</div><span>⇄</span><div><b>Web App</b>script PCAN_PAINEL_WEBAPP.gs</div><span>⇄</span><div><b>Google Planilhas</b>relações “RELA …”</div></div>
+ $('#pls').innerHTML=(on?`<div class="p"><h3>Automação das planilhas <span class="pill ${AUT===false?'off':AUT?'ok':''}">${AUT===false?'⏸ DESLIGADA':AUT?'● LIGADA':'…'}</span></h3><p class="mu">Chave geral: vale para a agenda (*CRIAR*) e para o painel. Desligada, nenhuma relação é alterada pelo sistema; o check-in no painel continua normal e é gravado na planilha quando religar.</p>${A()?`<button class="b ${AUT===false?'pr':'dg'}" data-aut="${AUT===false?1:0}">${AUT===false?'▶ Religar a automação':'⏸ Desligar a automação'}</button>`:'<small>Só administradores ligam/desligam.</small>'}</div>`:'')+`<div class="p"><h3>Como o painel conversa com o Google Planilhas <span class="pill ${on?'ok':'off'}">${on?'● Web App ligado':'Web App não configurado'}</span></h3>
+ <div class="flx"><div><b>Painel PCAN-BR</b>voos, check-in, pesos</div><span>⇄</span><div><b>Web App</b>projeto PCAN-BR Painel (agenda + painel)</div><span>⇄</span><div><b>Google Planilhas</b>relações “RELA …”</div></div>
  <div class="stp"><i>1</i><div><h4>Ligar uma vez só</h4><ul><li>Em <code>script.google.com</code> › Novo projeto (na conta dona das relações), cole o <b>PCAN_PAINEL_WEBAPP.gs</b>.</li><li>Execute <code>PAINEL_instalar</code> e autorize.</li><li>Implantar › Nova implantação › <b>App da Web</b> · Executar como: <b>Eu</b> · Acesso: <b>Qualquer pessoa</b>.</li><li>Copie a URL que termina em <code>/exec</code> e cole em <b>⚙ Configurar</b> › URL do Web App.</li></ul></div></div>
- <div class="stp"><i>2</i><div><h4>Voo criado aqui = planilha criada sozinha</h4><p>Ao clicar em <b>Criar voo</b>, o painel envia o voo e o script faz uma cópia da <b>FAZER CÓPIA MODELO RELA</b> em segundos, com o mesmo compartilhamento do modelo. O link aparece no voo como <b>📄 Abrir planilha</b>.</p><ul><li>Nome do arquivo: <code>${E(ex)}</code></li><li>MODELO, ROTA (SBBR - SBGL), DATA DO VOO e DECOLAGEM vêm do voo.</li><li>CHAMADA: decolagem menos a antecedência da aeronave (C-95 e C-98: 1h · C-97: 1h30 · C-99 e C-105: 2h · KC-30 e KC-390: 3h). O painel já preenche sozinho.</li><li>Os passageiros inscritos no painel são escritos nas linhas da relação, com CPF, prioridade, pesos, malas, responsável e motivo.</li></ul></div></div>
+ <div class="stp"><i>2</i><div><h4>Voo criado aqui = planilha criada sozinha</h4><p>Ao clicar em <b>Criar voo</b>, o painel envia o voo e o script faz uma cópia da <b>FAZER CÓPIA MODELO RELA</b> em segundos, com o mesmo compartilhamento do modelo. O link aparece no voo como <b>📄 Abrir planilha</b>.</p><ul><li>Nome do arquivo: <code>${E(ex)}</code></li><li>MODELO, ROTA (SBBR - SBGL), DATA DO VOO e DECOLAGEM vêm do voo.</li><li>CHAMADA: decolagem menos a antecedência da aeronave (C-95 e C-98: 1h · C-97: 1h30 · C-99 e C-105: 2h · KC-30 e KC-390: 3h). O painel já preenche sozinho.</li><li>Os passageiros inscritos no painel são escritos na primeira linha vazia da relação, com CPF, prioridade, pesos, malas, responsável e motivo. Linha já preenchida por alguém nunca é usada.</li></ul></div></div>
  <div class="stp"><i>3</i><div><h4>Relações feitas direto no Planilhas sobem para cá</h4><ul><li><b>Você escolhe quais sobem:</b> botão <b>☁ Escolher relações</b>. Aparecem as planilhas cujo nome começa com <code>RELA </code> (as criadas pela agenda com <code>*CRIAR*</code> ou à mão). Em cada uma, escolha <b>Subir</b> ou <b>Não subir</b>.</li><li><b>Depois de subir:</b> a relação vira um voo no painel e é atualizada sozinha a cada 10 min.</li><li><b>Relações novas:</b> por padrão esperam a sua escolha. Se preferir, marque na mesma tela “Sobem todas sozinhas, menos as que eu marcar Não subir”.</li><li><b>Uma relação específica</b> (com outro nome ou de outra pessoa): <b>🔗 Importar por link</b>, ou cole o link na aba <b>fontes</b> do “PCAN-BR · Banco do painel”.</li><li><b>Sem internet ou sem Web App:</b> baixe a relação como CSV/Excel e use <b>⬆ Arquivo</b>.</li></ul></div></div>
  <div class="stp"><i>4</i><div><h4>Quem manda em quê</h4><table class="qm">
  <tr><td>Cabeçalho (modelo, rota, data, chamada, decolagem)</td><td>Voo criado no painel: altere no painel (✎ Editar voo) e a planilha é atualizada. Voo que veio da agenda: altere na agenda; o painel lê a mudança na planilha.</td></tr>
  <tr><td>Nome digitado na planilha</td><td>Entra no painel como passageiro <b>na fila</b>, pronto para o check-in.</td></tr>
- <tr><td>Passageiro incluído no painel</td><td>Entra na relação com o posto/graduação junto do nome (ex.: 1S BRUNO CARVALHO), com o <b>nome em azul</b> e uma nota “Incluído pelo sistema PCAN-BR” na célula do nome. Cada passageiro tem a sua linha: ela não se repete.</td></tr><tr><td>Ordem da lista</td><td><b>Autoridades no topo, em negrito</b> (nota ★ AUTORIDADE). Depois prioridade, antiguidade e nome. As linhas reservadas ao PAX OFRAG vêm logo em seguida.</td></tr><tr><td>Responsável pela inscrição</td><td>Preencha no cartão de cada passageiro (Voos &amp; Check-in). Vai para a coluna RESPONSÁVEL PELA INSCRIÇÃO da relação.</td></tr>
- <tr><td>Campo preenchido nos dois lados</td><td>Vale o do painel. Campo vazio no painel é completado com o da planilha.</td></tr>
+ <tr><td>Passageiro incluído no painel</td><td>Entra na relação com o posto/graduação junto do nome (ex.: 1S BRUNO CARVALHO), com o <b>nome em azul</b> e uma nota “Incluído pelo sistema PCAN-BR” na célula do nome. Cada passageiro tem a sua linha: ela não se repete.</td></tr><tr><td>Ordem da lista</td><td>A ordem é a de quem digita na planilha: o sistema <b>nunca move linhas</b>. Autoridade incluída pelo painel entra em negrito (nota ★ AUTORIDADE).</td></tr><tr><td>Responsável pela inscrição</td><td>Preencha no cartão de cada passageiro (Voos &amp; Check-in). Vai para a coluna RESPONSÁVEL PELA INSCRIÇÃO da relação.</td></tr>
+ <tr><td>Campo alterado</td><td>Vale a última alteração, feita no painel ou na planilha. Se duas pessoas mudarem o mesmo campo ao mesmo tempo, fica o mais recente e quem perdeu recebe um aviso. <b>As linhas nunca mudam de lugar</b>: o sistema não reordena nem move nomes.</td></tr><tr><td>Nome digitado na planilha</td><td>Só entra no painel depois de 20 segundos sem mudar (nada de nome pela metade).</td></tr>
  <tr><td>Check-in, pesos e malas</td><td>Feitos no painel e gravados na relação (coluna CHECK-IN com a hora).</td></tr>
  <tr><td>Excluir</td><td>Passageiro excluído no painel sai da relação. Voo na 🗑 Lixeira do painel mantém a planilha; “Excluir definitivamente” manda a planilha para a lixeira do Drive (30 dias para recuperar).</td></tr>
  <tr><td>CPF de autoridade</td><td>Nome de autoridade sem CPF recebe o CPF da planilha “Nomes e CPF's de autoridades” (no painel e na relação, em até 10 min).</td></tr></table></div></div></div>
@@ -660,7 +725,7 @@ function plv(){const w=W()?'':'disabled',on=!!S.cfg.url,td=iso(new Date()),ex=re
  ${on?(sp?`<small style="color:var(--a)">${sp} voo(s) ainda sem planilha: elas aparecem após a próxima sincronização (até 15 s).</small>`:'<small>Todos os voos estão com a planilha criada.</small>'):'<small style="color:var(--a)">Sem o Web App, os voos ficam só neste computador. Faça o passo 1.</small>'}
  ${L.map(v=>`<div class="ps"><div style="cursor:pointer" data-open="${v.id}"><b>${fd(v.date)}</b> ${E(v.dec||v.pou||'')} · ${vt(v)}<br><small>${E(relaNome(v))}</small></div><div style="display:flex;gap:6px;align-items:center">${v.date<td?'':`<span class="tag ${v.st}">${v.st}</span>`}${pst(v)}</div></div>`).join('')||'<p class="mu">Nenhum voo no período.</p>'}</div>`}
 /* ---------- escolher quais relações do Google Planilhas sobem ---------- */
-const wurl=q=>S.cfg.url+(S.cfg.url.includes('?')?'&':'?')+q;
+const wurl=q=>wq(q);
 let RS=null;
 async function relSel(){if(!S.cfg.url)return alert('Configure a URL do Web App em ⚙ Configurar (veja a aba ☁ Planilhas, passo 1).');
  modal('<h2>Escolher relações</h2><p class="mu">Procurando as relações “RELA …” no Google Drive…</p>','big2');
@@ -797,8 +862,8 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-a],.vc,[d
   const v={id:rid('v'),...n,ck:'',st:'aberto',fim:''};S.voos.push(v);v.u=Date.now();v.d=1;
   const nm=$('#nn').value.trim();if(nm){const p={id:rid('p'),vid:v.id,posto:$('#npo').value,forca:$('#nfo').value,nome:nm,cpf:cpfF($('#nc').value),dest:dl(n)[0]||'',wp:'',wb:'',bg:'',pri:$('#np').value,mot:$('#no').value.trim(),resp:$('#nr').value.trim(),st:'fila',ck:'',op:''};S.pax.push(p);p.u=Date.now();p.d=1}
   cur=v.id;V='voos';save();render();push()}
- if(t.id=='uadd'){const n=$('#unm').value.trim();if(!n)return;const u={id:rid('u'),n,l:$('#ul').value,pw:H($('#upw').value||'admin')};S.users.push(u);up(u)}
- if(t.dataset.up){const u=S.users.find(x=>x.id==t.dataset.up),n=prompt('Nova senha para '+u.n+':');if(n){u.pw=H(n);up(u,0);alert('Senha alterada.')}}
+ if(t.id=='uadd'){const n=$('#unm').value.trim(),l=$('#ul').value,pw=$('#upw').value||'admin';if(!n)return;(async()=>{const u={id:rid('u'),n,l,pw:await PWmk(pw)};S.users.push(u);up(u)})()}
+ if(t.dataset.up){const u=S.users.find(x=>x.id==t.dataset.up),n=prompt('Nova senha para '+u.n+':');if(n){(async()=>{u.pw=await PWmk(n);up(u,0);alert('Senha alterada.')})()}}
  if(t.dataset.ud){const u=S.users.find(x=>x.id==t.dataset.ud);if(u.l=='adm'&&S.users.filter(x=>!x.del&&x.l=='adm').length<2)return alert('Mantenha ao menos um administrador.');if(confirm('Deseja realmente remover o usuário '+u.n+'?')){u.del=1;up(u);if(u.id==U()?.id)render()}}
  if(t.dataset.ca){const c=t.dataset.ca,o={id:rid(c)},cols=$$('[id^=n_'+c+'_]');cols.forEach(i=>o[i.id.split('_')[2]]=i.value.trim());const ft=cols.find(i=>i.tagName=='INPUT'&&i.type!='number');if(!ft||!ft.value.trim())return alert('Preencha o campo principal.');S[c].push(o);up(o)}
  if(t.dataset.cd){const[c,id]=t.dataset.cd.split(':'),o=S[c].find(x=>x.id==id);if(confirm('Tem certeza de que deseja prosseguir com a exclusão deste item?')){o.del=1;up(o)}}
@@ -815,10 +880,12 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-a],.vc,[d
  if(t.id=='aerm'){const a=S.acs.find(x=>x.id==t.dataset.id);a.foto='';$('#md').hidden=true;up(a)}
  if(t.id=='aeok'){(async()=>{const a=S.acs.find(x=>x.id==t.dataset.id),m=$('#aem').value.trim();if(!m)return alert('Informe o modelo.');a.mod=m;a.mat=$('#aet').value.trim();const f=$('#aef').files[0];if(f)a.foto=await rz(f);$('#md').hidden=true;up(a)})()}
  if(t.id=='anok'){(async()=>{const m=$('#an_m').value.trim();if(!m)return alert('Informe o modelo.');const o={id:rid('ac'),mod:m,mat:$('#an_t').value.trim(),foto:await rz($('#an_f').files[0])};S.acs.push(o);up(o)})()}
- if(t.id=='cok'){const cu=$('#cu').value.trim();if(/\/MACROS\/S\//.test(cu))return alert('A URL está em LETRAS MAIÚSCULAS e por isso o Google não a reconhece. Apague o campo e cole a URL de novo, copiada do Google.');S.cfg.url=cu;S.cfg.meta=+$('#cm').value||250;S.cfg.lw=+$('#cw').value||100;S.cfg.lh=+$('#ch').value||50;$('#md').hidden=true;save();render();sync()}
+ if(t.id=='cok'){const cu=$('#cu').value.trim();if(/\/MACROS\/S\//.test(cu))return alert('A URL está em LETRAS MAIÚSCULAS e por isso o Google não a reconhece. Apague o campo e cole a URL de novo, copiada do Google.');S.cfg.url=cu;S.cfg.k=$('#cky').value.trim();S.cfg.dev=$('#cdv').value.trim().slice(0,30);SYkey=false;S.cfg.meta=+$('#cm').value||250;S.cfg.lw=+$('#cw').value||100;S.cfg.lh=+$('#ch').value||50;$('#md').hidden=true;save();render();sync()}
  if(t.id=='cdm'&&confirm('Remover os dados de demonstração?')){S.voos=S.voos.filter(x=>!x.demo);S.pax=S.pax.filter(x=>!x.demo);S.acs=S.acs.filter(x=>!x.demo);save();$('#md').hidden=true;render()}
- if(t.id=='lgb'){const u=S.users.find(x=>x.id==$('#lgu').value);if(u&&H($('#lgp').value)==(u.pw||H('admin'))){sessionStorage.setItem('sid',u.id);$('#lgp').value='';$('#lge').textContent='';render()}else $('#lge').textContent='Senha incorreta.'}
- if(t.id=='so'){sessionStorage.removeItem('sid');render()}});
+ if(t.id=='lgb'){const u=S.users.find(x=>x.id==$('#lgu').value),pw=$('#lgp').value;$('#lge').textContent='Conferindo…';(async()=>{if(u&&await PWok(u,pw)){sessionStorage.setItem('sid',u.id);$('#lgp').value='';$('#lge').textContent='';render()}else $('#lge').textContent='Senha incorreta.'})()}
+ if(t.id=='so'){sessionStorage.removeItem('sid');render()}
+  if(t.dataset.aut!==undefined&&A()){const liga=t.dataset.aut=='1';if(!liga&&!confirm('Desligar a automação das planilhas?\n\nAgenda e painel param de alterar as relações. O check-in continua no painel.'))return;t.disabled=true;
+   getJ('acao=automacao&liga='+(liga?1:0)).then(R=>{if(R.ok===false)throw srvErr(R);AUT=R.aut;render()}).catch(e=>{alert('Não foi possível: '+e.message);render()})}});
 document.addEventListener('change',e=>{const t=e.target;
  if(t.dataset.ul){const u=S.users.find(x=>x.id==t.dataset.ul);if(u.l=='adm'&&t.value!='adm'&&S.users.filter(x=>!x.del&&x.l=='adm').length<2){alert('Mantenha ao menos um administrador.');return render()}u.l=t.value;up(u)}
  if(t.tagName=='SELECT'&&['pri','posto','forca','dest'].includes(t.dataset.k)&&t.closest('#vd')){if(t.dataset.k=='forca'){const p=S.pax.find(x=>x.id==t.closest('.pc').dataset.id);p.posto='';p.pri=priOk(t.value,p.pri);up(p,0)}detail()}
@@ -826,7 +893,7 @@ document.addEventListener('change',e=>{const t=e.target;
  if(t.id=='clg'&&t.files[0]){const r=new FileReader();r.onload=()=>{S.cfg.logo=r.result;save();render()};r.readAsDataURL(t.files[0])}
  const m2=t.id?.match(/^(n_|e_)(ac|dec)$/);if(m2){const q=m2[1],c=$('#'+q+'cha');if(c&&(!c.value||c.dataset.auto)){const x=chm($('#'+q+'ac').value,$('#'+q+'dec').value);if(x){c.value=x;c.dataset.auto=1}}upTit(q)}
  const m=t.id?.match(/^(n_|e_)(ac|dest)$/);if(m){const q=m[1];if(m[2]=='ac'){if(/^K?C[\s-]?\d{2,3}$/i.test(t.value.trim()))t.value=acN(t.value);const a=S.acs.filter(x=>!x.del&&x.mod==t.value);if(a.length==1&&!$('#'+q+'mat').value)$('#'+q+'mat').value=a[0].mat||''}else{const L=dl({dest:t.value}),u=IC[L[L.length-1]];if(u)$('#'+q+'uf').value=u}}});
-$('#bc').onclick=()=>A()?modal(`<h2>Configurar</h2><label>URL do Web App (Google Apps Script)<input id="cu" data-nu value="${E(S.cfg.url)}" placeholder="https://script.google.com/macros/s/.../exec"></label><small>Como obter a URL: aba ☁ Planilhas, passo 1. Com ela, cada voo criado aqui gera a relação no Google Planilhas.</small><label>Meta de pax (para o gauge)<input id="cm" type="number" value="${S.cfg.meta}"></label><div class="fm" style="margin:0"><label>Etiqueta: largura (mm)<input id="cw" type="number" value="${S.cfg.lw}"></label><label>Etiqueta: altura (mm)<input id="ch" type="number" value="${S.cfg.lh}"></label></div><label>Símbolo da Base Aérea de Brasília (imagem PNG/JPG)<input id="clg" type="file" accept="image/*"></label><button class="b pr" id="cok">Salvar e sincronizar</button><button class="b dg" id="cdm">Remover dados de demonstração</button>`):alert('Apenas administradores acessam as configurações.');
+$('#bc').onclick=()=>A()?modal(`<h2>Configurar</h2><label>URL do Web App (Google Apps Script)<input id="cu" data-nu value="${E(S.cfg.url)}" placeholder="https://script.google.com/macros/s/.../exec"></label><small>Como obter a URL: aba ☁ Planilhas, passo 1. Com ela, cada voo criado aqui gera a relação no Google Planilhas.</small><label>Chave de acesso do Web App<input id="cky" data-nu value="${E(S.cfg.k||'')}" placeholder="cole a chave gerada por PAINEL_definirChave" autocomplete="off"></label><label>Nome deste computador (aparece nos avisos e no histórico)<input id="cdv" value="${E(S.cfg.dev||'')}" placeholder="Ex.: Balcão 2" maxlength="30"></label><label>Meta de pax (para o gauge)<input id="cm" type="number" value="${S.cfg.meta}"></label><div class="fm" style="margin:0"><label>Etiqueta: largura (mm)<input id="cw" type="number" value="${S.cfg.lw}"></label><label>Etiqueta: altura (mm)<input id="ch" type="number" value="${S.cfg.lh}"></label></div><label>Símbolo da Base Aérea de Brasília (imagem PNG/JPG)<input id="clg" type="file" accept="image/*"></label><button class="b pr" id="cok">Salvar e sincronizar</button><button class="b dg" id="cdm">Remover dados de demonstração</button>`):alert('Apenas administradores acessam as configurações.');
 /* edição inline: não re-renderiza para manter o foco */
 document.addEventListener('input',e=>{const k=e.target.dataset.k,tr=e.target.closest('.pc');
  if(/^(n_|e_)cha$/.test(e.target.id))delete e.target.dataset.auto;if(/^n_/.test(e.target.id))upTit('n_');
@@ -932,7 +999,7 @@ function ckEntrega(p,novo){const url=ckURL(p),v=S.voos.find(x=>x.id==p.vid);
   if(e=='mail'){ep.innerHTML=`<div class="ckpane"><label>E-mail do passageiro<input id="ckem" data-nu type="email" placeholder="nome@exemplo.com" value="${E(p.mail||'')}"></label><button class="b pr" id="ckems" style="width:100%;margin-top:8px">Enviar cartão por e-mail</button><div id="ckemm"></div></div>`;
    $('#ckems').onclick=async()=>{const to=$('#ckem').value.trim(),m=$('#ckemm');if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to))return m.innerHTML='<p class="ckmsg bad">Digite um e-mail válido.</p>';
     if(!S.cfg.url)return m.innerHTML='<p class="ckmsg bad">Painel sem Web App configurado (⚙ Configurar): o e-mail sai pelo Web App.</p>';if(!navigator.onLine)return m.innerHTML='<p class="ckmsg bad">Sem rede agora. Use etiqueta, tela ou WhatsApp, ou tente de novo quando a rede voltar.</p>';
-    m.innerHTML='<p class="mu">Enviando…</p>';try{const r=await(await fetch(S.cfg.url,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({acao:'email',to,assunto:'PCAN-BR · Cartão de embarque · '+ckNome(p),nome:ckNome(p),voo:`${v.ac} ${v.mat||''}`,trecho:`${v.ori||BASE} → ${ckDest(v,p)}`,data:fd(v.date),cha:v.cha||'',dec:v.dec||'',codigo:ckCode(p).split('|')[3],link:url,png:ckQRpng(ckCode(p)).split(',')[1]})})).json();
+    m.innerHTML='<p class="mu">Enviando…</p>';try{const r=await(await fetch(S.cfg.url,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({acao:'email',k:S.cfg.k||'',to,assunto:'PCAN-BR · Cartão de embarque · '+ckNome(p),nome:ckNome(p),voo:`${v.ac} ${v.mat||''}`,trecho:`${v.ori||BASE} → ${ckDest(v,p)}`,data:fd(v.date),cha:v.cha||'',dec:v.dec||'',codigo:ckCode(p).split('|')[3],link:url,png:ckQRpng(ckCode(p)).split(',')[1]})})).json();
      if(r.ok){p.mail=to;up(p,0);m.innerHTML=`<p class="ckmsg ok">✓ E-mail enviado para ${E(to)}.</p>`}else m.innerHTML=`<p class="ckmsg bad">Não foi enviado: ${E(r.erro||'erro no Web App')}. Atualize o Web App para a versão com e-mail.</p>`}catch(err){m.innerHTML='<p class="ckmsg bad">Não foi possível falar com o Web App agora.</p>'}}}
   if(e=='sem')ep.innerHTML='<div class="ckpane">Sem celular e sem etiqueta: na porta da aeronave, use “Sem QR? Buscar pelo nome” no modo Embarque, confira o documento com foto e marque o embarque.</div>'})}
 
@@ -1047,7 +1114,7 @@ function svSup(acao,ok){const sup=S.users.filter(u=>!u.del&&(u.l=='adm'||u.l=='o
  <label>Supervisor<select id="sus">${sup.map(u=>`<option value="${u.id}">${E(u.n)}</option>`).join('')}</select></label><label>Senha<input id="sup" type="password" data-nu></label><small id="sum" style="color:#f2a1a8"></small>
  <div style="display:flex;gap:8px;margin-top:10px"><button class="b" id="sux" style="flex:1">Cancelar</button><button class="b pr" id="suok" style="flex:2">Autorizar</button></div>`,'big2');
  setTimeout(()=>$('#sup').focus(),50);$('#sux').onclick=()=>$('#md').hidden=true;
- const go=()=>{const u=S.users.find(x=>x.id==$('#sus').value);if(!u||H($('#sup').value)!=(u.pw||H('admin')))return $('#sum').textContent='Senha incorreta.';$('#md').hidden=true;SVaut={n:u.n,t:Date.now()};ok(u)};
+ const go=async()=>{const u=S.users.find(x=>x.id==$('#sus').value);if(!u||!await PWok(u,$('#sup').value))return $('#sum').textContent='Senha incorreta.';$('#md').hidden=true;SVaut={n:u.n,t:Date.now()};ok(u)};
  $('#suok').onclick=go;$('#sup').onkeydown=e=>{if(e.key=='Enter')go()}}
 let SVaut=null;
 document.addEventListener('click',e=>{if(!SV())return;
@@ -1094,7 +1161,7 @@ const HCAT={checkin:'Check-in',embarque:'Embarque',bloqueio:'Bloqueios',passagei
 const hNome=p=>p?((p.posto?p.posto+' ':'')+(p.nome||'(sem nome)')).trim():'';
 const hVoo=v=>v?`${v.ac}${v.mat?' '+v.mat:''} · ${rota(v)} · ${fd(v.date)} ${v.dec||''}`.trim():'';
 function LOG(cat,acao,o={}){try{const u=U(),p=o.p||null,v=o.v||(p?S.voos.find(x=>x.id==p.vid):null);
- S.logs.push({id:rid('l'),t:ts(),u:Date.now(),cat,acao,por:typeof opN=='function'?opN():(u?u.n:''),usr:u?u.n:'',lv:u?u.l:'',vid:v?v.id:'',voo:hVoo(v),pid:p?p.id:'',pax:hNome(p),det:o.det||'',d:1});save();push(800)}catch(err){console.error(err)}}
+ S.logs.push({id:rid('l'),t:ts(),u:Date.now(),cat,acao,por:typeof opN=='function'?opN():(u?u.n:''),usr:u?u.n:'',lv:u?u.l:'',vid:v?v.id:'',voo:hVoo(v),pid:p?p.id:'',pax:hNome(p),det:o.det||'',dev:S.cfg.dev||'',d:1});save();push(800)}catch(err){console.error(err)}}
 const hMask=c=>{const d=String(c||'').replace(/\D/g,'');return d.length==11?'***.***.'+d.slice(6,9)+'-'+d.slice(9):String(c||'')};
 
 /* ---- ações dos botões do voo e do passageiro: compara antes e depois ---- */
@@ -1257,7 +1324,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a=addp]');
 {const sp=document.getElementById('spl'),fim=()=>{document.documentElement.classList.remove('boot');if(sp){sp.classList.add('out');setTimeout(()=>sp.remove(),500)}};setTimeout(fim,Math.max(0,700-performance.now()))}
 
 /* ---- versão do painel: aparece no acesso e avisa quando houver versão nova no site ---- */
-const PCAN_VER='2026-12-12 22:45';
+const PCAN_VER='2026-12-16 12:00';
 {const lg=$('#lg .mb');if(lg&&!$('#lgver')){const v=document.createElement('small');v.id='lgver';v.style.cssText='display:block;text-align:center;opacity:.55;margin-top:6px';v.textContent='Versão do painel: '+PCAN_VER.split(' ')[0].split('-').reverse().join('/')+' '+PCAN_VER.split(' ')[1];lg.appendChild(v)}
  $('#un')&&($('#un').title='Versão do painel: '+PCAN_VER);
  const chk=async()=>{if(!/^https?:/.test(location.protocol)||!navigator.onLine||TV&&0)return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const PCAN_VER='([^']+)'/);
