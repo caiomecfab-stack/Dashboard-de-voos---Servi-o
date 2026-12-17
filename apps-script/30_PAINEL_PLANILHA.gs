@@ -66,6 +66,7 @@ function PLAN_sincronizarVoo_(v, opc) {
       try { RELA_garantirInterruptor_(sh0); } catch (e) {}
       try { RELA_numeracaoAutomatica_(sh0); } catch (e) { console.warn('Numeração: ' + e.message); }   // igual à relação criada pela agenda
       try { RELA_formatoInicial_(sh0); } catch (e) { console.warn('Formato inicial: ' + e.message); }
+      try { RELA_sincronizarGatilhosRelas_(); } catch (e) { console.warn('Gatilhos: ' + e.message); }   // a relação nova ganha o gatilho de edição
     }
     f = DriveApp.getFileById(ss.getId());
     v = BANCO_gravarComTrava_([{ c: 'voos', id: v.id, b: 0, s: { planilhaId: ss.getId(), url: ss.getUrl() } }], { por: 'PLANILHA', servidor: true }).regs[0];
@@ -89,6 +90,7 @@ function PLAN_sincronizarVoo_(v, opc) {
   const agendaDona = !!v.origem || !!RELA_donoGravado_(f);
   try { PLAN_cabecalho_(v, ss, sh, agendaDona, vset, criada); } catch (e) { console.warn('Cabeçalho: ' + e.message); }
   const res = PLAN_passageiros_(v, ss, sh, false);
+  PLAN_acabamentoLista_(sh, f);
   if ((res.aviso || '') !== (v.avisoPl || '')) vset.avisoPl = res.aviso || '';
   const alts = res.alts.slice();
   if (Object.keys(vset).length) alts.push({ c: 'voos', id: v.id, b: v._r || 0, s: vset });
@@ -648,6 +650,36 @@ function PLAN_marcarRepetidos_(sh, ini, n, col, porLin) {
  * (o gatilho de edição não roda quando quem escreve é o script): junção das células, Nº e centralização.
  * Só mexe nesta linha. Relação sem a numeração automática ganha a numeração (como a criada pela agenda).
  */
+/**
+ * O que o gatilho de edição faz quando alguém digita ou insere linha, aplicado à lista inteira — para a relação
+ * que está sem gatilho (o Google limita a 8) ou quando o gatilho não rodou. Roda só se a planilha mudou desde o
+ * último acabamento. Só completa o que falta (junção, Nº, CPF das autoridades, DEST, caixa alta, centralizar,
+ * cinza/branco); nunca apaga, nunca move linha, e confere a célula antes de gravar.
+ */
+function PLAN_acabamentoLista_(sh, f) {
+  const cache = CacheService.getScriptCache(), k = 'acab_' + f.getId();
+  let mud = 0; try { mud = f.getLastUpdated().getTime(); } catch (e) {}
+  if (mud && String(mud) === cache.get(k)) return;
+  const cfg = CFG_(), ini = cfg.LINHA_INICIO_PASSAGEIROS, ate = RELA_linhaRodape_(sh) - 1;
+  if (ate < ini || ate - ini > 400) return;
+  const passo = (nome, fn) => { try { fn(); } catch (e) { console.warn('Acabamento/' + nome + ': ' + e.message); } };
+  const colNome = RELA_colCabecalho_(sh, /^\s*NOME DO PASSAGEIRO\s*$/i, 3);
+  const colResp = RELA_colCabecalho_(sh, /^\s*RESPONS.*INSCRI/i, 12);
+  const colMot  = RELA_colCabecalho_(sh, /^\s*MOTIVO\s*$/i, 13);
+  passo('maiusculas', () => [colNome, colResp, colMot].forEach(c => {
+    const rg = sh.getRange(ini, c, ate - ini + 1, 1), v = rg.getDisplayValues(), fo = rg.getFormulas();
+    v.forEach((l, i) => { const t = String(l[0]); if (t && !fo[i][0] && t !== t.toUpperCase()) RELA_gravarSeIgual_(rg.getCell(i + 1, 1), t, t.toUpperCase()); });
+  }));
+  passo('juntar', () => RELA_juntarLinhas_(sh, ini, ate));
+  passo('numero', () => RELA_numeracaoQueFalta_(sh, ini, ate));
+  passo('cpf', () => RELA_preencherCpf_(sh, null, ini, ate, true));
+  passo('destino', () => RELA_ajustarDestino_(sh, ini, ate, true));
+  passo('centralizar', () => RELA_centralizar_(sh, ini, ate, 1, cfg.COL_FIM_SOMBRA));
+  passo('cores', () => RELA_realinharCores_(sh));
+  SpreadsheetApp.flush();
+  try { cache.put(k, String(f.getLastUpdated().getTime()), 21600); } catch (e) {}   // o próprio acabamento conta como "já visto"
+}
+
 function PLAN_acabamento_(sh, lin) {
   const ini = CFG_().LINHA_INICIO_PASSAGEIROS;
   try { RELA_juntarLinhas_(sh, lin, lin); } catch (e) { console.warn('Acabamento/juntar: ' + e.message); }

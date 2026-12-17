@@ -1729,7 +1729,14 @@ function RELA_formatoInicial_(sh) {
 function RELA_spansModelo_(forcar) {
   const props = PropertiesService.getScriptProperties();
   const salvo = props.getProperty('RELA_spans');
-  if (salvo && !forcar) return JSON.parse(salvo);
+  if (salvo && !forcar) {
+    const sp = JSON.parse(salvo);
+    if (sp.length) return sp;
+    const cache = CacheService.getScriptCache();                    // [v2] padrão vazio (migração/cópia ruim): relê o modelo
+    if (cache.get('RELA_spans_tentou')) return sp;
+    try { cache.put('RELA_spans_tentou', '1', 21600); } catch (e) {}
+    try { return RELA_spansModelo_(true); } catch (e) { console.warn('Padrão de junção do modelo: ' + e.message); return sp; }
+  }
   const ini = RELA_config_().LINHA_INICIO_PASSAGEIROS;
   const modelo = SpreadsheetApp.openById(RELA_config_().MODELO_ID);
   const aba = modelo.getSheets().find(x => x.getSheetId() === RELA_config_().ABA_GID) || modelo.getSheets()[0];
@@ -1874,7 +1881,7 @@ function RELA_aoMudar(e) {
  * CPF das autoridades nas linhas de..ate. Só escreve se a célula CPF estiver VAZIA ou com um CPF
  * que o próprio script colocou. CPF digitado à mão nunca é mexido. Relê antes de gravar.
  */
-function RELA_preencherCpf_(sh, lista, de, ate) {
+function RELA_preencherCpf_(sh, lista, de, ate, soPreencher) {
   lista = lista || RELA_listaAutoridadesCache_();
   if (!lista) return;
   const colNome = RELA_colCabecalho_(sh, /^\s*NOME DO PASSAGEIRO\s*$/i, 3);
@@ -1891,13 +1898,13 @@ function RELA_preencherCpf_(sh, lista, de, ate) {
     const cpf = nome ? RELA_cpfDoNome_(nome, lista) : '';
     const cel = rg.getCell(i + 1, 1);
     if (cpf && cpf !== atual) { cel.setNumberFormat('@'); RELA_gravarSeIgual_(cel, atuais[i][0], cpf); }
-    else if (!nome && atual) RELA_gravarSeIgual_(cel, atuais[i][0], '');   // nome apagado: tira o CPF automático
+    else if (!nome && atual && !soPreencher) RELA_gravarSeIgual_(cel, atuais[i][0], '');   // nome apagado: tira o CPF automático
   }
 }
 
 
 /** DEST nas linhas de..ate: nome novo e DEST vazio -> destino da ROTA; nome apagado -> limpa o DEST. Relê antes de gravar. */
-function RELA_ajustarDestino_(sh, de, ate) {
+function RELA_ajustarDestino_(sh, de, ate, soPreencher) {
   const colNome = RELA_colCabecalho_(sh, /^\s*NOME DO PASSAGEIRO\s*$/i, 3);
   const colDest = RELA_colCabecalho_(sh, /^\s*DEST(INO)?\s*:?\s*$/i, 7);
   let destino = '';
@@ -1911,7 +1918,7 @@ function RELA_ajustarDestino_(sh, de, ate) {
     const d = String(dest[i][0]).trim();
     const cel = rg.getCell(i + 1, 1);
     if (temNome && !d && destino) { if (RELA_gravarSeIgual_(cel, dest[i][0], destino)) cel.setHorizontalAlignment('center'); }
-    else if (!temNome && d) RELA_gravarSeIgual_(cel, dest[i][0], '');
+    else if (!temNome && d && !soPreencher) RELA_gravarSeIgual_(cel, dest[i][0], '');
   }
 }
 
@@ -2248,6 +2255,10 @@ function processarAgenda() { RELA_processar(); }   // passada manual completa
 function RELA_verGatilhos() {
   const g = ScriptApp.getProjectTriggers();
   if (!g.length) console.log('NENHUM gatilho instalado. Rode INSTALAR_TUDO.');
-  g.forEach(t => console.log(t.getHandlerFunction() + ' | ' + t.getEventType() + ' | ' + t.getTriggerSource()));
+  g.forEach(t => {
+    let alvo = '';
+    if (String(t.getTriggerSource()) === 'SPREADSHEETS') { try { alvo = ' | ' + DriveApp.getFileById(t.getTriggerSourceId()).getName(); } catch (e) { alvo = ' | (arquivo sem acesso)'; } }
+    console.log(t.getHandlerFunction() + ' | ' + t.getEventType() + ' | ' + t.getTriggerSource() + alvo);
+  });
   console.log('Total: ' + g.length + ' de 20 permitidos. Chave geral: ' + (AUTOMACAO_desligada_() ? 'DESLIGADA' : 'LIGADA'));   // [v2]
 }

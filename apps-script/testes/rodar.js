@@ -334,7 +334,7 @@ const mudar = (P, k, id, campos) => { const o = achar(P, k, id); Object.assign(o
     const { R, rodada } = cenarioPlanilha();
     R.sh.set(11, 3, '1S BRUNO CARVALHO'); R.sh.set(12, 3, 'BRUNO CARVALHO'); R.sh.set(13, 3, 'CAP ANA LIMA'); R.sh.set(14, 3, '1T ANA LIMA');
     rodada();
-    igual([fundo(R.sh, 11), fundo(R.sh, 12), fundo(R.sh, 13), fundo(R.sh, 14)], [AM, AM, '#ffffff', '#ffffff']);
+    igual([fundo(R.sh, 11), fundo(R.sh, 12), fundo(R.sh, 13), fundo(R.sh, 14)], [AM, AM, '#d9d9d9', '#ffffff']);   // 13 e 14 sem amarelo (cinza/branco da sequência)
   });
 
   await teste('Repetição resolvida: a cor e a nota saem sozinhas, o aviso some e a outra pessoa entra no painel normalmente', () => {
@@ -380,7 +380,8 @@ const mudar = (P, k, id, campos) => { const o = achar(P, k, id); Object.assign(o
     rodada();
     igual(R.sh.get(11, 3), 'CAP CARLA MENDES');
     verdade(/SUBTOTAL/.test(R.sh.f[R.sh.k(11, 2)] || ''), 'fórmula do Nº na linha 11: ' + (R.sh.f[R.sh.k(11, 2)] || '(nada)'));
-    igual(R.sh.f[R.sh.k(12, 2)] || '', '', 'outras linhas não mexidas');
+    verdade(/SUBTOTAL/.test(R.sh.f[R.sh.k(12, 2)] || ''), 'linhas vazias também ficam com a fórmula do Nº (como no modelo)');
+    igual(R.sh.get(12, 3), '', 'nenhum dado escrito nas outras linhas');
   });
 
   function relacaoFutura(dias) {
@@ -436,6 +437,20 @@ const mudar = (P, k, id, campos) => { const o = achar(P, k, id); Object.assign(o
     passa(25); ver();
     amb.ctx.BANCO_esquecer_(); igual(amb.ctx.BANCO_lista_('pax').map(p => p.nome).sort(), ['JOANA LIMA', 'MARIA SOUZA']);
     passa(10); ver(); igual((amb.cache.PLAN_alt || [])[0], '0', 'lida: marca tirada');
+  });
+
+  await teste('Relação sem gatilho de edição: nome digitado ganha caixa alta, Nº, DEST e cinza/branco pela sincronização', () => {
+    const { amb, R, rodada } = cenarioPlanilha();
+    amb.props.RELA_spans = '[]';
+    R.sh.set(10, 17, 'AUX_NUM');
+    for (let r = 11; r <= 25; r++) R.sh.fundo[R.sh.k(r, 3)] = '#ffffff';
+    R.sh.set(12, 3, 'cap joana lima');                              // digitado direto, sem RELA_aoEditar
+    rodada();
+    igual(R.sh.get(12, 3), 'CAP JOANA LIMA');
+    verdade(/SUBTOTAL/.test(R.sh.f[R.sh.k(12, 2)] || ''), 'Nº na linha 12');
+    igual(R.sh.get(12, 7), 'SBGL', 'DEST');
+    igual([R.sh.fundo[R.sh.k(11, 3)], R.sh.fundo[R.sh.k(12, 3)]], ['#d9d9d9', '#ffffff']);
+    igual(R.sh.get(13, 7), '', 'linha sem nome: DEST não é preenchido');
   });
 
   console.log('\n' + ok + ' teste(s) ok, ' + falhas + ' falha(s).');

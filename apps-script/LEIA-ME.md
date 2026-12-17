@@ -267,6 +267,10 @@ Por isso, atualize os dois no mesmo dia: primeiro o Web App (passo 2), depois o 
   - Se a célula já tiver uma cor pintada à mão, a cor fica; só a nota é colocada.
 - **⚠ REPETIDO no cartão do passageiro (painel):** há outro passageiro com o mesmo nome no mesmo voo. Ao digitar um nome que já existe no voo, aparece um aviso no canto da tela.
 - **⚠ no voo (☁ Planilhas):** algo na relação precisa de atenção, como um nome repetido, a lista cheia ou códigos reconferidos.
+- **Acabamento da relação (como no sistema antigo):** ao digitar um nome ou inserir uma linha, a relação ganha caixa alta, junção das células no padrão do modelo, Nº, CPF das autoridades, DEST, centralização e a sequência cinza/branco.
+  - Nas relações com gatilho de edição, isso acontece na hora.
+  - Nas outras, acontece quando o sistema lê a relação (em segundos, ou em até uns 5 min).
+  - O acabamento só completa o que falta: não apaga, não move linha e não troca cor pintada à mão.
 - **Reordenar a lista:** quem reordena é a pessoa. O sistema acompanha, porque o código oculto vai junto com a linha. Evite classificar **só uma coluna**. Se acontecer, ninguém é excluído e o painel avisa.
 
 ## Cotas do Google (conta gratuita)
