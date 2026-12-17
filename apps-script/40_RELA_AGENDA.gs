@@ -1932,8 +1932,8 @@ function RELA_ajustarDestino_(sh, de, ate, soPreencher) {
 /**
  * Gatilhos de cada relação: RELA_aoEditar (digitar/colar) + RELA_aoMudar (linha inserida).
  * O Google permite no máximo 20 gatilhos por script: ficam ligadas 8 relações — primeiro as de voo de HOJE
- * (embarque, nunca saem), depois as que estão sendo preenchidas agora (editadas nas últimas 72 h,
- * inclusive voo que já passou), depois as de voo mais próximo.
+ * (embarque, nunca saem), depois as próximas que estão sendo preenchidas agora (editadas nas últimas 72 h),
+ * depois as de voo mais próximo e, se sobrar vaga, as de voo que já passou e foram editadas nas últimas 72 h.
  */
 function RELA_sincronizarGatilhosRelas_() {
   // [v2] cria os gatilhos mesmo com a chave geral desligada: eles mesmos conferem a chave antes de agir
@@ -1943,7 +1943,9 @@ function RELA_sincronizarGatilhosRelas_() {
   // voos de HOJE (embarque) nunca perdem a automação; depois as que estão sendo preenchidas; depois as mais próximas
   const hojeTxt = Utilities.formatDate(new Date(), RELA_config_().FUSO, 'dd.MM.yy');
   const deHoje = proximas.slice(0, MAX_RELAS).filter(id => { try { return DriveApp.getFileById(id).getName().includes(' ' + hojeTxt + ' '); } catch (e) { return false; } });
-  const ordem = [...new Set(deHoje.concat(RELA_relacoesEmUso_(), proximas))];
+  // [v2] relações de voo que já passou só ficam com gatilho se sobrar vaga (o acabamento delas também é feito pela sincronização)
+  const futuras = new Set(proximas), emUso = RELA_relacoesEmUso_();
+  const ordem = [...new Set(deHoje.concat(emUso.filter(id => futuras.has(id)), proximas, emUso))];
   for (const id of ordem) {
     if (ativos.length >= MAX_RELAS) break;
     try { const f = DriveApp.getFileById(id); if (!f.isTrashed() && RELA_dataPermitida_(f.getName())) ativos.push(id); } catch (e) {}
