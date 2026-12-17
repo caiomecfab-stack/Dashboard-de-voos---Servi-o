@@ -1458,6 +1458,12 @@ function RELA_vigiaDrive() {
     }
     // [v2] relação editada (mesmo sem gatilho de edição ainda): o painel lê na próxima rodada
     editadas.forEach(id => { try { PLAN_marcarAlterada_(id, true); } catch (e) {} });
+    // [v2] uma vez por dia: os gatilhos de edição passam das relações de voos que já passaram para as próximas
+    const hojeG = Utilities.formatDate(new Date(), RELA_config_().FUSO, 'yyyy-MM-dd');
+    if (store.getProperty('RELA_gatilhos_dia') !== hojeG) {
+      store.setProperty('RELA_gatilhos_dia', hojeG);
+      try { RELA_sincronizarGatilhosRelas_(); } catch (e) { console.warn('Gatilhos das relações: ' + e.message); }
+    }
     if (editadas.size) { try { RELA_ligarNasEditadas_(editadas); } catch (e) { console.warn('Automação nas relações em uso: ' + e.message); } }
     if (novo) store.setProperty('drive_tok', novo);
   } finally {
