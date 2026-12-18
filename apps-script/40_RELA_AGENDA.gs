@@ -1853,6 +1853,7 @@ function RELA_aoEditar(e) {
     passo('cpf',     () => RELA_preencherCpf_(sh, null, de, ate));
     passo('destino', () => RELA_ajustarDestino_(sh, de, ate));
     passo('numero',  () => RELA_numeracaoQueFalta_(sh, de, ate));
+    passo('repetidos', () => PLAN_avisarRepetidos_(sh, PLAN_repetidosNaRelacao_(sh), de, ate));   // [v2] sem depender do painel
   }
 }
 
@@ -1880,6 +1881,7 @@ function RELA_aoMudar(e) {
   if (e.changeType === 'REMOVE_ROW') {
     try { RELA_realinharCores_(sh); } catch (err) { console.warn('Linha apagada/cores: ' + err.message); }
   }
+  try { PLAN_repetidosNaRelacao_(sh); } catch (err) { console.warn('Nome repetido: ' + err.message); }   // [v2] linha apagada/inserida
 }
 
 
