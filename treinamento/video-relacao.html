@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>PCAN-BR · O que mudou na relação (vídeo de treinamento)</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 1280px; height: 720px; overflow: hidden; background: #f1f3f4;
+    font-family: "Liberation Sans", Arial, "DejaVu Sans", sans-serif; }
+  #app { position: absolute; inset: 0; }
+  /* barra da planilha (genérica) */
+  .topo { height: 44px; background: #fff; border-bottom: 1px solid #dadce0; display: flex; align-items: center; padding: 0 14px; gap: 12px; }
+  .ico { width: 26px; height: 30px; background: #188038; border-radius: 3px; position: relative; }
+  .ico:after { content: ""; position: absolute; left: 6px; right: 6px; top: 9px; bottom: 8px; border: 2px solid #fff; border-width: 2px 0; }
+  .titulo { font-size: 16px; color: #202124; }
+  .sub { font-size: 12px; color: #5f6368; }
+  .fx { height: 30px; background: #fff; border-bottom: 1px solid #dadce0; display: flex; align-items: center; font-size: 13px; }
+  .fx .ref { width: 70px; text-align: center; color: #5f6368; border-right: 1px solid #dadce0; height: 100%; line-height: 30px; }
+  .fx .fxi { padding: 0 10px; color: #5f6368; font-style: italic; border-right: 1px solid #dadce0; height: 100%; line-height: 30px; }
+  .fx .val { padding: 0 10px; color: #202124; white-space: nowrap; }
+  /* grade */
+  .grade { position: absolute; left: 0; right: 0; top: 74px; bottom: 96px; overflow: hidden; background: #fff; }
+  table { border-collapse: collapse; table-layout: fixed; font-size: 12.5px; }
+  td { border: 1px solid #e2e3e3; height: 24px; padding: 0 5px; white-space: nowrap; overflow: hidden; color: #202124; transition: background-color .5s; }
+  td.lin, th.lin { width: 38px; background: #f8f9fa; color: #5f6368; text-align: center; font-size: 11px; border-color: #dadce0; }
+  th { height: 20px; background: #f8f9fa; color: #5f6368; font-weight: normal; font-size: 11px; border: 1px solid #dadce0; }
+  td.cab { font-weight: bold; }
+  td.tit { background: #1f3864; color: #fff; font-weight: bold; text-align: center; }
+  td.hd { background: #d9e2f3; font-weight: bold; text-align: center; font-size: 11.5px; }
+  td.c { text-align: center; }
+  td.rod { font-weight: bold; background: #fff; }
+  tr.oculta { display: none; }
+  .nota { position: relative; }
+  .nota:after { content: ""; position: absolute; right: 0; top: 0; border-style: solid; border-width: 0 7px 7px 0; border-color: transparent #e8710a transparent transparent; }
+  .sel { outline: 2px solid #1a73e8; outline-offset: -2px; }
+  .edit { box-shadow: inset 0 0 0 2px #1a73e8; background: #fff !important; }
+  .caret { display: inline-block; width: 1px; height: 14px; background: #202124; vertical-align: middle; animation: pisca 1s steps(1) infinite; }
+  @keyframes pisca { 50% { opacity: 0; } }
+  .flash { animation: flash 1.2s ease-out; }
+  @keyframes flash { 0% { box-shadow: inset 0 0 0 3px #34a853; } 100% { box-shadow: inset 0 0 0 0 transparent; } }
+  .filtro { display: inline-block; width: 13px; height: 11px; margin-left: 4px; vertical-align: middle;
+    background: linear-gradient(#188038,#188038) 0 0/13px 2px no-repeat, linear-gradient(#188038,#188038) 3px 4px/7px 2px no-repeat, linear-gradient(#188038,#188038) 5px 8px/3px 2px no-repeat; }
+  /* legenda */
+  .legenda { position: absolute; left: 0; right: 0; bottom: 0; height: 96px; background: #1f3864; color: #fff; padding: 12px 24px; display: flex; gap: 18px; align-items: center; }
+  .legenda .num { flex: 0 0 auto; width: 54px; height: 54px; border-radius: 50%; background: #ffd966; color: #1f3864; font-weight: bold; font-size: 26px; display: flex; align-items: center; justify-content: center; }
+  .legenda .t1 { font-size: 22px; font-weight: bold; margin-bottom: 4px; }
+  .legenda .t2 { font-size: 17px; line-height: 1.3; color: #dfe7f7; }
+  /* cursor, menu, aviso, balão de nota */
+  #cursor { position: absolute; left: 640px; top: 360px; width: 22px; height: 30px; z-index: 50; transition: left .7s ease-in-out, top .7s ease-in-out; pointer-events: none; }
+  #clique { position: absolute; width: 30px; height: 30px; border-radius: 50%; border: 3px solid #fbbc04; z-index: 49; opacity: 0; pointer-events: none; }
+  #clique.on { animation: clique .5s ease-out; }
+  @keyframes clique { 0% { opacity: 1; transform: scale(.3); } 100% { opacity: 0; transform: scale(1.6); } }
+  .menu { position: absolute; z-index: 40; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.3); border-radius: 4px; padding: 6px 0; font-size: 13px; min-width: 210px; display: none; }
+  .menu div { padding: 6px 16px; }
+  .menu div.hl { background: #e8f0fe; }
+  .menu hr { border: 0; border-top: 1px solid #e0e0e0; margin: 4px 0; }
+  #toast { position: absolute; right: 24px; bottom: 116px; width: 380px; background: #323232; color: #fff; border-radius: 6px; padding: 12px 16px; font-size: 14px; z-index: 45; box-shadow: 0 3px 10px rgba(0,0,0,.4); transform: translateY(30px); opacity: 0; transition: all .4s; }
+  #toast.on { transform: translateY(0); opacity: 1; }
+  #toast b { display: block; color: #ffd966; margin-bottom: 4px; }
+  #balao { position: absolute; z-index: 44; background: #fff; border: 1px solid #c6c6c6; box-shadow: 0 2px 6px rgba(0,0,0,.25); padding: 8px 10px; font-size: 12.5px; width: 260px; display: none; }
+  /* cartões de abertura / tópicos */
+  .cartao { position: absolute; inset: 0; z-index: 60; background: linear-gradient(135deg,#1f3864,#2e5597); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; opacity: 0; transition: opacity .6s; pointer-events: none; }
+  .cartao.on { opacity: 1; }
+  .cartao h1 { font-size: 40px; margin: 0 0 14px; }
+  .cartao p { font-size: 22px; margin: 6px 0; color: #dfe7f7; max-width: 980px; line-height: 1.4; }
+  .cartao ul { text-align: left; font-size: 22px; line-height: 1.6; color: #fff; max-width: 1000px; }
+  .cartao .marca { position: absolute; bottom: 26px; font-size: 14px; color: #a9bce0; }
+  /* painel (simulado) */
+  #painel { position: absolute; top: 74px; right: 0; bottom: 96px; width: 430px; background: #0f172a; color: #e2e8f0; z-index: 30; transform: translateX(440px); transition: transform .6s; padding: 16px; font-size: 14px; box-shadow: -4px 0 12px rgba(0,0,0,.3); }
+  #painel.on { transform: translateX(0); }
+  #painel h3 { margin: 0 0 4px; font-size: 18px; color: #fff; }
+  #painel .voo { background: #1e293b; border-radius: 8px; padding: 10px 12px; margin: 10px 0; }
+  #painel .pax { display: flex; justify-content: space-between; align-items: center; background: #1e293b; border-radius: 6px; padding: 8px 10px; margin: 6px 0; transition: background .5s; }
+  #painel .pax.novo { background: #14532d; }
+  #painel .st { font-size: 12px; padding: 3px 8px; border-radius: 10px; background: #334155; }
+  #painel .st.ok { background: #16a34a; color: #fff; }
+  #painel .btn { font-size: 12px; padding: 4px 10px; border-radius: 6px; background: #2563eb; color: #fff; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="topo"><div class="ico"></div><div><div class="titulo">RELA C-97 BR-GL 19.12.26 AS 12H00</div><div class="sub">Relação de passageiros · exemplo de treinamento (dados fictícios)</div></div></div>
+  <div class="fx"><div class="ref" id="ref">C14</div><div class="fxi">fx</div><div class="val" id="fxval"></div></div>
+  <div class="grade"><table id="tab"></table></div>
+  <div class="legenda"><div class="num" id="lnum">1</div><div><div class="t1" id="lt1"></div><div class="t2" id="lt2"></div></div></div>
+  <div id="painel">
+    <h3>Painel PCAN-BR</h3><div style="color:#94a3b8;font-size:12px">Check-in · simulação</div>
+    <div class="voo"><b>C-97 · SBBR → SBGL</b><br><span style="color:#94a3b8">19/12 · chamada 10:30 · decolagem 12:00</span></div>
+    <div id="plista"></div>
+  </div>
+  <div class="menu" id="menu"></div>
+  <div id="toast"></div>
+  <div id="balao"></div>
+  <div id="clique"></div>
+  <svg id="cursor" viewBox="0 0 22 30"><path d="M2 2 L2 24 L8 18 L12 28 L16 26 L12 16 L20 16 Z" fill="#fff" stroke="#000" stroke-width="1.6" stroke-linejoin="round"/></svg>
+  <div class="cartao" id="cartao"></div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const dormir = ms => new Promise(r => setTimeout(r, ms));
+const INI = 11;                 // primeira linha de passageiros
+// cada linha da lista: nome, cpf, dest, pri, resp, mot, ck, junta (células do nome juntas), fmt (cinza/branco), num (fórmula do Nº)
+const L = (nome, o) => Object.assign({ nome: nome, cpf: '', dest: nome ? 'SBGL' : '', pri: '', resp: '', mot: '', ck: '', junta: true, fmt: true, num: true, cor: '', nota: '' }, o || {});
+let lista = [
+  L('CEL ROBERTO ALMEIDA', { pri: '6', resp: 'GAP-BR', mot: 'SERVIÇO', ck: 'PRESENTE' }),
+  L('1S MARIA SOUZA', { pri: '6', resp: 'GAP-BR', mot: 'SERVIÇO', ck: 'PRESENTE' }),
+  L('MAJ PEDRO ALVES', { pri: '6', resp: 'COMAER', mot: 'SERVIÇO' }),
+  L(''), L(''), L(''), L(''), L(''), L('')
+];
+let filtrado = false, hover = null;
+const COLS = ['A','B','C','D','E','F','G','H','I','J','K','L','M'];
+const W = [24, 38, 150, 80, 80, 110, 52, 70, 120, 110, 92];   // larguras (B..L de exemplo)
+
+function numeros() {
+  let k = 0;
+  return lista.map(r => {
+    const vis = !filtrado || r.ck === 'PRESENTE';
+    const ocupada = r.nome || r.resp;
+    if (vis && ocupada) k++;
+    return r.num && vis && ocupada ? String(k) : '';
+  });
+}
+function bg(r, i) { if (r.cor) return r.cor; if (r.fixa) return r.fixa; if (!r.fmt) return '#ffffff'; return i % 2 === 0 ? '#d9d9d9' : '#ffffff'; }
+
+function desenhar(foco) {
+  const nums = numeros();
+  let h = '<tr><th class="lin"></th>' + ['A','B','C','D','E','F','G','H','I','J','K'].map((c, i) => '<th style="width:' + W[i] + 'px">' + c + '</th>').join('') + '</tr>';
+  const cab = (n, a, b) => '<tr><td class="lin">' + n + '</td><td></td><td class="cab" colspan="2">' + a + '</td><td colspan="8">' + b + '</td></tr>';
+  h += '<tr><td class="lin">1</td><td></td><td class="tit" colspan="10">RELAÇÃO DE PASSAGEIROS · PCAN-BR</td></tr>';
+  h += cab(3, 'MODELO:', 'C - 97') + cab(4, 'ROTA:', 'SBBR - SBGL') + cab(5, 'DATA DO VOO:', '19/12/2026') + cab(6, 'CHAMADA:', '10:30') + cab(7, 'DECOLAGEM:', '12:00');
+  h += '<tr><td class="lin">10</td><td></td><td class="hd">Nº</td><td class="hd" colspan="3">NOME DO PASSAGEIRO</td><td class="hd">CPF</td><td class="hd">DEST</td><td class="hd">PRIOR.</td><td class="hd">RESPONSÁVEL</td><td class="hd">MOTIVO</td><td class="hd" id="hdK">CHECK-IN' + (filtrado ? '<span class="filtro"></span>' : '') + '</td></tr>';
+  lista.forEach((r, i) => {
+    const lin = INI + i, cor = bg(r, i), oculta = filtrado && r.ck !== 'PRESENTE';
+    const td = (k, txt, extra, span) => '<td id="c' + lin + k + '" ' + (span ? 'colspan="' + span + '" ' : '') + 'class="' + (extra || '') + (foco === lin + k ? ' sel' : '') + '" style="background:' + (k === 'C' ? cor : (r.cor ? bg(Object.assign({}, r, { cor: '' }), i) : cor)) + '">' + txt + '</td>';
+    h += '<tr class="' + (oculta ? 'oculta' : '') + '"><td class="lin">' + lin + '</td><td style="background:' + bg(Object.assign({}, r, { cor: '' }), i) + '"></td>';
+    h += td('B', nums[i], r.fmt ? 'c' : '');
+    if (r.junta) h += td('C', r.editando != null ? r.editando + '<span class="caret"></span>' : r.nome, (r.editando != null ? 'edit' : '') + (r.nota ? ' nota' : ''), 3);
+    else h += td('C', r.editando != null ? r.editando + '<span class="caret"></span>' : r.nome, r.editando != null ? 'edit' : '') + td('D', '') + td('E', '');
+    h += td('F', r.cpf, r.fmt ? 'c' : '') + td('G', r.dest, r.fmt ? 'c' : '') + td('H', r.pri, r.fmt ? 'c' : '') + td('I', r.resp, r.fmt ? 'c' : '') + td('J', r.mot, r.fmt ? 'c' : '') + td('K', r.ck, r.fmt ? 'c' : '');
+    h += '</tr>';
+  });
+  const rod = INI + lista.length;
+  h += '<tr><td class="lin">' + rod + '</td><td></td><td class="rod" colspan="10">CHEFE DO PCAN:</td></tr>';
+  h += '<tr><td class="lin">' + (rod + 1) + '</td><td></td><td class="rod" colspan="10">DESPACHANTE:</td></tr>';
+  $('tab').innerHTML = h;
+}
+
+function legenda(n, t1, t2) { $('lnum').textContent = n; $('lt1').textContent = t1; $('lt2').innerHTML = t2; }
+function centro(el) { const b = el.getBoundingClientRect(); return [b.left + Math.min(40, b.width / 2), b.top + b.height / 2]; }
+async function ir(id, ms) {
+  const el = typeof id === 'string' ? $(id) : id;
+  const [x, y] = centro(el);
+  $('cursor').style.left = (x - 3) + 'px'; $('cursor').style.top = (y - 2) + 'px';
+  await dormir(ms || 800);
+}
+async function clicar(id) {
+  await ir(id);
+  const c = $('clique'), [x, y] = centro(typeof id === 'string' ? $(id) : id);
+  c.style.left = (x - 15) + 'px'; c.style.top = (y - 15) + 'px';
+  c.classList.remove('on'); void c.offsetWidth; c.classList.add('on');
+  await dormir(350);
+}
+function linha(lin) { return lista[lin - INI]; }
+async function digitar(lin, texto, vel) {
+  const r = linha(lin);
+  r.editando = '';
+  $('ref').textContent = 'C' + lin;
+  for (const ch of texto) { r.editando += ch; $('fxval').textContent = r.editando; desenhar(); await dormir(vel || 85); }
+  await dormir(400);
+  r.nome = r.editando; delete r.editando; desenhar('' + lin + 'C');
+}
+function piscar(ids) { ids.forEach(id => { const e = $(id); if (e) { e.classList.remove('flash'); void e.offsetWidth; e.classList.add('flash'); } }); }
+async function cartao(html, ms) { const c = $('cartao'); c.innerHTML = html; c.classList.add('on'); await dormir(ms); c.classList.remove('on'); await dormir(700); }
+function toast(t1, t2) { $('toast').innerHTML = '<b>' + t1 + '</b>' + t2; $('toast').classList.add('on'); }
+function semToast() { $('toast').classList.remove('on'); }
+async function menu(perto, itens, escolha) {
+  const m = $('menu'), b = $(perto).getBoundingClientRect();
+  m.innerHTML = itens.map((t, i) => t === '-' ? '<hr>' : '<div id="m' + i + '">' + t + '</div>').join('');
+  m.style.left = (b.left + 30) + 'px'; m.style.top = (b.top + 8) + 'px'; m.style.display = 'block';
+  await dormir(700);
+  const alvo = $('m' + escolha); await ir(alvo, 700); alvo.classList.add('hl'); await dormir(400);
+  await clicar(alvo); m.style.display = 'none';
+}
+function painelLista(itens) {
+  $('plista').innerHTML = itens.map(p => '<div class="pax ' + (p.novo ? 'novo' : '') + '" id="' + (p.id || '') + '"><span>' + p.nome + '</span>' +
+    (p.ok ? '<span class="st ok">PRESENTE</span>' : '<span class="btn" id="' + (p.id ? p.id + 'b' : '') + '">Check-in</span>') + '</div>').join('');
+}
+
+async function roteiro() {
+  desenhar();
+  await cartao('<h1>O que mudou na relação (RELA)</h1><p>Agora a planilha faz sozinha o que antes era feito à mão.</p><p>Veja em 2 minutos: caixa alta, numeração, junção das células, CPF, destino, cores, nome repetido e o painel.</p><div class="marca">PCAN-BR · vídeo de treinamento · dados fictícios</div>', 5200);
+
+  // 1) minúsculas -> maiúsculas, Nº, DEST, centralizado
+  legenda(1, 'Digite o nome do jeito que for', 'Pode digitar em <b>minúsculas</b>: ao apertar Enter, a planilha passa para <b>CAIXA ALTA</b> e já coloca o <b>Nº</b> e o <b>DEST</b>.');
+  const r14 = linha(14); r14.num = true;
+  await clicar('c14C'); desenhar('14C');
+  r14.dest = ''; r14.pri = '';
+  const salvoNum = r14.num; r14.num = false;
+  await digitar(14, 'cap joana lima');
+  await dormir(900);
+  r14.nome = 'CAP JOANA LIMA'; r14.num = salvoNum; r14.dest = 'SBGL'; $('fxval').textContent = r14.nome;
+  desenhar('14C'); piscar(['c14B', 'c14C', 'c14G']);
+  await dormir(3800);
+
+  // 2) inserir linha: junção, cinza/branco, Nº
+  legenda(2, 'Linha nova já vem no padrão', 'Inseriu uma linha no meio da lista? A planilha <b>junta as células</b> do nome, refaz o <b>cinza/branco</b> e coloca o <b>Nº</b>. Não precisa formatar nada.');
+  await ir('c13B'); await menu('c13B', ['Recortar', 'Copiar', 'Colar', '-', 'Inserir 1 linha acima', 'Inserir 1 linha abaixo', 'Excluir linha'], 4);
+  lista.forEach((r, i) => { r.fixa = bg(r, i); });                  // cores antigas ficam como estavam (fora da sequência)
+  lista.splice(2, 0, L('', { junta: false, fmt: false, num: false, dest: '', fixa: '#ffffff' }));
+  desenhar(); await dormir(1600);
+  legenda(2, 'Linha nova já vem no padrão', 'Repare: a linha nova veio <b>sem formato</b> e as cores ficaram fora da sequência… e logo em seguida a planilha arruma sozinha.');
+  await dormir(2200);
+  lista.forEach(r => { delete r.fixa; });
+  Object.assign(linha(13), { junta: true, fmt: true, num: true }); desenhar(); piscar(['c13B', 'c13C']);
+  legenda(2, 'Linha nova já vem no padrão', 'Pronto: células do nome <b>juntas</b>, <b>cinza/branco</b> na sequência e <b>Nº</b> refeito em todas as linhas abaixo.');
+  await dormir(2600);
+  await clicar('c13C'); await digitar(13, 'sgt bruno carvalho', 70); await dormir(700);
+  Object.assign(linha(13), { nome: 'SGT BRUNO CARVALHO', dest: 'SBGL' }); $('fxval').textContent = linha(13).nome; desenhar('13C'); piscar(['c13B', 'c13C', 'c13G']);
+  await dormir(3200);
+
+  // 3) autoridade: CPF
+  legenda(3, 'Autoridade: CPF automático', 'Nome que está na lista de autoridades ganha o <b>CPF</b> sozinho. CPF digitado à mão nunca é trocado.');
+  await clicar('c16C'); await digitar(16, 'gen carlos mendes', 75); await dormir(800);
+  Object.assign(linha(16), { nome: 'GEN CARLOS MENDES', cpf: '111.222.333-44', dest: 'SBGL' }); $('fxval').textContent = linha(16).nome; desenhar('16C'); piscar(['c16C', 'c16F', 'c16G', 'c16B']);
+  await dormir(4200);
+
+  // 4) filtro: numeração 1, 2, 3 só das visíveis
+  legenda(4, 'Numeração certa até com filtro', 'Filtrou só os <b>PRESENTES</b>? O Nº passa a contar <b>1, 2, 3…</b> só as linhas que aparecem. Tirou o filtro, volta a numeração completa.');
+  linha(16).ck = 'PRESENTE'; desenhar();
+  await dormir(900);
+  await clicar('hdK');
+  await menu('hdK', ['Classificar A → Z', 'Classificar Z → A', '-', 'Filtrar: ☑ PRESENTE', 'Filtrar: ☐ (vazios)'], 3);
+  filtrado = true; desenhar(); piscar(['c11B', 'c12B', 'c16B']);
+  await dormir(4200);
+  legenda(4, 'Numeração certa até com filtro', 'Sem filtro: todos os passageiros numerados de novo, em sequência.');
+  filtrado = false; desenhar(); piscar(lista.map((r, i) => 'c' + (INI + i) + 'B'));
+  await dormir(3200);
+
+  // 5) nome repetido
+  legenda(5, 'Nome repetido fica amarelo', 'Colou ou digitou um nome que <b>já está</b> na lista? As duas células ficam <b>amarelas</b>, com uma <b>nota</b>, e aparece um aviso no canto.');
+  await clicar('c12C'); $('ref').textContent = 'C12'; $('fxval').textContent = '1S MARIA SOUZA';
+  await dormir(600); toast('Copiado', 'Ctrl+C'); await dormir(900); semToast();
+  await clicar('c17C'); await dormir(500);
+  Object.assign(linha(17), { nome: '1S MARIA SOUZA', dest: 'SBGL' }); $('ref').textContent = 'C17'; $('fxval').textContent = '1S MARIA SOUZA'; desenhar('17C'); await dormir(1300);
+  Object.assign(linha(12), { cor: '#fff2cc', nota: '⚠ Nome repetido com a linha 17 (aviso do sistema PCAN-BR)' });
+  Object.assign(linha(17), { cor: '#fff2cc', nota: '⚠ Nome repetido com a linha 12 (aviso do sistema PCAN-BR)' });
+  desenhar(); piscar(['c12C', 'c17C']);
+  toast('⚠ Nome repetido na relação', '1S MARIA SOUZA — linhas 12, 17');
+  await dormir(2600);
+  legenda(5, 'Nome repetido fica amarelo', 'Passe o mouse na célula para ler a nota. <b>Só a primeira linha</b> vai para o painel: ninguém entra em dobro.');
+  await ir('c17C', 700);
+  const b = $('c17C').getBoundingClientRect(), bal = $('balao');
+  bal.textContent = linha(17).nota; bal.style.left = (b.right - 20) + 'px'; bal.style.top = (b.top - 6) + 'px'; bal.style.display = 'block';
+  await dormir(3600); bal.style.display = 'none'; semToast();
+  legenda(5, 'Corrigiu? A marca sai sozinha', 'Trocou o nome ou apagou a linha repetida: o amarelo e a nota <b>somem sozinhos</b>.');
+  await clicar('c17C'); await digitar(17, 'cb ana ribeiro', 75); await dormir(600);
+  Object.assign(linha(17), { nome: 'CB ANA RIBEIRO', cor: '', nota: '' }); $('fxval').textContent = 'CB ANA RIBEIRO'; Object.assign(linha(12), { cor: '', nota: '' }); desenhar('17C'); piscar(['c12C', 'c17C']);
+  await dormir(3400);
+
+  // 6) painel
+  legenda(6, 'Planilha e painel conversam', 'Quem foi digitado na planilha aparece no <b>painel</b> (em uns 20 segundos). O check-in feito no painel marca <b>PRESENTE</b> na linha certa da planilha.');
+  const pax = [{ nome: 'CEL ROBERTO ALMEIDA', ok: 1 }, { nome: '1S MARIA SOUZA', ok: 1 }, { nome: 'SGT BRUNO CARVALHO' }, { nome: 'MAJ PEDRO ALVES' }, { nome: 'CAP JOANA LIMA' }, { nome: 'GEN CARLOS MENDES', ok: 1 }];
+  painelLista(pax); $('painel').classList.add('on'); await dormir(2200);
+  pax.push({ nome: 'CB ANA RIBEIRO', novo: 1 }); painelLista(pax); await dormir(2600);
+  pax[3].id = 'pmaj'; painelLista(pax); await clicar('pmajb'); pax[3].ok = 1; painelLista(pax); await dormir(900);
+  $('painel').classList.remove('on'); await dormir(700);
+  linha(15).ck = 'PRESENTE'; desenhar(); piscar(['c15K']);
+  legenda(6, 'Planilha e painel conversam', 'Só a célula <b>CHECK-IN</b> daquela linha muda. A planilha <b>nunca</b> troca linhas de lugar nem reorganiza a lista sozinha.');
+  await dormir(4600);
+
+  await cartao('<h1>Cuidados no dia a dia</h1><ul>' +
+    '<li>Pode <b>reordenar a lista inteira</b> à vontade: cada passageiro continua ligado à sua linha.</li>' +
+    '<li><b>Não classifique só uma coluna</b> (só a de nomes): se acontecer, ninguém é excluído e o painel avisa.</li>' +
+    '<li>A caixinha <b>AUTOMAÇÃO</b> (célula R1) desliga a automação só daquela relação.</li>' +
+    '<li>Célula pintada à mão (verde, vermelho…) <b>nunca</b> tem a cor trocada.</li>' +
+    '<li>Viu um <b>amarelo</b>? Confira o nome repetido antes do embarque.</li></ul>', 11000);
+  await cartao('<h1>Pronto!</h1><p>Digite normalmente: a planilha cuida da formatação, da numeração e dos avisos.</p><div class="marca">PCAN-BR · vídeo de treinamento · dados fictícios</div>', 3600);
+  window.__fim = true;
+}
+window.addEventListener('load', () => setTimeout(roteiro, 600));
+</script>
+</body>
+</html>
