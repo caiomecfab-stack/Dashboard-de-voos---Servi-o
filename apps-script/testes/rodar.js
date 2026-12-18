@@ -466,6 +466,33 @@ const mudar = (P, k, id, campos) => { const o = achar(P, k, id); Object.assign(o
     amb.ctx.BANCO_esquecer_(); igual(amb.ctx.BANCO_lista_('pax').length, 0, 'nome ainda esperando 20 s');
   });
 
+  await teste('Relação fora do painel: nome colado repetido fica amarelo, com nota e aviso na planilha, pelo gatilho de edição', () => {
+    const amb = novoAmbiente();
+    gravar(amb, 'ADM', ['CEL', 'MAJ', 'CAP', '1S'].map((sig, i) => ({ c: 'postos', id: 'ps' + sig, novo: true, s: { forca: 'FAB', sig, ord: i + 1 } })));
+    amb.props.RELA_spans = '[]';
+    const R = novaRelacao(amb, 'RELA C-97 BR-GL 17.12.26 AS 12H00', 15);     // nenhum voo do painel ligado a ela
+    const ed = (l, t) => { R.sh.set(l, 3, t); amb.ctx.RELA_aoEditar({ range: R.sh.getRange(l, 3), source: R.arq }); };
+    ed(11, 'CAP ANA LIMA'); ed(14, 'CAP ANA LIMA');
+    igual([R.sh.fundo[R.sh.k(11, 3)], R.sh.fundo[R.sh.k(14, 3)]], ['#fff2cc', '#fff2cc']);
+    verdade(/Nome repetido com a linha 14/.test(R.sh.getRange(11, 3).getNote()), 'nota na linha 11');
+    verdade((R.arq.toasts || []).some(t => /Nome repetido/.test(t) && /11, 14/.test(t)), 'aviso no canto da planilha');
+    ed(14, 'CAP BIA SOUZA');
+    igual(R.sh.fundo[R.sh.k(11, 3)] === '#fff2cc', false, 'corrigido: a cor sai');
+    igual(R.sh.getRange(11, 3).getNote(), '', 'corrigido: a nota sai');
+  });
+
+  await teste('Relação fora do painel e sem gatilho: a vigia do Drive marca e o nome repetido é pintado na rodada', () => {
+    const amb = novoAmbiente();
+    gravar(amb, 'ADM', ['CEL', 'MAJ', 'CAP', '1S'].map((sig, i) => ({ c: 'postos', id: 'ps' + sig, novo: true, s: { forca: 'FAB', sig, ord: i + 1 } })));
+    amb.props.RELA_spans = '[]';
+    const R = novaRelacao(amb, 'RELA C-97 BR-GL 17.12.26 AS 12H00', 15);
+    R.sh.set(12, 3, 'MAJ PEDRO ALVES'); R.sh.set(15, 3, 'PEDRO ALVES');
+    amb.ctx.PLAN_marcarAlterada_(R.arq.id, true);
+    delete amb.cache.PLAN_chk; get(amb, { acao: 'ver' });
+    igual([R.sh.fundo[R.sh.k(12, 3)], R.sh.fundo[R.sh.k(15, 3)]], ['#fff2cc', '#fff2cc']);
+    amb.ctx.BANCO_esquecer_(); igual(amb.ctx.BANCO_lista_('pax').length, 0, 'nada vai para o painel');
+  });
+
   console.log('\n' + ok + ' teste(s) ok, ' + falhas + ' falha(s).');
   process.exit(falhas ? 1 : 0);
 })();

@@ -156,6 +156,7 @@ class Intervalo {
 class Arquivo {   // planilha inteira (Spreadsheet + File do Drive)
   constructor(nome) { this.id = 'f' + (ID_SEQ++); this.nome = nome; this.abas = []; this.lixo = false; this.desc = ''; this.atual = T.now; }
   mexeu() { this.atual = T.now; }
+  toast(m, t) { (this.toasts = this.toasts || []).push((t || '') + ': ' + m); }
   getId() { return this.id; } getName() { return this.nome; } rename(n) { this.nome = n; } setName(n) { this.nome = n; }
   getUrl() { return 'https://docs.google.com/spreadsheets/d/' + this.id; }
   getSheets() { return this.abas; }

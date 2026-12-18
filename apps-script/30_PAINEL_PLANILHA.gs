@@ -162,7 +162,14 @@ function PLAN_escreverCab_(sh, h, lido, novo) {
 // ---------------------------------------------------------------------------
 // PASSAGEIROS
 // ---------------------------------------------------------------------------
-function PLAN_postos_() { return PLAN_postos_.c || (PLAN_postos_.c = BANCO_lista_('postos').filter(x => !x.del)); }
+function PLAN_postos_() {
+  if (PLAN_postos_.c) return PLAN_postos_.c;
+  const cache = CacheService.getScriptCache();                     // [v2] o gatilho de edição usa sem abrir o banco a cada edição
+  try { const c = cache.get('PLAN_postos'); if (c) return (PLAN_postos_.c = JSON.parse(c)); } catch (e) {}
+  PLAN_postos_.c = BANCO_lista_('postos').filter(x => !x.del).map(x => ({ sig: x.sig, forca: x.forca, ord: x.ord, gen: x.gen }));
+  try { cache.put('PLAN_postos', JSON.stringify(PLAN_postos_.c), 600); } catch (e) {}
+  return PLAN_postos_.c;
+}
 /** Nome normalizado: "1º SGT João Silva" e "1S JOAO SILVA" -> "1S|JOAO SILVA". */
 function PLAN_chaveNome_(s) {
   if (!String(s || '').trim()) return '';
@@ -310,8 +317,11 @@ function PLAN_marcarLida_(ssId, t) {
 function PLAN_lerAlteradas_(t0, orcamento, pular) {
   const alt = PLAN_alteradas_(), ids = Object.keys(alt);
   if (!ids.length) return;
-  const porPl = {};
-  BANCO_lista_('voos').forEach(v => { if (v.planilhaId && alt[v.planilhaId] && !v.del && !v.purged) porPl[v.planilhaId] = v; });
+  const porPl = {}, noBanco = {};
+  BANCO_lista_('voos').forEach(v => {
+    if (v.planilhaId) noBanco[v.planilhaId] = 1;
+    if (v.planilhaId && alt[v.planilhaId] && !v.del && !v.purged) porPl[v.planilhaId] = v;
+  });
   ids.forEach(id => {
     if (Date.now() - t0 > orcamento) return;
     const v = porPl[id];
@@ -320,8 +330,21 @@ function PLAN_lerAlteradas_(t0, orcamento, pular) {
       try { const m = PLAN_sincronizarVoo_(v, { forcar: true }); if (m) console.log(m); }
       catch (err) { console.error('Voo ' + v.id + ': ' + err.message); return; }
     }
-    PLAN_marcarLida_(id, alt[id]);                                // relação sem voo no painel ou voo finalizado: só tira a marca
+    if (!noBanco[id]) PLAN_relacaoSemVoo_(id);                                                    // relação ainda fora do painel: acabamento e nome repetido
+    PLAN_marcarLida_(id, alt[id]);
   });
+}
+
+/** Relação "RELA ..." que não está no painel: só o acabamento e a marca de nome repetido (nada vai para o banco). */
+function PLAN_relacaoSemVoo_(id) {
+  try {
+    const f = DriveApp.getFileById(id);
+    if (f.isTrashed() || !/^RELA\s/i.test(f.getName()) || id === CFG_().MODELO_ID) return;
+    const ss = SpreadsheetApp.open(f), sh = PAINEL_aba_(ss);
+    if (!COMUM_relacaoLiberada_(ss, sh)) return;
+    PLAN_acabamentoLista_(sh, f);
+    PLAN_repetidosNaRelacao_(sh);
+  } catch (e) { console.warn('Relação ' + id + ': ' + e.message); }
 }
 
 function PLAN_cacheJson_(cache, k) { try { return JSON.parse(cache.get(k) || '{}'); } catch (e) { return {}; } }
@@ -644,6 +667,27 @@ function PLAN_marcarRepetidos_(sh, ini, n, col, porLin) {
   }
 }
 
+
+/**
+ * Nome repetido marcado direto na relação, sem depender do painel (gatilho de edição e relação sem voo no painel).
+ * Mesma regra e mesma marca da sincronização. Devolve { porLin, grupos }.
+ */
+function PLAN_repetidosNaRelacao_(sh) {
+  const ini = CFG_().LINHA_INICIO_PASSAGEIROS, n = RELA_linhaRodape_(sh) - ini;
+  if (n < 1 || n > 400) return { porLin: {}, grupos: [] };
+  const col = RELA_colCabecalho_(sh, /^\s*NOME DO PASSAGEIRO\s*$/i, 3);
+  const linhas = sh.getRange(ini, col, n, 1).getDisplayValues().map((r, i) => ({ lin: ini + i, nome: String(r[0]).trim() }));
+  const rep = PLAN_repetidos_(linhas);
+  PLAN_marcarRepetidos_(sh, ini, n, col, rep.porLin);
+  return rep;
+}
+
+/** Aviso no canto da planilha (balão do Google Planilhas) quando as linhas de..ate entram num nome repetido. */
+function PLAN_avisarRepetidos_(sh, rep, de, ate) {
+  const meus = rep.grupos.filter(g => g.lins.some(l => l >= de && l <= ate));
+  if (!meus.length) return;
+  try { sh.getParent().toast(meus.map(g => g.nome + ' — linhas ' + g.lins.join(', ')).join(' · '), '⚠ Nome repetido na relação', 15); } catch (e) {}
+}
 
 /**
  * Linha escrita pelo sistema (passageiro do painel): o mesmo acabamento de quando a pessoa digita na planilha

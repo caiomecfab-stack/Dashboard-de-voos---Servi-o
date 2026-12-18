@@ -261,6 +261,7 @@ Por isso, atualize os dois no mesmo dia: primeiro o Web App (passo 2), depois o 
 - **Desligar uma relação só:** desmarque a caixinha **AUTOMAÇÃO** (R1) da relação.
 - **Aviso amarelo no canto da tela:** duas pessoas mexeram no mesmo campo, ou o check-in já tinha sido feito por outro operador. Confira o passageiro indicado.
 - **Nome repetido na relação:** a célula do nome fica **amarelo-clara**, com uma nota "⚠ Nome repetido com a linha X", nas duas linhas. Conta como repetido o mesmo nome com o mesmo posto, ou com um dos dois sem posto. O sistema não apaga nem move nada.
+  - A marca aparece **mesmo que o voo não esteja no painel**: na hora, nas relações com gatilho de edição (com um aviso no canto da planilha); nas outras, em até uns 5 min.
   - Só a primeira linha entra no painel.
   - O voo mostra no painel "⚠ Repetido na planilha: NOME (linhas X e Y)".
   - Quando você corrige ou apaga uma das linhas, a cor e a nota saem sozinhas.
