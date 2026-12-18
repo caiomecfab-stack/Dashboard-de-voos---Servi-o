@@ -335,14 +335,16 @@ function PLAN_lerAlteradas_(t0, orcamento, pular) {
   });
 }
 
-// ======================= IMPRESSÃO NA ANTIGUIDADE (PDF) =======================
+// ======================= IMPRESSÃO NA ANTIGUIDADE =======================
 /**
- * Caixinha "IMPRIMIR NA ANTIGUIDADE" (R2) na relação. Marcou -> o script monta um PDF da relação com o mesmo
- * layout, em ordem de antiguidade (igual à impressão do painel: autoridades no topo, depois posto/graduação,
- * prioridade e nome), e põe o link em S3. A lista da relação NÃO é mexida: o PDF sai de uma cópia temporária
- * (aba escondida apagada logo depois). Se já houver alguém PRESENTE, saem só os presentes; senão, todos.
+ * Caixinha "IMPRIMIR NA ANTIGUIDADE" (R2) na relação. Marcou -> o script cria na própria planilha a aba
+ * temporária "🖨 IMPRESSÃO (antiguidade)": cópia exata da relação, em ordem de antiguidade (igual à impressão
+ * do painel: autoridades no topo, depois posto/graduação, prioridade e nome). Em S3 aparece o link que leva
+ * à aba; aí é só dar Ctrl+P (impressão normal do Google Planilhas). A aba some sozinha depois de ~15 min.
+ * Nada é guardado no Drive; quem tem a planilha compartilhada imprime; a lista da relação NÃO é mexida.
+ * Se já houver alguém PRESENTE, saem só os presentes; senão, todos.
  */
-const PLAN_CEL_IMPRIMIR = 'R2', PLAN_CEL_IMPRIMIR_TXT = 'S2', PLAN_CEL_PDF = 'S3';
+const PLAN_CEL_IMPRIMIR = 'R2', PLAN_CEL_IMPRIMIR_TXT = 'S2', PLAN_CEL_LINK = 'S3', PLAN_ABA_IMPR = '🖨 IMPRESSÃO (antiguidade)', PLAN_IMPR_MIN = 15;
 
 function PLAN_ehCaixa_(cel) { const dv = cel.getDataValidation(); return !!(dv && dv.getCriteriaType() === SpreadsheetApp.DataValidationCriteria.CHECKBOX); }
 
@@ -381,21 +383,11 @@ function PLAN_ordenarAntiguidade_(linhas) {
     .sort((a, b) => (b.k.aut - a.k.aut) || (a.k.posto - b.k.posto) || (a.k.pri - b.k.pri) || String(a.nome).localeCompare(String(b.nome)));
 }
 
-/** Pasta "IMPRESSÕES PCAN-BR" dentro da pasta da relação (herda o compartilhamento da pasta). */
-function PLAN_pastaImpressoes_(ssId) {
-  let pai = null;
-  try { const it = DriveApp.getFileById(ssId).getParents(); if (it.hasNext()) pai = it.next(); } catch (e) {}
-  pai = pai || DriveApp.getRootFolder();
-  const it = pai.getFoldersByName('IMPRESSÕES PCAN-BR');
-  return it.hasNext() ? it.next() : pai.createFolder('IMPRESSÕES PCAN-BR');
-}
-
-function PLAN_gerarPdfAntiguidade_(ss, sh) {
-  const cache = CacheService.getScriptCache(), trava = 'pdf_' + ss.getId();
-  if (cache.get(trava)) return;                                    // já está sendo gerado (gatilho e sincronização ao mesmo tempo)
+function PLAN_gerarAbaImpressao_(ss, sh) {
+  const cache = CacheService.getScriptCache(), trava = 'impr_' + ss.getId();
+  if (cache.get(trava)) return;                                    // já está sendo montada (gatilho e sincronização ao mesmo tempo)
   try { cache.put(trava, '1', 120); } catch (e) {}
-  const fuso = CFG_().FUSO, hora = Utilities.formatDate(new Date(), fuso, 'dd/MM HH:mm');
-  let tmp = null;
+  const hora = Utilities.formatDate(new Date(), CFG_().FUSO, 'HH:mm');
   try {
     const cfg = CFG_(), ini = cfg.LINHA_INICIO_PASSAGEIROS, rod = RELA_linhaRodape_(sh), n = rod - ini;
     if (n < 1) throw new Error('lista de passageiros não encontrada');
@@ -406,8 +398,13 @@ function PLAN_gerarPdfAntiguidade_(ss, sh) {
     const soPresentes = todos.some(l => /^PRESENTE/.test(l.sit));
     const sel = PLAN_ordenarAntiguidade_(soPresentes ? todos.filter(l => /^PRESENTE/.test(l.sit)) : todos);
 
-    tmp = sh.copyTo(ss).setName('_IMPRESSAO_' + Date.now());
-    try { tmp.hideSheet(); } catch (e) {}
+    const velha = ss.getSheetByName(PLAN_ABA_IMPR);                 // pediu de novo: troca pela nova
+    if (velha) ss.deleteSheet(velha);
+    const tmp = sh.copyTo(ss).setName(PLAN_ABA_IMPR);
+    try { tmp.setTabColor('#188038'); } catch (e) {}
+    try { if (tmp.getFilter()) tmp.getFilter().remove(); } catch (e) {}   // filtro copiado não pode esconder ninguém
+    try { tmp.showRows(1, tmp.getMaxRows()); } catch (e) {}
+    try { tmp.getRange('R1:S3').clearContent().clearDataValidations(); } catch (e) {}   // caixinhas não saem na impressão
     tmp.getRange(ini, 1, n, W).clearContent();
     const P = SpreadsheetApp.CopyPasteType;
     sel.forEach((l, j) => {
@@ -418,35 +415,45 @@ function PLAN_gerarPdfAntiguidade_(ss, sh) {
     const colNum = RELA_colNumero_(sh);
     if (sel.length) tmp.getRange(ini, colNum, sel.length, 1).setValues(sel.map((l, j) => [j + 1]));
     try { RELA_realinharCores_(tmp); } catch (e) {}
-    SpreadsheetApp.flush();
+    PropertiesService.getScriptProperties().setProperty('IMPR_' + ss.getId(), String(Date.now()));
 
-    const fimCol = RELA_letra_(Math.min(cfg.COL_FIM_SOMBRA, W));
-    const url = 'https://docs.google.com/spreadsheets/d/' + ss.getId() + '/export?format=pdf&gid=' + tmp.getSheetId() +
-      '&range=A1:' + fimCol + (rod + 1) + '&size=A4&portrait=false&fitw=true&gridlines=false&printtitle=false&sheetnames=false' +
-      '&pagenum=UNDEFINED&horizontal_alignment=CENTER&top_margin=0.4&bottom_margin=0.4&left_margin=0.4&right_margin=0.4';
-    const resp = UrlFetchApp.fetch(url, { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
-    if (resp.getResponseCode() !== 200) throw new Error('o Google não exportou o PDF (código ' + resp.getResponseCode() + ')');
-
-    const pasta = PLAN_pastaImpressoes_(ss.getId()), base = ss.getName() + ' — ANTIGUIDADE';
-    const nomePdf = base + (soPresentes ? ' (presentes)' : ' (todos)') + ' ' + Utilities.formatDate(new Date(), fuso, 'dd-MM HH\'h\'mm') + '.pdf';
-    const pdf = pasta.createFile(resp.getBlob().setName(nomePdf));
-    // guarda só os 3 PDFs mais recentes de cada relação
-    const velhos = []; const it = pasta.getFiles();
-    while (it.hasNext()) { const f = it.next(); if (f.getName().indexOf(base) === 0 && f.getId() !== pdf.getId()) velhos.push(f); }
-    velhos.sort((a, b) => b.getDateCreated() - a.getDateCreated()).slice(2).forEach(f => { try { f.setTrashed(true); } catch (e) {} });
-
-    sh.getRange(PLAN_CEL_PDF).setRichTextValue(SpreadsheetApp.newRichTextValue()
-      .setText('🖨 Abrir PDF (' + (soPresentes ? 'presentes' : 'todos') + ', ' + hora + ')').setLinkUrl(pdf.getUrl()).build());
-    try { ss.toast('Clique em "🖨 Abrir PDF" (célula S3) e imprima.', 'PDF na antiguidade pronto', 10); } catch (e) {}
-    console.log('PDF na antiguidade: ' + nomePdf + ' (' + sel.length + ' passageiro(s))');
+    sh.getRange(PLAN_CEL_LINK).setRichTextValue(SpreadsheetApp.newRichTextValue()
+      .setText('🖨 Ir para a impressão (' + (soPresentes ? 'presentes' : 'todos') + ', ' + hora + ')')
+      .setLinkUrl(ss.getUrl() + '#gid=' + tmp.getSheetId()).build());
+    try { ss.toast('Clique em "🖨 Ir para a impressão" (S3) ou na aba verde e dê Ctrl+P. A aba some em ' + PLAN_IMPR_MIN + ' min.', 'Relação na antiguidade pronta', 12); } catch (e) {}
+    console.log('Aba de impressão na antiguidade: ' + ss.getName() + ' (' + sel.length + ' passageiro(s))');
   } catch (err) {
-    console.warn('PDF na antiguidade: ' + err.message);
-    try { sh.getRange(PLAN_CEL_PDF).setValue('Erro ao gerar o PDF (' + hora + '): ' + err.message); } catch (e) {}
+    console.warn('Impressão na antiguidade: ' + err.message);
+    try { sh.getRange(PLAN_CEL_LINK).setValue('Erro ao montar a impressão (' + hora + '): ' + err.message); } catch (e) {}
   } finally {
-    if (tmp) { try { ss.deleteSheet(tmp); } catch (e) { console.warn('Apagar cópia temporária: ' + e.message); } }
     try { sh.getRange(PLAN_CEL_IMPRIMIR).setValue(false); } catch (e) {}
     try { cache.remove(trava); } catch (e) {}
   }
+}
+
+/** Apaga as abas de impressão com mais de PLAN_IMPR_MIN minutos (chamada pela vigia do Drive, a cada 5 min). */
+function PLAN_limparAbasImpressao_() {
+  const props = PropertiesService.getScriptProperties(), p = props.getProperties(), lim = Date.now() - PLAN_IMPR_MIN * 60e3;
+  Object.keys(p).filter(k => k.indexOf('IMPR_') === 0 && Number(p[k]) < lim).forEach(k => {
+    const id = k.slice(5);
+    try {
+      const ss = SpreadsheetApp.openById(id), aba = ss.getSheetByName(PLAN_ABA_IMPR);
+      if (aba) ss.deleteSheet(aba);
+      const sh = PAINEL_aba_(ss), cel = sh.getRange(PLAN_CEL_LINK);
+      if (/Ir para a impressão|Erro ao montar a impressão/.test(cel.getDisplayValue())) cel.clearContent();
+    } catch (e) { console.warn('Aba de impressão ' + id + ': ' + e.message); }
+    props.deleteProperty(k);
+  });
+}
+
+/** MANUTENÇÃO (rodar uma vez): manda para a lixeira os PDFs "— ANTIGUIDADE" e as pastas "IMPRESSÕES PCAN-BR" da versão anterior. */
+function PLAN_apagarPdfsAntigos() {
+  let n = 0;
+  const pdfs = DriveApp.searchFiles("title contains '— ANTIGUIDADE' and mimeType = 'application/pdf' and trashed = false");
+  while (pdfs.hasNext()) { const f = pdfs.next(); try { f.setTrashed(true); n++; } catch (e) { console.warn(f.getName() + ': ' + e.message); } }
+  const pastas = DriveApp.searchFolders("title = 'IMPRESSÕES PCAN-BR' and trashed = false");
+  while (pastas.hasNext()) { const d = pastas.next(); try { d.setTrashed(true); n++; } catch (e) { console.warn(d.getName() + ': ' + e.message); } }
+  console.log(n + ' item(ns) enviado(s) para a lixeira do Drive (some de vez em 30 dias, ou esvazie a lixeira).');
 }
 
 /** MANUTENÇÃO (rodar uma vez): põe a caixinha IMPRIMIR NA ANTIGUIDADE nas relações de hoje em diante e no modelo. */
@@ -831,7 +838,7 @@ function PLAN_acabamentoLista_(sh, f) {
   let mud = 0; try { mud = f.getLastUpdated().getTime(); } catch (e) {}
   if (mud && String(mud) === cache.get(k)) return;
   try { PLAN_garantirCaixaImpressao_(sh); } catch (e) { console.warn('Caixinha impressão: ' + e.message); }
-  if (PLAN_pedidoImpressao_(sh)) PLAN_gerarPdfAntiguidade_(sh.getParent(), sh);   // caixinha marcada numa relação sem gatilho
+  if (PLAN_pedidoImpressao_(sh)) PLAN_gerarAbaImpressao_(sh.getParent(), sh);   // caixinha marcada numa relação sem gatilho
   const cfg = CFG_(), ini = cfg.LINHA_INICIO_PASSAGEIROS, ate = RELA_linhaRodape_(sh) - 1;
   if (ate < ini || ate - ini > 400) return;
   const passo = (nome, fn) => { try { fn(); } catch (e) { console.warn('Acabamento/' + nome + ': ' + e.message); } };

@@ -1419,6 +1419,7 @@ function RELA_iniciarSyncAgenda_() {
  * NÃO abre e NÃO escreve em nenhuma planilha.
  */
 function RELA_vigiaDrive() {
+  try { PLAN_limparAbasImpressao_(); } catch (e) { console.warn('Abas de impressão: ' + e.message); }   // [v2] some depois de 15 min
   if (RELA_desligado_()) return;
   if (PropertiesService.getScriptProperties().getProperty('RELA_agenda_pend') === '1') {   // [v2] agenda que ficou pendente
     try { RELA_aoMudarAgenda(); } catch (e) { console.warn('Agenda pendente: ' + e.message); }
@@ -1822,9 +1823,9 @@ function RELA_aoEditar(e) {
   if (sh.getSheetId() !== RELA_config_().ABA_GID) return;
   try { PLAN_marcarAlterada_(sh.getParent().getId()); } catch (err) {}   // [v2] o painel lê esta relação na próxima rodada
   if (RELA_desligado_()) return;
-  // [v2] caixinha IMPRIMIR NA ANTIGUIDADE (R2): gera o PDF (a lista não é mexida)
+  // [v2] caixinha IMPRIMIR NA ANTIGUIDADE (R2): monta a aba temporária de impressão (a lista não é mexida)
   if (e.range.getRow() <= 2 && e.range.getLastRow() >= 2 && e.range.getColumn() <= 18 && e.range.getLastColumn() >= 18) {
-    if (PLAN_pedidoImpressao_(sh)) { try { PLAN_gerarPdfAntiguidade_(sh.getParent(), sh); } catch (err) { console.warn('PDF: ' + err.message); } }
+    if (PLAN_pedidoImpressao_(sh)) { try { PLAN_gerarAbaImpressao_(sh.getParent(), sh); } catch (err) { console.warn('Impressão: ' + err.message); } }
     return;
   }
   if (!RELA_automacaoLigada_(sh)) return;
