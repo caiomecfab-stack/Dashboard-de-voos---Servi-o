@@ -453,6 +453,19 @@ const mudar = (P, k, id, campos) => { const o = achar(P, k, id); Object.assign(o
     igual(R.sh.get(13, 7), '', 'linha sem nome: DEST não é preenchido');
   });
 
+  await teste('Relação copiada do modelo à mão (sem numeração automática): nome digitado liga a numeração (Nº por fórmula)', () => {
+    const { amb, R, rodada } = cenarioPlanilha();
+    amb.props.RELA_spans = '[]';
+    R.sh.set(11, 3, 'CAP JOANA LIMA');                              // digitado direto; a relação não tem a coluna AUX_NUM
+    amb.ctx.RELA_aoEditar({ range: R.sh.getRange(11, 3), source: R.arq });
+    const cab = []; for (let c = 1; c <= R.sh.maxC; c++) cab.push(R.sh.get(10, c));
+    verdade(cab.indexOf('AUX_NUM') >= 0, 'coluna AUX_NUM criada');
+    verdade(/SUBTOTAL/.test(R.sh.f[R.sh.k(11, 2)] || ''), 'fórmula do Nº na linha 11');
+    igual(R.sh.get(11, 3), 'CAP JOANA LIMA', 'nome não mexido');
+    rodada();
+    amb.ctx.BANCO_esquecer_(); igual(amb.ctx.BANCO_lista_('pax').length, 0, 'nome ainda esperando 20 s');
+  });
+
   console.log('\n' + ok + ' teste(s) ok, ' + falhas + ' falha(s).');
   process.exit(falhas ? 1 : 0);
 })();

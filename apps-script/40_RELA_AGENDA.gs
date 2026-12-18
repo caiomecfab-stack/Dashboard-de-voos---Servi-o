@@ -2233,11 +2233,25 @@ function RELA_ligarCpfNasRelacoes() { RELA_sincronizarGatilhosRelas_(); }
 
 
 
-/** Recoloca a fórmula do Nº só nas linhas em que ela sumiu (ex.: colagem por cima). */
+/**
+ * Recoloca a fórmula do Nº só nas linhas em que ela sumiu (ex.: colagem por cima).
+ * [v2] Relação sem numeração automática (sem a coluna AUX_NUM, ex.: copiada do modelo à mão): se uma linha com
+ * nome está sem número, liga a numeração automática na relação (só a coluna Nº e a coluna oculta AUX_NUM).
+ */
 function RELA_numeracaoQueFalta_(sh, de, ate) {
   const colNum = RELA_colNumero_(sh);
   const rg = sh.getRange(de, colNum, ate - de + 1, 1);
   const fo = rg.getFormulas(), dv = rg.getDisplayValues();
+  const ini = RELA_config_().LINHA_INICIO_PASSAGEIROS;
+  if (sh.getRange(ini - 1, 1, 1, sh.getMaxColumns()).getDisplayValues()[0].indexOf('AUX_NUM') < 0) {
+    const colNome = RELA_colCabecalho_(sh, /^\s*NOME DO PASSAGEIRO\s*$/i, 3);
+    const nomes = sh.getRange(de, colNome, ate - de + 1, 1).getDisplayValues();
+    if (nomes.some((l, k) => String(l[0]).trim() && !fo[k][0] && !String(dv[k][0]).trim())) {
+      RELA_numeracaoAutomatica_(sh);
+      console.log('Numeração automática ligada em ' + sh.getParent().getName());
+    }
+    return;
+  }
   const ruim = k => !fo[k][0] || /^#/.test(String(dv[k][0]));      // sem fórmula ou mostrando #ERRO!
   let i = 0;
   while (i < fo.length) {

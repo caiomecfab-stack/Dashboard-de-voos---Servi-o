@@ -683,10 +683,6 @@ function PLAN_acabamentoLista_(sh, f) {
 function PLAN_acabamento_(sh, lin) {
   const ini = CFG_().LINHA_INICIO_PASSAGEIROS;
   try { RELA_juntarLinhas_(sh, lin, lin); } catch (e) { console.warn('Acabamento/juntar: ' + e.message); }
-  try {
-    const cab = sh.getRange(ini - 1, 1, 1, sh.getMaxColumns()).getDisplayValues()[0];
-    if (cab.indexOf('AUX_NUM') < 0) RELA_numeracaoAutomatica_(sh);
-    else RELA_numeracaoQueFalta_(sh, lin, lin);
-  } catch (e) { console.warn('Acabamento/numero: ' + e.message); }
+  try { RELA_numeracaoQueFalta_(sh, lin, lin); } catch (e) { console.warn('Acabamento/numero: ' + e.message); }
   try { RELA_centralizar_(sh, lin, lin, 1, CFG_().COL_FIM_SOMBRA); } catch (e) { console.warn('Acabamento/centralizar: ' + e.message); }
 }
