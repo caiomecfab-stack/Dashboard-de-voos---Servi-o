@@ -1689,9 +1689,13 @@ function RELA_devolverCores_(sh, de, ate, c1, c2) {
 function RELA_garantirInterruptor_(sh) {
   const cfg = RELA_config_();
   const cel = sh.getRange(cfg.CEL_INTERRUPTOR);
-  if (cel.getDataValidation() && cel.getDataValidation().getCriteriaType() === SpreadsheetApp.DataValidationCriteria.CHECKBOX) return;
+  if (cel.getDataValidation() && cel.getDataValidation().getCriteriaType() === SpreadsheetApp.DataValidationCriteria.CHECKBOX) {
+    try { PLAN_garantirCaixaImpressao_(sh); } catch (e) {}
+    return;
+  }
   cel.insertCheckboxes().setValue(true);
   sh.getRange(cfg.CEL_INTERRUPTOR_TEXTO).setValue('AUTOMAÇÃO').setFontWeight('bold');
+  try { PLAN_garantirCaixaImpressao_(sh); } catch (e) {}           // [v2] caixinha IMPRIMIR NA ANTIGUIDADE (R2)
 }
 
 /** true se a automação está ligada nesta relação (caixinha R1 marcada, ou ainda sem caixinha). */
@@ -1818,6 +1822,11 @@ function RELA_aoEditar(e) {
   if (sh.getSheetId() !== RELA_config_().ABA_GID) return;
   try { PLAN_marcarAlterada_(sh.getParent().getId()); } catch (err) {}   // [v2] o painel lê esta relação na próxima rodada
   if (RELA_desligado_()) return;
+  // [v2] caixinha IMPRIMIR NA ANTIGUIDADE (R2): gera o PDF (a lista não é mexida)
+  if (e.range.getRow() <= 2 && e.range.getLastRow() >= 2 && e.range.getColumn() <= 18 && e.range.getLastColumn() >= 18) {
+    if (PLAN_pedidoImpressao_(sh)) { try { PLAN_gerarPdfAntiguidade_(sh.getParent(), sh); } catch (err) { console.warn('PDF: ' + err.message); } }
+    return;
+  }
   if (!RELA_automacaoLigada_(sh)) return;
 
   const ini = RELA_config_().LINHA_INICIO_PASSAGEIROS;

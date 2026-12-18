@@ -272,6 +272,13 @@ Por isso, atualize os dois no mesmo dia: primeiro o Web App (passo 2), depois o 
   - Nas relações com gatilho de edição, isso acontece na hora.
   - Nas outras, acontece quando o sistema lê a relação (em segundos, ou em até uns 5 min).
   - O acabamento só completa o que falta: não apaga, não move linha e não troca cor pintada à mão.
+- **Imprimir na antiguidade (sem mexer na lista):** marque a caixinha **IMPRIMIR NA ANTIGUIDADE** (R2) da relação.
+  - O sistema monta um **PDF** com o mesmo layout, em ordem de antiguidade: autoridades no topo, depois posto/graduação (tabela de antiguidade do painel: FAB, EB, MB e Forças Auxiliares), prioridade e nome. Nome sem posto (SR, SRA...) vai para o fim.
+  - Se já houver alguém **PRESENTE**, saem só os presentes; se ninguém foi marcado, saem todos.
+  - O link aparece em **S3** ("🖨 Abrir PDF"). Abra e imprima. A caixinha se desmarca sozinha.
+  - O PDF fica na pasta **IMPRESSÕES PCAN-BR**, dentro da pasta da relação (os 3 mais recentes de cada relação).
+  - Relação com gatilho de edição: em segundos. Sem gatilho: em até uns 5 min.
+  - A caixinha aparece sozinha quando a relação é lida pelo sistema. Para colocar agora em todas as relações de hoje em diante e no modelo, rode `PLAN_caixaImpressaoNasRelacoes` (arquivo `30_PAINEL_PLANILHA`).
 - **Reordenar a lista:** quem reordena é a pessoa. O sistema acompanha, porque o código oculto vai junto com a linha. Evite classificar **só uma coluna**. Se acontecer, ninguém é excluído e o painel avisa.
 
 ## Cotas do Google (conta gratuita)

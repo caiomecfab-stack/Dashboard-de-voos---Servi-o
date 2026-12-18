@@ -285,7 +285,8 @@ const mudar = (P, k, id, campos) => { const o = achar(P, k, id); Object.assign(o
     ordenados.forEach((n, i) => R.sh.set(11 + i, 3, n));            // só a coluna C foi classificada
     rodada(); passa(25); rodada(); passa(25); rodada();
     igual(pax().length, 4, 'ninguém excluído');
-    for (let r = 11; r <= 14; r++) { const id = R.sh.get(r, 18) || R.sh.get(r, 19); const p = pax().find(x => x.id === id); verdade(p && R.sh.get(r, 3).includes(p.nome), 'linha ' + r + ' com o código certo'); }
+    let cid = 0; for (let c = 1; c <= R.sh.maxC; c++) if (R.sh.get(10, c) === 'ID_PCAN') cid = c;
+    for (let r = 11; r <= 14; r++) { const id = R.sh.get(r, cid); const p = pax().find(x => x.id === id); verdade(p && R.sh.get(r, 3).includes(p.nome), 'linha ' + r + ' com o código certo'); }
   });
 
   await teste('Chave geral desligada: a planilha não é tocada (e o check-in no painel continua)', () => {
@@ -491,6 +492,21 @@ const mudar = (P, k, id, campos) => { const o = achar(P, k, id); Object.assign(o
     delete amb.cache.PLAN_chk; get(amb, { acao: 'ver' });
     igual([R.sh.fundo[R.sh.k(12, 3)], R.sh.fundo[R.sh.k(15, 3)]], ['#fff2cc', '#fff2cc']);
     amb.ctx.BANCO_esquecer_(); igual(amb.ctx.BANCO_lista_('pax').length, 0, 'nada vai para o painel');
+  });
+
+  await teste('Impressão na antiguidade: autoridade no topo, depois posto (FAB/EB/MB), prioridade e nome; civis no fim', () => {
+    const amb = novoAmbiente();
+    gravar(amb, 'ADM', [
+      { c: 'postos', id: 'p1', novo: true, s: { forca: 'FAB', sig: 'TB', ord: 1, gen: '1' } },
+      { c: 'postos', id: 'p2', novo: true, s: { forca: 'FAB', sig: 'CEL', ord: 6 } },
+      { c: 'postos', id: 'p3', novo: true, s: { forca: 'EB', sig: 'MAJ', ord: 7 } },
+      { c: 'postos', id: 'p4', novo: true, s: { forca: 'FAB', sig: 'CAP', ord: 8 } },
+      { c: 'postos', id: 'p5', novo: true, s: { forca: 'FAB', sig: '3S', ord: 14 } },
+      { c: 'pris', id: 'r2', novo: true, s: { cod: '2', ord: 2 } }, { c: 'pris', id: 'r5', novo: true, s: { cod: '5', ord: 5 } }]);
+    const r = amb.ctx.PLAN_ordenarAntiguidade_([
+      { nome: 'SRA ANA LIMA', pri: '2' }, { nome: '3S BRUNO DIAS', pri: '5' }, { nome: 'CAP JOAO ALVES', pri: '5' },
+      { nome: 'CAP CARLA MOTA', pri: '2' }, { nome: 'MAJ PEDRO REIS', pri: '5' }, { nome: 'TB AUGUSTO NOGUEIRA', pri: '5' }, { nome: 'CEL RUI COSTA', pri: '5' }]);
+    igual(r.map(x => x.nome), ['TB AUGUSTO NOGUEIRA', 'CEL RUI COSTA', 'MAJ PEDRO REIS', 'CAP CARLA MOTA', 'CAP JOAO ALVES', '3S BRUNO DIAS', 'SRA ANA LIMA']);
   });
 
   console.log('\n' + ok + ' teste(s) ok, ' + falhas + ' falha(s).');
