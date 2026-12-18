@@ -90,20 +90,73 @@
   td.hv { text-align: center; font-weight: bold; font-size: 13px; }
   td.hd { background: #fff; color: #000; border: 1px solid #555; font-size: 11px; line-height: 1.1; }
   td.rod { font-weight: bold; font-size: 11.5px; }
+
+  td.cc { padding: 0 3px; }
+  .chip { display: flex; justify-content: space-between; align-items: center; height: 16px; border-radius: 9px; background: #e3e3e3; color: #202124; font-size: 10.5px; font-weight: bold; padding: 0 7px; }
+  .chip.ok { background: #137333; color: #fff; }
+  .chip .sv2 { font-size: 10px; color: #444; }
+  .chip.ok .sv2 { color: #fff; }
+  .funil { display: inline-block; width: 13px; height: 11px; margin-left: 5px; vertical-align: middle;
+    background: linear-gradient(#188038,#188038) 0 0/13px 2px no-repeat, linear-gradient(#188038,#188038) 3px 4px/7px 2px no-repeat, linear-gradient(#188038,#188038) 5px 8px/3px 2px no-repeat; }
+  .funil.ativo { background-color: #ceead6; border-radius: 2px; }
+  .fpop { position: absolute; z-index: 42; width: 260px; background: #fff; border-radius: 6px; box-shadow: 0 2px 10px rgba(0,0,0,.3); padding: 5px 0 8px; font-size: 12px; color: #3c4043; display: none; }
+  .fpop .fi { padding: 3px 14px; display: flex; justify-content: space-between; }
+  .fpop .sd { font-size: 10px; }
+  .fpop hr { border: 0; border-top: 1px solid #e0e0e0; margin: 3px 0; }
+  .fpop .fsel { padding: 4px 14px; font-size: 11.5px; display: flex; gap: 4px; }
+  .fpop .fsel a { color: #1a73e8; text-decoration: underline; }
+  .fpop #fmost { margin-left: auto; color: #3c4043; }
+  .fpop .fbusca { margin: 4px 14px; border: 1px solid #80868b; border-radius: 4px; padding: 3px 8px; color: #80868b; display: flex; justify-content: space-between; }
+  .fpop .fval { padding: 3px 14px; display: flex; gap: 10px; align-items: center; }
+  .fpop .ck { width: 14px; color: #3c4043; font-weight: bold; }
+  .fpop .fbtn { display: flex; justify-content: flex-end; gap: 12px; padding: 8px 14px 0; border-top: 1px solid #e0e0e0; margin-top: 8px; }
+  .fpop .bc { border: 1px solid #dadce0; border-radius: 4px; padding: 5px 16px; color: #188038; }
+  .fpop .bok { background: #188038; color: #fff; border-radius: 4px; padding: 5px 20px; font-weight: bold; }
+  .fpop .bok.off { background: #9aa0a6; }
+
+  td { border: 1px solid transparent; }
+  td.dd { border: 1px solid #8a8a8a; font-size: 11.5px; }
+  .grade { position: absolute; }
+  .moldura { position: absolute; border: 2px solid #000; pointer-events: none; z-index: 5; }
+  td.titr { font-size: 15px; height: 21px; border-color: transparent; }
+  td.sl { border: 1px solid #000; font-size: 11px; text-align: center; font-weight: bold; }
+  td.sv { border: 1px solid #000; font-size: 11px; text-align: center; font-weight: bold; }
+  td.avi { text-align: center; padding: 0; }
+  td.avi span { display: inline-block; transform: rotate(-90deg); font-size: 11px; letter-spacing: 1px; }
+  td.hl2 { font-size: 13px; }
+  td.mod { font-size: 18px; text-align: center; }
+  td.mat { font-size: 13px; text-align: center; }
+  td.hs { font-size: 10.5px; }
+  td.hv2 { font-weight: bold; text-align: center; font-size: 12.5px; }
+  td.hv3 { text-align: center; font-size: 13px; }
+  td.hd { border: 1px solid #000 !important; background: #fff; font-size: 10.5px; }
+  td.hs2 { text-align: center; font-weight: bold; font-size: 10.5px; border-bottom: 2px solid #c9c9c9; }
+  td.ft { font-weight: bold; font-size: 11px; border: 1px solid #000; }
+  td.ft.big { font-size: 14px; }
 </style>
 </head>
 <body>
 <div id="app">
-  <div class="topo"><div class="ico"></div><div><div class="titulo">RELA C-97 BR-GL 27.08.26 AS 18H00</div><div class="sub">Relação de passageiros · exemplo de treinamento (dados fictícios)</div></div></div>
+  <div class="topo"><div class="ico"></div><div><div class="titulo">RELA C-99 BR-GL 19.12.26 AS 14H00</div><div class="sub">Relação de passageiros · exemplo de treinamento (dados fictícios)</div></div></div>
   <div class="fx"><div class="ref" id="ref">C14</div><div class="fxi">fx</div><div class="val" id="fxval"></div></div>
   <div class="grade"><table id="tab"></table></div>
   <div class="legenda"><div class="num" id="lnum">1</div><div><div class="t1" id="lt1"></div><div class="t2" id="lt2"></div></div></div>
   <div id="painel">
     <h3>Painel PCAN-BR</h3><div style="color:#94a3b8;font-size:12px">Check-in · simulação</div>
-    <div class="voo"><b>C-97 · SBBR → SBGL</b><br><span style="color:#94a3b8">27/08 · chamada 16:30 · decolagem 18:00</span></div>
+    <div class="voo"><b>C-99 · SBBR → SBGL</b><br><span style="color:#94a3b8">19/12 · chamada 12:00 · decolagem 14:00</span></div>
     <div id="plista"></div>
   </div>
   <div class="menu" id="menu"></div>
+  <div class="fpop" id="fpop">
+    <div class="fi">Classificar A a Z</div><div class="fi">Classificar Z a A</div><div class="fi">Ordenar por cor <span class="sd">▸</span></div><hr>
+    <div class="fi">Filtrar por cor <span class="sd">▸</span></div><div class="fi">▸&nbsp; Filtrar por condição</div><div class="fi">▾&nbsp; Filtrar por valores</div>
+    <div class="fsel"><a id="fsel">Selecionar tudo: 3</a> - <a id="flimpar">Limpar</a><span id="fmost">Mostrando 3</span></div>
+    <div class="fbusca"><span>Pesquisar</span><span>🔍&#xFE0E;</span></div>
+    <div class="fval" id="fv0"><span class="ck">✓</span>(Espaços em branco)</div>
+    <div class="fval" id="fv1"><span class="ck">✓</span>-</div>
+    <div class="fval" id="fv2"><span class="ck">✓</span>PRESENTE</div>
+    <div class="fbtn"><span class="bc">Cancelar</span><span class="bok" id="fok">OK</span></div>
+  </div>
   <div id="toast"></div>
   <div id="balao"></div>
   <div id="clique"></div>
@@ -117,9 +170,9 @@ const INI = 11;                 // primeira linha de passageiros
 // cada linha da lista: nome, cpf, dest, pri, resp, mot, ck, junta (células do nome juntas), fmt (cinza/branco), num (fórmula do Nº)
 const L = (nome, o) => Object.assign({ nome: nome, cpf: '', dest: nome ? 'SBGL' : '', pri: '', resp: '', mot: '', ck: '', junta: true, fmt: true, num: true, cor: '', nota: '' }, o || {});
 let lista = [
-  L('TB RAMOS - EMAER', { pri: '2', resp: 'PAX OFRAG', mot: 'SERVIÇO', ck: 'PRESENTE' }),
-  L('MJ COSTA - GABAER', { pri: '2', resp: 'PAX OFRAG', mot: 'SERVIÇO', ck: 'PRESENTE' }),
-  L('SRA ELISA RAMOS - PAX TB RAMOS', { pri: '2', resp: 'PAX OFRAG', mot: 'SERVIÇO' }),
+  L('TC ANA PAULA REZENDE', { pri: '5', resp: 'TC REZENDE', mot: 'FÉRIAS', ck: 'PRESENTE' }),
+  L('SRA MARINA COSTA REZENDE', { pri: '5', resp: 'TC REZENDE', mot: 'FÉRIAS', ck: 'PRESENTE' }),
+  L('SRTA JULIANA MOTA LIMA', { pri: '6', resp: 'CL MOTA', mot: 'PARTIC.', manual: '#e6b8af' }),
   L(''), L(''), L(''), L(''), L(''), L('')
 ];
 let filtrado = false, hover = null;
@@ -135,42 +188,57 @@ function numeros() {
     return r.num && vis && ocupada ? String(k) : '';
   });
 }
-function bg(r, i) { if (r.cor) return r.cor; if (r.fixa) return r.fixa; if (!r.fmt) return '#ffffff'; return i % 2 === 0 ? '#d9d9d9' : '#ffffff'; }
+function bg(r, i) { if (r.cor) return r.cor; if (r.manual) return r.manual; if (r.fixa) return r.fixa; if (!r.fmt) return '#ffffff'; return i % 2 === 0 ? '#d9d9d9' : '#ffffff'; }
 
-const CW = { A: 12, B: 40, C: 112, D: 50, E: 160, F: 104, G: 48, H: 74, I: 40, J: 40, K: 92, L: 142, M: 96, N: 10, O: 92, P: 70 };
+const CW = { A: 8, B: 24, C: 116, D: 84, E: 150, F: 100, G: 46, H: 62, I: 52, J: 52, K: 64, L: 150, M: 104, N: 8, O: 92, P: 82 };
 function desenhar(foco) {
   const nums = numeros(), presentes = lista.filter(r => r.ck === 'PRESENTE' && r.nome).length;
   const cols = Object.keys(CW);
   let h = '<colgroup><col style="width:30px">' + cols.map(c => '<col style="width:' + CW[c] + 'px">').join('') + '</colgroup>';
   h += '<tr><th class="lin"></th>' + cols.map(c => '<th>' + c + '</th>').join('') + '</tr>';
-  const T = (n, txt, sl, sv) => '<tr><td class="lin">' + n + '</td><td colspan="14" class="titr">' + txt + '</td><td class="sl">' + sl + '</td><td class="sv">' + sv + '</td></tr>';
-  h += T(1, 'COMANDO DA AERONAUTICA', 'TOTAL DE PAX', presentes) + T(2, 'SISTEMA DO CORREIO AÉREO NACIONAL', 'PESO DE PAX', '0') + T(3, 'RELAÇÃO DE PASSAGEIROS', 'PESO DE BAG', '0');
-  h += '<tr><td class="lin">4</td><td></td><td rowspan="3" class="av">AVIÃO</td><td class="hl">MODELO:</td><td colspan="2" class="mod">C - 97</td><td colspan="5"></td><td class="hl">DATA DO VOO:</td><td colspan="2" class="hv">27/08/2026</td><td></td><td class="sl">TOTAL DE PESO</td><td class="sv">0</td></tr>';
-  h += '<tr><td class="lin">5</td><td></td><td></td><td colspan="2"></td><td class="hl">TERMINAL:</td><td colspan="3" class="hv">PIONEIROS DO CAN</td><td></td><td class="hl">CHAMADA:</td><td colspan="2" class="hv">16:30</td><td></td><td class="sl">MODELO ANV</td><td class="sv">C - 97</td></tr>';
-  h += '<tr><td class="lin">6</td><td></td><td class="hl">MATRÍCULA:</td><td colspan="2"></td><td class="hl">ROTA:</td><td colspan="3" class="hv">SBBR - SBGL</td><td></td><td class="hl">DECOLAGEM:</td><td colspan="2" class="hv">18:00</td><td></td><td></td><td></td></tr>';
-  h += '<tr><td class="lin">7</td><td colspan="16" style="height:10px"></td></tr>';
-  h += '<tr><td class="lin">8</td><td class="hd" colspan="2" rowspan="2">N°</td><td class="hd" colspan="3" rowspan="2">NOME DO PASSAGEIRO</td><td class="hd" rowspan="2">CPF:</td><td class="hd" rowspan="2">DEST</td><td class="hd" rowspan="2">PRIORIDADE</td><td class="hd" colspan="2">PESO</td><td class="hd" rowspan="2">N°<br>BAGAGEM</td><td class="hd" rowspan="2">RESPONSAVEL PELA<br>INSCRIÇÃO</td><td class="hd" colspan="2" rowspan="2">MOTIVO</td><td class="hd" rowspan="2" id="hdO">SITUAÇÃO' + (filtrado ? '<span class="filtro"></span>' : '') + '</td><td class="hd" rowspan="2">AUSENCIA</td></tr>';
-  h += '<tr><td class="lin">9</td><td class="hd">PAX</td><td class="hd">BAG</td></tr>';
-  h += '<tr><td class="lin">10</td><td colspan="2"></td><td colspan="3"></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td colspan="2"></td><td class="c">-</td><td></td></tr>';
-  lista.forEach((r, i) => {
-    const lin = INI + i, oculta = filtrado && r.ck !== 'PRESENTE';
+  const lado = (rot, val) => '<td class="sl">' + rot + '</td><td class="sv">' + val + '</td>';
+  h += '<tr><td class="lin">1</td><td colspan="14" class="titr" id="tl">COMANDO DA AERONAUTICA</td>' + lado('TOTAL DE PAX', presentes) + '</tr>';
+  h += '<tr><td class="lin">2</td><td colspan="14" class="titr">SISTEMA DO CORREIO AÉREO NACIONAL</td>' + lado('PESO DE PAX', 0) + '</tr>';
+  h += '<tr><td class="lin">3</td><td colspan="14" class="titr">RELAÇÃO DE PASSAGEIROS</td>' + lado('PESO DE BAG', 0) + '</tr>';
+  h += '<tr><td class="lin">4</td><td colspan="2" rowspan="3" class="avi" id="bx1a"><span>AVIÃO</span></td><td rowspan="2" class="hl2">MODELO:</td><td colspan="2" rowspan="2" class="mod">C - 99</td><td colspan="6"></td><td class="hs" id="bx3a">DATA DO VOO:</td><td colspan="2" class="hv2"><u>19/12/2026</u></td>' + lado('TOTAL DE PESO', 0) + '</tr>';
+  h += '<tr><td class="lin">5</td><td class="hl2" id="bx2a">TERMINAL:</td><td colspan="5" class="hv3">PIONEIROS DO CAN</td><td class="hs">CHAMADA:</td><td colspan="2" class="hv2"><u>12:00</u></td>' + lado('QTY BAGAGENS', 0) + '</tr>';
+  h += '<tr><td class="lin">6</td><td class="hl2">MATRÍCULA:</td><td colspan="2" class="mat" id="bx1b">2527</td><td class="hl2">ROTA:</td><td colspan="5" class="hv3" id="bx2b">SBBR - SBGL</td><td class="hs">DECOLAGEM:</td><td colspan="2" class="hv2" id="bx3b"><u>14:00</u></td>' + lado('MODELO ANV', 'C - 99') + '</tr>';
+  h += '<tr><td class="lin">7</td><td colspan="16" style="height:12px"></td></tr>';
+  h += '<tr><td class="lin">8</td><td class="hd" colspan="2" rowspan="2">N°</td><td class="hd" colspan="3" rowspan="2">NOME DO PASSAGEIRO</td><td class="hd" rowspan="2">CPF:</td><td class="hd" rowspan="2">DEST</td><td class="hd" rowspan="2">PRIORIDADE</td><td class="hd" colspan="2" style="border-bottom:0">PESO</td><td class="hd" rowspan="2">N°<br>BAGAGEM</td><td class="hd" rowspan="2">RESPONSAVEL PELA INSCRIÇÃO</td><td class="hd" colspan="2" rowspan="2">MOTIVO</td><td></td><td></td></tr>';
+  h += '<tr><td class="lin">9</td><td class="hd" style="border-top:0">PAX</td><td class="hd" style="border-top:0">BAG</td><td class="hs2" id="hdO">SITUAÇÃO<span class="funil' + (filtrado ? ' ativo' : '') + '" id="funil"></span></td><td class="hs2">AUSENCIA</td></tr>';
+  const chip = (v, id, cor) => '<td' + (id ? ' id="' + id + '"' : '') + ' class="cc" style="background:' + cor + '"><span class="chip' + (v === 'PRESENTE' ? ' ok' : '') + '"><span>' + (v || '') + '</span><span class="sv2">▾</span></span></td>';
+  const linhaDados = (lin, r, i, n) => {
     const base = bg(Object.assign({}, r, { cor: '' }), i), corNome = r.cor || base;
-    const cel = (k, txt, cls, span, cor) => '<td id="c' + lin + k + '"' + (span > 1 ? ' colspan="' + span + '"' : '') + ' class="' + (cls || '') + (foco === lin + k ? ' sel' : '') + '" style="background:' + (cor || base) + '">' + txt + '</td>';
-    const vazio = (k, cor) => '<td id="c' + lin + k + '" style="background:' + (cor || base) + '"></td>';
+    const cel = (k, txt, cls, span, cor) => '<td id="c' + lin + k + '"' + (span > 1 ? ' colspan="' + span + '"' : '') + ' class="dd ' + (cls || '') + (foco === lin + k ? ' sel' : '') + '" style="background:' + (cor || base) + '">' + txt + '</td>';
+    const vazio = k => '<td id="c' + lin + k + '" class="dd" style="background:' + base + '"></td>';
     const centro = r.fmt ? 'c' : '';
     const nomeTxt = r.editando != null ? r.editando + '<span class="caret"></span>' : r.nome;
     const nomeCls = (r.editando != null ? 'edit' : '') + (r.nota ? ' nota' : '');
-    h += '<tr class="' + (oculta ? 'oculta' : '') + '"><td class="lin">' + lin + '</td>';
-    h += r.junta ? cel('B', nums[i], centro, 2) : vazio('A') + cel('B', nums[i], centro, 1);
-    h += r.junta ? cel('C', nomeTxt, nomeCls, 3, corNome) : cel('C', nomeTxt, nomeCls, 1, corNome) + vazio('D') + vazio('E');
-    h += cel('F', r.cpf, centro) + cel('G', r.dest, centro) + cel('H', r.pri, centro) + cel('I', '', centro) + cel('J', '', centro) + cel('K', '', centro) + cel('L', r.resp, centro);
-    h += r.junta ? cel('M', r.mot, centro, 2) : cel('M', r.mot, centro, 1) + vazio('N');
-    h += cel('O', r.ck, 'c', 1, '#ffffff') + cel('P', '', '', 1, '#ffffff') + '</tr>';
+    let t = r.junta ? cel('B', n, '', 2) : vazio('A') + cel('B', n, '', 1);
+    t += r.junta ? cel('C', nomeTxt, nomeCls, 3, corNome) : cel('C', nomeTxt, nomeCls, 1, corNome) + vazio('D') + vazio('E');
+    t += cel('F', r.cpf, centro) + cel('G', r.dest, centro) + cel('H', r.pri, centro) + cel('I', '', centro) + cel('J', '', centro) + cel('K', '', centro) + cel('L', r.resp, centro);
+    t += r.junta ? cel('M', r.mot, centro, 2) : cel('M', r.mot, centro, 1) + vazio('N');
+    return t + chip(r.ck, 'c' + lin + 'O', base) + chip('', 'c' + lin + 'P', base);
+  };
+  h += '<tr><td class="lin">10</td>' + linhaDados(10, L(''), 1, '') + '</tr>';
+  lista.forEach((r, i) => {
+    const lin = INI + i, oculta = filtrado && r.ck !== 'PRESENTE';
+    h += '<tr class="' + (oculta ? 'oculta' : '') + '"><td class="lin">' + lin + '</td>' + linhaDados(lin, r, i, nums[i]) + '</tr>';
   });
-  const rod = INI + lista.length;
-  h += '<tr><td class="lin">' + rod + '</td><td colspan="5" class="rod">CHEFE DO PCAN:</td><td class="rod">TOTAL DE PAX:</td><td class="c rod" id="totpax">' + presentes + '</td><td class="rod">SOMA:</td><td class="c">0</td><td class="c">0</td><td class="rod">CMT ANV:</td><td colspan="3"></td><td></td><td></td></tr>';
-  h += '<tr><td class="lin">' + (rod + 1) + '</td><td colspan="4" class="rod">DESPACHANTE:</td><td class="rod">HR EMBARQUE:</td><td></td><td></td><td class="rod">TOTAL:</td><td colspan="2" class="c">0</td><td class="rod">MEC ANV:</td><td colspan="3"></td><td></td><td></td></tr>';
+  const rod = INI + lista.length, cz = '#d9d9d9';
+  h += '<tr><td class="lin">' + rod + '</td><td colspan="2" class="dd" style="background:' + cz + '"></td><td colspan="3" class="dd" style="background:' + cz + '"></td>' +
+       ['', '', '', '0', '0', '0', ''].map(x => '<td class="dd c" style="background:' + cz + '">' + x + '</td>').join('') + '<td colspan="2" class="dd" style="background:' + cz + '"></td>' + chip('', '', cz) + chip('', '', cz) + '</tr>';
+  h += '<tr><td class="lin">' + (rod + 1) + '</td><td colspan="5" class="ft">CHEFE DO PCAN:</td><td rowspan="2" class="ft c">TOTAL DE PAX:</td><td rowspan="2" class="ft c big" id="totpax">' + presentes + '</td><td class="ft c">SOMA:</td><td class="ft c">0</td><td class="ft c">0</td><td class="ft">CMT ANV:</td><td colspan="3" class="ft"></td><td></td><td></td></tr>';
+  h += '<tr><td class="lin">' + (rod + 2) + '</td><td colspan="4" class="ft">DESPACHANTE:</td><td class="ft">HR EMBARQUE:</td><td class="ft c">TOTAL:</td><td colspan="2" class="ft c">0</td><td class="ft">MEC ANV:</td><td colspan="3" class="ft" id="brc"></td><td></td><td></td></tr>';
   $('tab').innerHTML = h;
+  // molduras (borda grossa da relação e caixas do cabeçalho)
+  const g = document.querySelector('.grade').getBoundingClientRect();
+  const caixa = (idm, a, b, esp) => {
+    let m = $(idm); if (!m) { m = document.createElement('div'); m.id = idm; m.className = 'moldura'; document.querySelector('.grade').appendChild(m); }
+    const r1 = $(a).getBoundingClientRect(), r2 = $(b).getBoundingClientRect();
+    Object.assign(m.style, { left: (r1.left - g.left) + 'px', top: (r1.top - g.top) + 'px', width: (r2.right - r1.left) + 'px', height: (r2.bottom - r1.top) + 'px', borderWidth: esp + 'px' });
+  };
+  caixa('mold0', 'tl', 'brc', 2); caixa('mold1', 'bx1a', 'bx1b', 1); caixa('mold2', 'bx2a', 'bx2b', 1); caixa('mold3', 'bx3a', 'bx3b', 1);
 }
 
 function etiqueta(id, texto, ms, lado) {
@@ -185,6 +253,16 @@ function etiqueta(id, texto, ms, lado) {
   requestAnimationFrame(() => e.classList.add('on'));
   setTimeout(() => { e.classList.remove('on'); setTimeout(() => e.remove(), 400); }, ms || 3200);
 }
+function abrirFiltro(m) {
+  const b = $('hdO').getBoundingClientRect(), f = $('fpop');
+  f.style.display = 'block'; f.style.left = Math.min(b.left - 40, 1280 - 275) + 'px'; f.style.top = Math.min(b.bottom - 4, 598 - f.offsetHeight) + 'px'; marcarFiltro(m);
+}
+function marcarFiltro(m) {
+  m.forEach((v, i) => { $('fv' + i).querySelector('.ck').textContent = v ? '✓' : ''; });
+  const n = m.filter(Boolean).length; $('fmost').textContent = 'Mostrando ' + n;
+  $('fok').classList.toggle('off', !n);
+}
+function fecharFiltro() { $('fpop').style.display = 'none'; }
 function legenda(n, t1, t2) { $('lnum').textContent = n; $('lt1').textContent = t1; $('lt2').innerHTML = t2; }
 function centro(el) { const b = el.getBoundingClientRect(); return [b.left + Math.min(40, b.width / 2), b.top + b.height / 2]; }
 async function ir(id, ms) {
@@ -235,9 +313,9 @@ async function roteiro() {
   const r14 = linha(14);
   await clicar('c14C'); desenhar('14C');
   r14.dest = ''; r14.num = false;
-  await digitar(14, 'cp duarte - comgap');
+  await digitar(14, 'sr paulo henrique duarte');
   await dormir(700);
-  Object.assign(r14, { nome: 'CP DUARTE - COMGAP', num: true, dest: 'SBGL' }); $('fxval').textContent = r14.nome;
+  Object.assign(r14, { nome: 'SR PAULO HENRIQUE DUARTE', num: true, dest: 'SBGL' }); $('fxval').textContent = r14.nome;
   desenhar('14C'); piscar(['c14B', 'c14C', 'c14G']);
   etiqueta('c14C', 'CAIXA ALTA automática', 4200);
   await dormir(700); etiqueta('c14B', 'Nº automático', 3600, 'cima');
@@ -251,25 +329,26 @@ async function roteiro() {
   lista.splice(2, 0, L('', { junta: false, fmt: false, num: false, dest: '', fixa: '#ffffff' }));
   desenhar(); await dormir(500);
   etiqueta('c13C', 'Linha nova: células separadas', 4200, 'cima');
-  await dormir(900); etiqueta('c14L', 'Cores fora da sequência', 3600);
+  await dormir(900); etiqueta('c15L', 'Cores fora da sequência', 3600);
   await dormir(4200);
   legenda(2, 'O script formata sozinho', 'Em seguida o sistema <b>junta as células</b> (mesclagem), <b>refaz o cinza/branco</b> e prepara o <b>Nº</b>. Ninguém precisa formatar à mão.');
   lista.forEach(r => { delete r.fixa; });
   Object.assign(linha(13), { junta: true, fmt: true, num: true }); desenhar(); piscar(['c13B', 'c13C', 'c13M', 'c14C', 'c15C']);
   etiqueta('c13C', 'Células juntas (mesclagem)', 4200, 'cima');
-  await dormir(800); etiqueta('c14L', 'Cinza/branco refeito', 3600);
+  await dormir(800); etiqueta('c15L', 'Cinza/branco refeito', 3600);
+  await dormir(900); etiqueta('c14C', 'Cor pintada à mão: fica', 3200);
   await dormir(4200);
   legenda(2, 'Digitou o nome: Nº em sequência', 'Com o nome digitado, a linha nova ganha o <b>Nº</b> e as linhas de baixo são <b>renumeradas</b> sozinhas.');
-  await clicar('c13C'); await digitar(13, 'sgt moreira - babr', 70); await dormir(600);
-  Object.assign(linha(13), { nome: 'SGT MOREIRA - BABR', dest: 'SBGL' }); $('fxval').textContent = linha(13).nome; desenhar('13C'); piscar(['c13B', 'c13C', 'c13G', 'c14B', 'c15B']);
+  await clicar('c13C'); await digitar(13, '3s carlos moreira braga', 70); await dormir(600);
+  Object.assign(linha(13), { nome: '3S CARLOS MOREIRA BRAGA', dest: 'SBGL' }); $('fxval').textContent = linha(13).nome; desenhar('13C'); piscar(['c13B', 'c13C', 'c13G', 'c14B', 'c15B']);
   etiqueta('c13B', 'Nº automático', 3600, 'cima');
   await dormir(700); etiqueta('c15B', 'Linhas de baixo renumeradas', 3400);
   await dormir(4000);
 
   // 3) autoridade: CPF
   legenda(3, 'Autoridade: CPF automático', 'Nome que está na <b>lista de autoridades</b> ganha o <b>CPF</b> sozinho. CPF digitado à mão <b>nunca</b> é trocado.');
-  await clicar('c16C'); await digitar(16, 'tb nogueira - decea', 72); await dormir(700);
-  Object.assign(linha(16), { nome: 'TB NOGUEIRA - DECEA', cpf: '111.222.333-44', dest: 'SBGL' }); $('fxval').textContent = linha(16).nome; desenhar('16C'); piscar(['c16C', 'c16F', 'c16G', 'c16B']);
+  await clicar('c16C'); await digitar(16, 'tb augusto nogueira', 72); await dormir(700);
+  Object.assign(linha(16), { nome: 'TB AUGUSTO NOGUEIRA', cpf: '111.222.333-44', dest: 'SBGL' }); $('fxval').textContent = linha(16).nome; desenhar('16C'); piscar(['c16C', 'c16F', 'c16G', 'c16B']);
   etiqueta('c16F', 'CPF da lista de autoridades', 4200);
   await dormir(4600);
 
@@ -277,25 +356,32 @@ async function roteiro() {
   legenda(4, 'Numeração certa até com filtro', 'Filtrou a <b>SITUAÇÃO</b> só com os <b>PRESENTES</b>? O Nº passa a contar <b>1, 2, 3…</b> só as linhas que aparecem.');
   linha(16).ck = 'PRESENTE'; desenhar();
   await dormir(700);
-  await clicar('hdO');
-  await menu('hdO', ['Classificar A → Z', 'Classificar Z → A', '-', 'Filtrar: ☑ PRESENTE', 'Filtrar: ☐ (vazios)'], 3);
+  await clicar('funil'); abrirFiltro([1, 1, 1]);
+  etiqueta('funil', 'Botão de filtro da SITUAÇÃO', 2600, 'cima');
+  await dormir(1900);
+  await clicar('flimpar'); marcarFiltro([0, 0, 0]); etiqueta('flimpar', '1º: clique em Limpar', 2400); await dormir(2100);
+  await clicar('fv2'); marcarFiltro([0, 0, 1]); etiqueta('fv2', '2º: marque só PRESENTE', 2400); await dormir(2100);
+  await clicar('fok'); fecharFiltro();
   filtrado = true; desenhar(); piscar(['c11B', 'c12B', 'c16B']);
   etiqueta('c16B', 'Só os visíveis: 1, 2, 3', 4200);
   await dormir(4800);
-  legenda(4, 'Tirou o filtro: numeração completa', 'Sem filtro, todos os passageiros voltam a ser numerados em sequência.');
+  legenda(4, 'Tirou o filtro: numeração completa', 'Em <b>Selecionar tudo</b> e <b>OK</b>, todos os passageiros voltam a ser numerados em sequência.');
+  await clicar('funil'); abrirFiltro([0, 0, 1]); await dormir(900);
+  await clicar('fsel'); marcarFiltro([1, 1, 1]); etiqueta('fsel', 'Selecionar tudo', 2000); await dormir(1600);
+  await clicar('fok'); fecharFiltro();
   filtrado = false; desenhar(); piscar(lista.map((r, i) => 'c' + (INI + i) + 'B'));
   await dormir(3400);
 
   // 5) nome repetido
   legenda(5, 'Nome repetido fica AMARELO', 'Colou ou digitou um nome que <b>já está</b> na lista? As duas células ficam <b>amarelas</b>, ganham uma <b>nota</b> e aparece um <b>aviso</b> no canto.');
-  await clicar('c12C'); $('ref').textContent = 'C12'; $('fxval').textContent = 'MJ COSTA - GABAER';
+  await clicar('c12C'); $('ref').textContent = 'C12'; $('fxval').textContent = 'SRA MARINA COSTA REZENDE';
   await dormir(500); toast('Copiado', 'Ctrl+C'); await dormir(900); semToast();
   await clicar('c17C'); await dormir(400);
-  Object.assign(linha(17), { nome: 'MJ COSTA - GABAER', dest: 'SBGL' }); $('ref').textContent = 'C17'; desenhar('17C'); await dormir(1200);
+  Object.assign(linha(17), { nome: 'SRA MARINA COSTA REZENDE', dest: 'SBGL' }); $('ref').textContent = 'C17'; desenhar('17C'); await dormir(1200);
   Object.assign(linha(12), { cor: '#fff2cc', nota: '⚠ Nome repetido com a linha 17 (aviso do sistema PCAN-BR)' });
   Object.assign(linha(17), { cor: '#fff2cc', nota: '⚠ Nome repetido com a linha 12 (aviso do sistema PCAN-BR)' });
   desenhar(); piscar(['c12C', 'c17C']);
-  toast('⚠ Nome repetido na relação', 'MJ COSTA - GABAER — linhas 12, 17');
+  toast('⚠ Nome repetido na relação', 'SRA MARINA COSTA REZENDE — linhas 12, 17');
   etiqueta('c12C', 'Repetido: linha 12', 3800, 'cima');
   await dormir(600); etiqueta('c17C', 'Repetido: linha 17', 3400);
   await dormir(3800);
@@ -305,16 +391,16 @@ async function roteiro() {
   bal.textContent = linha(17).nota; bal.style.left = (b.right - 30) + 'px'; bal.style.top = (b.top - 8) + 'px'; bal.style.display = 'block';
   await dormir(3800); bal.style.display = 'none'; semToast();
   legenda(5, 'Corrigiu? A marca sai sozinha', 'Trocou o nome ou apagou a linha repetida: o <b>amarelo</b> e a <b>nota</b> somem sozinhos.');
-  await clicar('c17C'); await digitar(17, 'cl tavares - diref', 72); await dormir(600);
-  Object.assign(linha(17), { nome: 'CL TAVARES - DIREF', cor: '', nota: '' }); Object.assign(linha(12), { cor: '', nota: '' }); $('fxval').textContent = 'CL TAVARES - DIREF'; desenhar('17C'); piscar(['c12C', 'c17C']);
+  await clicar('c17C'); await digitar(17, 'cl roberto tavares lima', 72); await dormir(600);
+  Object.assign(linha(17), { nome: 'CL ROBERTO TAVARES LIMA', cor: '', nota: '' }); Object.assign(linha(12), { cor: '', nota: '' }); $('fxval').textContent = 'CL ROBERTO TAVARES LIMA'; desenhar('17C'); piscar(['c12C', 'c17C']);
   etiqueta('c12C', 'Amarelo e nota saíram', 3600, 'cima');
   await dormir(4000);
 
   // 6) painel
   legenda(6, 'Planilha e painel conversam', 'Quem é digitado na planilha aparece no <b>painel</b> (em uns 20 segundos). O check-in feito no painel marca <b>PRESENTE</b> na linha certa.');
-  const pax = [{ nome: 'TB RAMOS - EMAER', ok: 1 }, { nome: 'MJ COSTA - GABAER', ok: 1 }, { nome: 'SGT MOREIRA - BABR' }, { nome: 'SRA ELISA RAMOS - PAX TB RAMOS' }, { nome: 'CP DUARTE - COMGAP' }, { nome: 'TB NOGUEIRA - DECEA', ok: 1 }];
+  const pax = [{ nome: 'TC ANA PAULA REZENDE', ok: 1 }, { nome: 'SRA MARINA COSTA REZENDE', ok: 1 }, { nome: '3S CARLOS MOREIRA BRAGA' }, { nome: 'SRTA JULIANA MOTA LIMA' }, { nome: 'SR PAULO HENRIQUE DUARTE' }, { nome: 'TB AUGUSTO NOGUEIRA', ok: 1 }];
   painelLista(pax); $('painel').classList.add('on'); await dormir(2200);
-  pax.push({ nome: 'CL TAVARES - DIREF', novo: 1 }); painelLista(pax); await dormir(2600);
+  pax.push({ nome: 'CL ROBERTO TAVARES LIMA', novo: 1 }); painelLista(pax); await dormir(2600);
   pax[3].id = 'pmaj'; painelLista(pax); await clicar('pmajb'); pax[3].ok = 1; painelLista(pax); await dormir(1000);
   $('painel').classList.remove('on'); await dormir(700);
   legenda(6, 'Só a célula SITUAÇÃO muda', 'O check-in escreve <b>PRESENTE</b> só naquela linha. A planilha <b>nunca</b> troca linhas de lugar nem reorganiza a lista sozinha.');
