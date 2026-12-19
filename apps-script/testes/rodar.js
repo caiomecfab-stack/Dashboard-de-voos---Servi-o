@@ -509,6 +509,16 @@ const mudar = (P, k, id, campos) => { const o = achar(P, k, id); Object.assign(o
     igual(r.map(x => x.nome), ['TB AUGUSTO NOGUEIRA', 'CEL RUI COSTA', 'MAJ PEDRO REIS', 'CAP CARLA MOTA', 'CAP JOAO ALVES', '3S BRUNO DIAS', 'SRA ANA LIMA']);
   });
 
+  await teste('Abreviações das relações: CL, MJ, CP e BR são reconhecidas (CL sobe na antiguidade; BR é oficial-general)', () => {
+    const amb = novoAmbiente();
+    gravar(amb, 'ADM', [['TB', 2, '1'], ['MB', 3, '1'], ['BRIG', 4, '1'], ['CEL', 5, ''], ['TC', 6, ''], ['MAJ', 7, ''], ['CAP', 8, ''], ['3S', 15, '']]
+      .map(([sig, ord, gen], i) => ({ c: 'postos', id: 'pp' + i, novo: true, s: { forca: 'FAB', sig, ord, gen } })));
+    const sep = n => { const r = amb.ctx.PAINEL_separarPosto_(n, amb.ctx.PLAN_postos_()); return (r.posto ? r.posto.sig : '-') + '|' + r.nome; };
+    igual(['CL LARISSA', 'CL R1 DARCTO', 'MJ MAIA', 'CP CASTRO', 'BR SERGIO', 'SRTA ANA'].map(sep), ['CEL|LARISSA', 'CEL|DARCTO', 'MAJ|MAIA', 'CAP|CASTRO', 'BRIG|SERGIO', '-|SRTA ANA']);
+    const r = amb.ctx.PLAN_ordenarAntiguidade_([{ nome: '3S BRUNO DIAS' }, { nome: 'CP CASTRO' }, { nome: 'CL LARISSA' }, { nome: 'MJ MAIA' }, { nome: 'TC FELIPE' }, { nome: 'BR SERGIO' }]);
+    igual(r.map(x => x.nome), ['BR SERGIO', 'CL LARISSA', 'TC FELIPE', 'MJ MAIA', 'CP CASTRO', '3S BRUNO DIAS']);
+  });
+
   console.log('\n' + ok + ' teste(s) ok, ' + falhas + ' falha(s).');
   process.exit(falhas ? 1 : 0);
 })();

@@ -342,7 +342,8 @@ function PLAN_lerAlteradas_(t0, orcamento, pular) {
  * do painel: autoridades no topo, depois posto/graduação, prioridade e nome). Em S3 aparece o link que leva
  * à aba; aí é só dar Ctrl+P (impressão normal do Google Planilhas). A aba some sozinha depois de ~15 min.
  * Nada é guardado no Drive; quem tem a planilha compartilhada imprime; a lista da relação NÃO é mexida.
- * Se já houver alguém PRESENTE, saem só os presentes; senão, todos.
+ * Se já houver alguém PRESENTE, saem só os presentes; senão, todos. Na impressão todas as linhas seguem o
+ * cinza/branco (a cor pintada à mão, ex.: reservas, fica só na relação original).
  */
 const PLAN_CEL_IMPRIMIR = 'R2', PLAN_CEL_IMPRIMIR_TXT = 'S2', PLAN_CEL_LINK = 'S3', PLAN_ABA_IMPR = '🖨 IMPRESSÃO (antiguidade)', PLAN_IMPR_MIN = 15;
 
@@ -409,12 +410,22 @@ function PLAN_gerarAbaImpressao_(ss, sh) {
     const P = SpreadsheetApp.CopyPasteType;
     sel.forEach((l, j) => {
       const de = sh.getRange(ini + l.i, 1, 1, W), para = tmp.getRange(ini + j, 1, 1, W);
-      de.copyTo(para, P.PASTE_FORMAT, false);                       // cor da pessoa (ex.: salmão) vai junto com ela
+      de.copyTo(para, P.PASTE_FORMAT, false);                       // formato da linha (junção, alinhamento); as cores são padronizadas abaixo
       de.copyTo(para, P.PASTE_VALUES, false);
     });
     const colNum = RELA_colNumero_(sh);
     if (sel.length) tmp.getRange(ini, colNum, sel.length, 1).setValues(sel.map((l, j) => [j + 1]));
-    try { RELA_realinharCores_(tmp); } catch (e) {}
+    // impressão padronizada: todas as linhas da lista em cinza/branco (cor pintada à mão e amarelo de repetido
+    // ficam só na relação original)
+    try {
+      const nA = Math.min(cfg.COL_FIM_SOMBRA, W), rg = tmp.getRange(ini, 1, n, nA), bgs = rg.getBackgrounds();
+      const conta = {};
+      bgs.forEach(l => l.forEach(c => { const m = String(c || '').match(/^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i);
+        if (!m) return; const v = [1, 2, 3].map(k => parseInt(m[k], 16));
+        if (Math.max.apply(null, v) - Math.min.apply(null, v) <= 8 && Math.min.apply(null, v) < 250) conta[String(c).toLowerCase()] = (conta[String(c).toLowerCase()] || 0) + 1; }));
+      const cinza = Object.keys(conta).sort((x, y) => conta[y] - conta[x])[0] || '#cccccc';
+      rg.setBackgrounds(bgs.map((l, i) => l.map(() => i % 2 === 0 ? cinza : '#ffffff')));
+    } catch (e) { console.warn('Cores da impressão: ' + e.message); }
     PropertiesService.getScriptProperties().setProperty('IMPR_' + ss.getId(), String(Date.now()));
 
     sh.getRange(PLAN_CEL_LINK).setRichTextValue(SpreadsheetApp.newRichTextValue()

@@ -1311,7 +1311,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a=addp]');
 
 
 /* ---- posto digitado junto com o nome (ex.: "GEN FLAVIO RODRIGUES"): separa o posto e acerta a força ---- */
-{const AL={GENERAL:'GEN',BRIGADEIRO:'BRIG',CORONEL:'CEL',MAJOR:'MAJ',CAPITAO:'CAP',SUBOFICIAL:'SO',SARGENTO:'',SR:'SR',SRA:'SRA'};
+{const AL={GENERAL:'GEN',BRIGADEIRO:'BRIG',CORONEL:'CEL',MAJOR:'MAJ',CAPITAO:'CAP',SUBOFICIAL:'SO',SARGENTO:'',SR:'SR',SRA:'SRA',CL:'CEL',MJ:'MAJ',CP:'CAP',BR:'BRIG',SRTA:'SRA'};
  const sep=(nome,fo)=>{const tk=String(nome||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[º°ª.]/g,' ').split(/\s+/).filter(Boolean);for(let n=2;n>=1;n--){if(tk.length<=n)continue;let sg=tk.slice(0,n).join(' ');if(n==1&&AL[sg]!==undefined)sg=AL[sg];if(!sg)continue;
    const L=S.postos.filter(x=>!x.del&&x.sig==sg);if(!L.length)continue;const r=L.find(x=>(x.forca||'FAB')==fo)||L.find(x=>(x.forca||'FAB')=='FAB')||L[0];return{posto:r.sig,forca:r.forca||'FAB',nome:tk.slice(n).join(' ')}}return null};
  document.addEventListener('change',e=>{const t=e.target;if(!(t.matches&&t.matches('#pl .pc [data-k=nome]')))return;const p=S.pax.find(x=>x.id==t.closest('.pc').dataset.id);if(!p||p.posto)return;
@@ -1329,7 +1329,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a=addp]');
 {const sp=document.getElementById('spl'),fim=()=>{document.documentElement.classList.remove('boot');if(sp){sp.classList.add('out');setTimeout(()=>sp.remove(),500)}};setTimeout(fim,Math.max(0,700-performance.now()))}
 
 /* ---- versão do painel: aparece no acesso e avisa quando houver versão nova no site ---- */
-const PCAN_VER='2026-12-16 21:00';
+const PCAN_VER='2026-12-19 12:00';
 {const lg=$('#lg .mb');if(lg&&!$('#lgver')){const v=document.createElement('small');v.id='lgver';v.style.cssText='display:block;text-align:center;opacity:.55;margin-top:6px';v.textContent='Versão do painel: '+PCAN_VER.split(' ')[0].split('-').reverse().join('/')+' '+PCAN_VER.split(' ')[1];lg.appendChild(v)}
  $('#un')&&($('#un').title='Versão do painel: '+PCAN_VER);
  const chk=async()=>{if(!/^https?:/.test(location.protocol)||!navigator.onLine||TV&&0)return;try{const t=await(await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const PCAN_VER='([^']+)'/);

@@ -397,7 +397,8 @@ function PAINEL_separarPosto_(bruto, postos) {
     'SUBOFICIAL': 'SO', 'SUBTEN': 'ST', 'SUBTENENTE': 'ST', '1TEN': '1T', '2TEN': '2T', '1TENENTE': '1T', '2TENENTE': '2T',
     'TENCEL': 'TC', 'TENENTECORONEL': 'TC', 'CORONEL': 'CEL', 'MAJOR': 'MAJ', 'CAPITAO': 'CAP', 'ASPIRANTE': 'ASP',
     'BRIGADEIRO': 'BRIG', 'TENBRIG': 'TB', 'MAJBRIG': 'MB', 'GENERAL': 'GEN', 'GENEX': 'GEN EX', 'GENDIV': 'GEN DIV', 'GENBDA': 'GEN BDA',
-    'CABO': 'CB', 'SOLDADO': 'SD', 'SOLDADO1': 'S1', 'SOLDADO2': 'S2' };
+    'CABO': 'CB', 'SOLDADO': 'SD', 'SOLDADO1': 'S1', 'SOLDADO2': 'S2',
+    'CL': 'CEL', 'MJ': 'MAJ', 'CP': 'CAP', 'BR': 'BRIG', 'SRTA': 'SRA' };   // [v2] abreviações usadas nas relações (CL, MJ, CP, BR)
   const QUADRO = { AV: 1, INT: 1, ENG: 1, MED: 1, DENT: 1, FARM: 1, CAPL: 1, INF: 1, ESP: 1, QOAV: 1, QOINT: 1, QOENG: 1, QOMED: 1,
     QOAP: 1, QOEA: 1, QOECOM: 1, QCOA: 1, QSS: 1, QOE: 1, QOCON: 1, R1: 1, RR: 1, AR: 1, BMB: 1, BCT: 1, BET: 1, BFT: 1, BEV: 1, BMA: 1, BSO: 1 };
   const cand = n => { const raw = tk.slice(0, n).join(''); return ALIAS[raw] || (sigs[tk.slice(0, n).join(' ')] ? tk.slice(0, n).join(' ') : sigs[raw] ? raw : ''); };
