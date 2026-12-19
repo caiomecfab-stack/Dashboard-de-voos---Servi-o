@@ -133,6 +133,48 @@
   td.hs2 { text-align: center; font-weight: bold; font-size: 10.5px; border-bottom: 2px solid #c9c9c9; }
   td.ft { font-weight: bold; font-size: 11px; border: 1px solid #000; }
   td.ft.big { font-size: 14px; }
+
+  .grade { bottom: 148px !important; }
+  td { height: 21px; }
+  tr.tt td.titr { font-size: 15.5px; font-weight: bold; }
+  tr.tt td.t1 { font-size: 16.5px; }
+  td.avi { border-right: 1px solid #000; }
+  td.avi span { font-size: 12.5px; }
+  td.hl2 { font-size: 14px; }
+  td.mod { font-size: 19px; text-align: left; padding-left: 26px; }
+  td.mat { font-size: 14px; text-align: left; padding-left: 30px; }
+  td.hv3 { font-size: 14px; }
+  td.hs { font-size: 10px; }
+  td.hv2 { font-size: 12px; }
+  td.lt { border-top: 1px solid #000 !important; }
+  td.hd { font-size: 9.5px !important; }
+  td.sl { font-size: 10.5px; } td.sv { font-size: 10.5px; }
+  td.cb { text-align: center; padding: 0; }
+  .caixa { display: inline-block; width: 13px; height: 13px; border: 2px solid #5f6368; border-radius: 2px; font-size: 11px; line-height: 12px; color: #fff; font-weight: bold; vertical-align: middle; }
+  .caixa.on { background: #1a73e8; border-color: #1a73e8; }
+  td.rs { font-weight: bold; font-size: 11px; }
+  td.lk { font-size: 11.5px; color: #1155cc; text-decoration: underline; }
+  .abas { position: absolute; left: 0; right: 0; bottom: 118px; height: 30px; background: #f8f9fa; border-top: 1px solid #dadce0; display: flex; align-items: center; gap: 4px; padding-left: 10px; font-size: 13px; z-index: 6; }
+  .abas .ab-mais, .abas .ab-menu { color: #5f6368; width: 26px; text-align: center; }
+  .abas .ab { padding: 5px 14px; color: #3c4043; border-radius: 4px 4px 0 0; }
+  .abas .ab.at { background: #e8f0fe; color: #1a73e8; font-weight: bold; }
+  .abas .ab.imp { border-bottom: 3px solid #188038; }
+  .impdlg { position: absolute; inset: 0; z-index: 48; background: #e8eaed; display: none; }
+  .impdlg .barra { height: 54px; background: #fff; border-bottom: 1px solid #dadce0; display: flex; align-items: center; padding: 0 20px; gap: 14px; font-size: 18px; color: #202124; }
+  .impdlg .barra .esp { flex: 1; }
+  .impdlg .bt { padding: 8px 20px; border-radius: 4px; font-size: 14px; }
+  .impdlg .bt.c { border: 1px solid #dadce0; color: #1a73e8; }
+  .impdlg .bt.p { background: #1a73e8; color: #fff; font-weight: bold; }
+  .impdlg .prev { position: absolute; left: 40px; top: 80px; width: 820px; height: 500px; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.25); overflow: hidden; }
+  .impdlg .prev .miolo { transform: scale(.66); transform-origin: 0 0; position: absolute; left: 14px; top: 14px; }
+  .impdlg .opc { position: absolute; right: 30px; top: 80px; width: 340px; background: #fff; border-radius: 8px; padding: 18px; font-size: 14px; color: #3c4043; box-shadow: 0 1px 4px rgba(0,0,0,.15); }
+  .impdlg .opc div { margin: 10px 0; display: flex; justify-content: space-between; }
+  .impdlg .opc b { color: #202124; }
+
+  td.avi span { display: inline-block; transform: rotate(180deg) !important; writing-mode: vertical-rl; letter-spacing: 1px; }
+  td.hs { overflow: visible; font-size: 9.5px; }
+  td.hd { font-size: 9px !important; letter-spacing: -.2px; overflow: visible; }
+  .impdlg .miolo th, .impdlg .miolo td.lin { visibility: hidden; border-color: transparent; }
 </style>
 </head>
 <body>
@@ -140,6 +182,8 @@
   <div class="topo"><div class="ico"></div><div><div class="titulo">RELA C-99 BR-GL 19.12.26 AS 14H00</div><div class="sub">Relação de passageiros · exemplo de treinamento (dados fictícios)</div></div></div>
   <div class="fx"><div class="ref" id="ref">C14</div><div class="fxi">fx</div><div class="val" id="fxval"></div></div>
   <div class="grade"><table id="tab"></table></div>
+  <div id="abas" class="abas"></div>
+  <div id="impdlg" class="impdlg"></div>
   <div class="legenda"><div class="num" id="lnum">1</div><div><div class="t1" id="lt1"></div><div class="t2" id="lt2"></div></div></div>
   <div id="painel">
     <h3>Painel PCAN-BR</h3><div style="color:#94a3b8;font-size:12px">Check-in · simulação</div>
@@ -173,7 +217,7 @@ let lista = [
   L('TC ANA PAULA REZENDE', { pri: '5', resp: 'TC REZENDE', mot: 'FÉRIAS', ck: 'PRESENTE' }),
   L('SRA MARINA COSTA REZENDE', { pri: '5', resp: 'TC REZENDE', mot: 'FÉRIAS', ck: 'PRESENTE' }),
   L('SRTA JULIANA MOTA LIMA', { pri: '6', resp: 'CL MOTA', mot: 'PARTIC.', manual: '#e6b8af' }),
-  L(''), L(''), L(''), L(''), L(''), L('')
+  L(''), L(''), L(''), L(''), L('')
 ];
 let filtrado = false, hover = null;
 const COLS = ['A','B','C','D','E','F','G','H','I','J','K','L','M'];
@@ -190,48 +234,59 @@ function numeros() {
 }
 function bg(r, i) { if (r.cor) return r.cor; if (r.manual) return r.manual; if (r.fixa) return r.fixa; if (!r.fmt) return '#ffffff'; return i % 2 === 0 ? '#d9d9d9' : '#ffffff'; }
 
-const CW = { A: 8, B: 24, C: 116, D: 84, E: 150, F: 100, G: 46, H: 62, I: 52, J: 52, K: 64, L: 150, M: 104, N: 8, O: 92, P: 82 };
+const CW = { A: 7, B: 20, C: 90, D: 89, E: 142, F: 90, G: 39, H: 52, I: 51, J: 52, K: 58, L: 135, M: 99, N: 5, O: 78, P: 64, Q: 6, R: 22, S: 148 };
+let aba = 'rel', caixaImpr = false, linkImpr = '', listaImp = [];
 function desenhar(foco) {
-  const nums = numeros(), presentes = lista.filter(r => r.ck === 'PRESENTE' && r.nome).length;
+  const imp = aba === 'imp';
+  const L0 = imp ? listaImp : lista;
+  const nums = imp ? L0.map((r, i) => r.nome ? String(i + 1) : '') : numeros();
+  const presentes = L0.filter(r => r.ck === 'PRESENTE' && r.nome).length;
   const cols = Object.keys(CW);
   let h = '<colgroup><col style="width:30px">' + cols.map(c => '<col style="width:' + CW[c] + 'px">').join('') + '</colgroup>';
   h += '<tr><th class="lin"></th>' + cols.map(c => '<th>' + c + '</th>').join('') + '</tr>';
   const lado = (rot, val) => '<td class="sl">' + rot + '</td><td class="sv">' + val + '</td>';
-  h += '<tr><td class="lin">1</td><td colspan="14" class="titr" id="tl">COMANDO DA AERONAUTICA</td>' + lado('TOTAL DE PAX', presentes) + '</tr>';
-  h += '<tr><td class="lin">2</td><td colspan="14" class="titr">SISTEMA DO CORREIO AÉREO NACIONAL</td>' + lado('PESO DE PAX', 0) + '</tr>';
-  h += '<tr><td class="lin">3</td><td colspan="14" class="titr">RELAÇÃO DE PASSAGEIROS</td>' + lado('PESO DE BAG', 0) + '</tr>';
-  h += '<tr><td class="lin">4</td><td colspan="2" rowspan="3" class="avi" id="bx1a"><span>AVIÃO</span></td><td rowspan="2" class="hl2">MODELO:</td><td colspan="2" rowspan="2" class="mod">C - 99</td><td colspan="6"></td><td class="hs" id="bx3a">DATA DO VOO:</td><td colspan="2" class="hv2"><u>19/12/2026</u></td>' + lado('TOTAL DE PESO', 0) + '</tr>';
-  h += '<tr><td class="lin">5</td><td class="hl2" id="bx2a">TERMINAL:</td><td colspan="5" class="hv3">PIONEIROS DO CAN</td><td class="hs">CHAMADA:</td><td colspan="2" class="hv2"><u>12:00</u></td>' + lado('QTY BAGAGENS', 0) + '</tr>';
-  h += '<tr><td class="lin">6</td><td class="hl2">MATRÍCULA:</td><td colspan="2" class="mat" id="bx1b">2527</td><td class="hl2">ROTA:</td><td colspan="5" class="hv3" id="bx2b">SBBR - SBGL</td><td class="hs">DECOLAGEM:</td><td colspan="2" class="hv2" id="bx3b"><u>14:00</u></td>' + lado('MODELO ANV', 'C - 99') + '</tr>';
-  h += '<tr><td class="lin">7</td><td colspan="16" style="height:12px"></td></tr>';
-  h += '<tr><td class="lin">8</td><td class="hd" colspan="2" rowspan="2">N°</td><td class="hd" colspan="3" rowspan="2">NOME DO PASSAGEIRO</td><td class="hd" rowspan="2">CPF:</td><td class="hd" rowspan="2">DEST</td><td class="hd" rowspan="2">PRIORIDADE</td><td class="hd" colspan="2" style="border-bottom:0">PESO</td><td class="hd" rowspan="2">N°<br>BAGAGEM</td><td class="hd" rowspan="2">RESPONSAVEL PELA INSCRIÇÃO</td><td class="hd" colspan="2" rowspan="2">MOTIVO</td><td></td><td></td></tr>';
-  h += '<tr><td class="lin">9</td><td class="hd" style="border-top:0">PAX</td><td class="hd" style="border-top:0">BAG</td><td class="hs2" id="hdO">SITUAÇÃO<span class="funil' + (filtrado ? ' ativo' : '') + '" id="funil"></span></td><td class="hs2">AUSENCIA</td></tr>';
+  const ck = (on, id) => '<td class="cb" id="' + id + '"><span class="caixa' + (on ? ' on' : '') + '">' + (on ? '✓' : '') + '</span></td>';
+  const qrs = n => {
+    if (imp) return '<td colspan="3"></td>';
+    if (n === 1) return '<td></td>' + ck(true, 'cxAut') + '<td class="rs">AUTOMAÇÃO</td>';
+    if (n === 2) return '<td></td>' + ck(caixaImpr, 'cxImp') + '<td class="rs">IMPRIMIR NA ANTIGUIDADE</td>';
+    if (n === 3) return '<td></td><td></td><td class="lk" id="lnkImp">' + linkImpr + '</td>';
+    return '<td colspan="3"></td>';
+  };
+  h += '<tr class="tt"><td class="lin">1</td><td colspan="14" class="titr t1" id="tl">COMANDO DA AERONAUTICA</td>' + lado('TOTAL DE PAX', presentes) + qrs(1) + '</tr>';
+  h += '<tr class="tt"><td class="lin">2</td><td colspan="14" class="titr">SISTEMA DO CORREIO AÉREO NACIONAL</td>' + lado('PESO DE PAX', 0) + qrs(2) + '</tr>';
+  h += '<tr class="tt"><td class="lin">3</td><td colspan="14" class="titr">RELAÇÃO DE PASSAGEIROS</td>' + lado('PESO DE BAG', 0) + qrs(3) + '</tr>';
+  h += '<tr class="hh"><td class="lin">4</td><td></td><td rowspan="3" class="avi" id="bx1a"><span>AVIÃO</span></td><td rowspan="2" class="hl2">MODELO:</td><td rowspan="2" class="mod">C - 99</td><td></td><td colspan="5"></td><td class="hs" id="bx3a">DATA DO VOO:</td><td colspan="2" class="hv2"><u>19/12/2026</u></td><td></td>' + lado('TOTAL DE PESO', 0) + qrs(4) + '</tr>';
+  h += '<tr class="hh"><td class="lin">5</td><td></td><td></td><td class="hl2" id="bx2a">TERMINAL:</td><td colspan="3" class="hv3">PIONEIROS DO CAN</td><td></td><td class="hs lt">CHAMADA:</td><td colspan="2" class="hv2 lt"><u>12:00</u></td><td></td>' + lado('QTY BAGAGENS', 0) + qrs(5) + '</tr>';
+  h += '<tr class="hh"><td class="lin">6</td><td></td><td class="hl2 lt">MATRÍCULA:</td><td class="mat lt" id="bx1b">2527</td><td></td><td class="hl2 lt">ROTA:</td><td colspan="3" class="hv3 lt" id="bx2b">SBBR - SBGL</td><td></td><td class="hs lt">DECOLAGEM:</td><td colspan="2" class="hv2 lt" id="bx3b"><u>14:00</u></td><td></td>' + lado('MODELO ANV', 'C - 99') + qrs(6) + '</tr>';
+  h += '<tr><td class="lin">7</td><td colspan="19" style="height:12px"></td></tr>';
+  h += '<tr><td class="lin">8</td><td class="hd" colspan="2" rowspan="2">N°</td><td class="hd" colspan="3" rowspan="2">NOME DO PASSAGEIRO</td><td class="hd" rowspan="2">CPF:</td><td class="hd" rowspan="2">DEST</td><td class="hd" rowspan="2">PRIORIDADE</td><td class="hd" colspan="2" style="border-bottom:0">PESO</td><td class="hd" rowspan="2">N°<br>BAGAGEM</td><td class="hd" rowspan="2">RESPONSAVEL PELA<br>INSCRIÇÃO</td><td class="hd" colspan="2" rowspan="2">MOTIVO</td><td></td><td></td><td colspan="3"></td></tr>';
+  h += '<tr><td class="lin">9</td><td class="hd" style="border-top:0">PAX</td><td class="hd" style="border-top:0">BAG</td><td class="hs2" id="hdO">SITUAÇÃO<span class="funil' + (filtrado ? ' ativo' : '') + '" id="funil"></span></td><td class="hs2">AUSENCIA</td><td colspan="3"></td></tr>';
   const chip = (v, id, cor) => '<td' + (id ? ' id="' + id + '"' : '') + ' class="cc" style="background:' + cor + '"><span class="chip' + (v === 'PRESENTE' ? ' ok' : '') + '"><span>' + (v || '') + '</span><span class="sv2">▾</span></span></td>';
   const linhaDados = (lin, r, i, n) => {
-    const base = bg(Object.assign({}, r, { cor: '' }), i), corNome = r.cor || base;
+    const base = imp ? (i % 2 === 0 ? '#d9d9d9' : '#ffffff') : bg(Object.assign({}, r, { cor: '' }), i), corNome = imp ? base : (r.cor || base);
     const cel = (k, txt, cls, span, cor) => '<td id="c' + lin + k + '"' + (span > 1 ? ' colspan="' + span + '"' : '') + ' class="dd ' + (cls || '') + (foco === lin + k ? ' sel' : '') + '" style="background:' + (cor || base) + '">' + txt + '</td>';
     const vazio = k => '<td id="c' + lin + k + '" class="dd" style="background:' + base + '"></td>';
     const centro = r.fmt ? 'c' : '';
     const nomeTxt = r.editando != null ? r.editando + '<span class="caret"></span>' : r.nome;
-    const nomeCls = (r.editando != null ? 'edit' : '') + (r.nota ? ' nota' : '');
+    const nomeCls = (r.editando != null ? 'edit' : '') + (r.nota && !imp ? ' nota' : '');
     let t = r.junta ? cel('B', n, '', 2) : vazio('A') + cel('B', n, '', 1);
     t += r.junta ? cel('C', nomeTxt, nomeCls, 3, corNome) : cel('C', nomeTxt, nomeCls, 1, corNome) + vazio('D') + vazio('E');
     t += cel('F', r.cpf, centro) + cel('G', r.dest, centro) + cel('H', r.pri, centro) + cel('I', '', centro) + cel('J', '', centro) + cel('K', '', centro) + cel('L', r.resp, centro);
     t += r.junta ? cel('M', r.mot, centro, 2) : cel('M', r.mot, centro, 1) + vazio('N');
-    return t + chip(r.ck, 'c' + lin + 'O', base) + chip('', 'c' + lin + 'P', base);
+    return t + chip(r.ck, 'c' + lin + 'O', base) + chip('', 'c' + lin + 'P', base) + '<td colspan="3"></td>';
   };
   h += '<tr><td class="lin">10</td>' + linhaDados(10, L(''), 1, '') + '</tr>';
-  lista.forEach((r, i) => {
-    const lin = INI + i, oculta = filtrado && r.ck !== 'PRESENTE';
+  L0.forEach((r, i) => {
+    const lin = INI + i, oculta = !imp && filtrado && r.ck !== 'PRESENTE';
     h += '<tr class="' + (oculta ? 'oculta' : '') + '"><td class="lin">' + lin + '</td>' + linhaDados(lin, r, i, nums[i]) + '</tr>';
   });
-  const rod = INI + lista.length, cz = '#d9d9d9';
+  const rod = INI + L0.length, cz = '#d9d9d9';
   h += '<tr><td class="lin">' + rod + '</td><td colspan="2" class="dd" style="background:' + cz + '"></td><td colspan="3" class="dd" style="background:' + cz + '"></td>' +
-       ['', '', '', '0', '0', '0', ''].map(x => '<td class="dd c" style="background:' + cz + '">' + x + '</td>').join('') + '<td colspan="2" class="dd" style="background:' + cz + '"></td>' + chip('', '', cz) + chip('', '', cz) + '</tr>';
-  h += '<tr><td class="lin">' + (rod + 1) + '</td><td colspan="5" class="ft">CHEFE DO PCAN:</td><td rowspan="2" class="ft c">TOTAL DE PAX:</td><td rowspan="2" class="ft c big" id="totpax">' + presentes + '</td><td class="ft c">SOMA:</td><td class="ft c">0</td><td class="ft c">0</td><td class="ft">CMT ANV:</td><td colspan="3" class="ft"></td><td></td><td></td></tr>';
-  h += '<tr><td class="lin">' + (rod + 2) + '</td><td colspan="4" class="ft">DESPACHANTE:</td><td class="ft">HR EMBARQUE:</td><td class="ft c">TOTAL:</td><td colspan="2" class="ft c">0</td><td class="ft">MEC ANV:</td><td colspan="3" class="ft" id="brc"></td><td></td><td></td></tr>';
+       ['', '', '', '0', '0', '0', ''].map(x => '<td class="dd c" style="background:' + cz + '">' + x + '</td>').join('') + '<td colspan="2" class="dd" style="background:' + cz + '"></td>' + chip('', '', cz) + chip('', '', cz) + '<td colspan="3"></td></tr>';
+  h += '<tr><td class="lin">' + (rod + 1) + '</td><td colspan="5" class="ft">CHEFE DO PCAN:</td><td rowspan="2" class="ft c">TOTAL DE PAX:</td><td rowspan="2" class="ft c big" id="totpax">' + presentes + '</td><td class="ft c">SOMA:</td><td class="ft c">0</td><td class="ft c">0</td><td class="ft">CMT ANV:</td><td colspan="3" class="ft"></td><td></td><td></td><td colspan="3"></td></tr>';
+  h += '<tr><td class="lin">' + (rod + 2) + '</td><td colspan="4" class="ft">DESPACHANTE:</td><td class="ft">HR EMBARQUE:</td><td class="ft c">TOTAL:</td><td colspan="2" class="ft c">0</td><td class="ft">MEC ANV:</td><td colspan="3" class="ft" id="brc"></td><td></td><td></td><td colspan="3"></td></tr>';
   $('tab').innerHTML = h;
-  // molduras (borda grossa da relação e caixas do cabeçalho)
   const g = document.querySelector('.grade').getBoundingClientRect();
   const caixa = (idm, a, b, esp) => {
     let m = $(idm); if (!m) { m = document.createElement('div'); m.id = idm; m.className = 'moldura'; document.querySelector('.grade').appendChild(m); }
@@ -239,6 +294,23 @@ function desenhar(foco) {
     Object.assign(m.style, { left: (r1.left - g.left) + 'px', top: (r1.top - g.top) + 'px', width: (r2.right - r1.left) + 'px', height: (r2.bottom - r1.top) + 'px', borderWidth: esp + 'px' });
   };
   caixa('mold0', 'tl', 'brc', 2); caixa('mold1', 'bx1a', 'bx1b', 1); caixa('mold2', 'bx2a', 'bx2b', 1); caixa('mold3', 'bx3a', 'bx3b', 1);
+  abas();
+}
+function abas() {
+  $('abas').innerHTML = '<span class="ab-mais">＋</span><span class="ab-menu">☰</span>' +
+    '<span class="ab' + (aba === 'rel' ? ' at' : '') + '" id="abRel">RELAÇÃO</span>' +
+    (listaImp.length ? '<span class="ab imp' + (aba === 'imp' ? ' at' : '') + '" id="abImp">🖨 IMPRESSÃO (antiguidade)</span>' : '');
+}
+// antiguidade (mesma regra do sistema): autoridade, posto, nome
+function ordem(nome) {
+  const t = nome.split(' ')[0], O = { TB: 2, MB: 3, BR: 4, BRIG: 4, CL: 5, CEL: 5, TC: 6, MJ: 7, MAJ: 7, CP: 8, CAP: 8, '1T': 9, '2T': 10, SO: 12, '1S': 13, '2S': 14, '3S': 15, CB: 16, SR: 30, SRA: 31, SRTA: 31 };
+  return { aut: ['TB', 'MB', 'BR', 'BRIG'].indexOf(t) >= 0 ? 1 : 0, o: O[t] || 999 };
+}
+function montarImpressao() {
+  const pres = lista.filter(r => r.nome && r.ck === 'PRESENTE');
+  const sel = (pres.length ? pres : lista.filter(r => r.nome)).slice().sort((a, b) => { const x = ordem(a.nome), y = ordem(b.nome); return (y.aut - x.aut) || (x.o - y.o) || a.nome.localeCompare(b.nome); });
+  listaImp = sel.map(r => Object.assign({}, r, { cor: '', nota: '', manual: '', fixa: '' }));
+  while (listaImp.length < lista.length) listaImp.push(L(''));
 }
 
 function etiqueta(id, texto, ms, lado) {
@@ -306,7 +378,7 @@ function painelLista(itens) {
 
 async function roteiro() {
   desenhar();
-  await cartao('<h1>Relação de passageiros (RELA): o que mudou</h1><p>Modelo usado no PCAN-BR · Terminal Pioneiros do CAN</p><p>A planilha agora faz sozinha a formatação, a numeração, o destino, o CPF das autoridades e avisa nome repetido.</p><div class="marca">Vídeo de treinamento · nomes e CPFs fictícios</div>', 6000);
+  await cartao('<h1>Relação de passageiros (RELA): o que mudou</h1><p>Modelo usado no PCAN-BR · Terminal Pioneiros do CAN</p><p>A planilha agora faz sozinha a formatação, a numeração, o destino, o CPF das autoridades, avisa nome repetido e imprime na antiguidade.</p><div class="marca">Vídeo de treinamento · nomes e CPFs fictícios</div>', 6000);
 
   // 1) minúsculas -> CAIXA ALTA, Nº, DEST
   legenda(1, 'Digite o nome do jeito que for', 'Pode digitar em <b>minúsculas</b>. Ao apertar <b>Enter</b>, a planilha passa para <b>CAIXA ALTA</b> e já coloca o <b>Nº</b> e o <b>DEST</b>.');
@@ -407,12 +479,48 @@ async function roteiro() {
   linha(14).ck = 'PRESENTE'; desenhar(); piscar(['c14O', 'totpax']); etiqueta('c14O', 'Check-in do painel: PRESENTE', 4000, 'cima'); etiqueta('totpax', 'TOTAL DE PAX atualizado', 4000, 'cima');
   await dormir(5000);
 
+  // 7) impressão na antiguidade
+  legenda(7, 'Imprimir na antiguidade', 'Marque a caixinha <b>IMPRIMIR NA ANTIGUIDADE</b> (R2). A planilha monta uma <b>aba de impressão</b> já em ordem de antiguidade.');
+  await clicar('cxImp'); caixaImpr = true; desenhar(); etiqueta('cxImp', 'Marque aqui (R2)', 2600); await dormir(1800);
+  montarImpressao(); caixaImpr = false; linkImpr = '🖨 Ir para a impressão (presentes, 14:05)'; desenhar();
+  toast('Relação na antiguidade pronta', 'Clique em "🖨 Ir para a impressão" (S3) ou na aba verde e dê Ctrl+P.');
+  etiqueta('abImp', 'Aba de impressão criada', 3800, 'cima'); await dormir(500); etiqueta('lnkImp', 'Link para a impressão (S3)', 3400);
+  await dormir(3800); semToast();
+  await clicar('lnkImp'); aba = 'imp'; desenhar();
+  legenda(7, 'Aba de impressão: na antiguidade', 'Autoridades no topo, depois <b>posto/graduação</b> e nome. Só os <b>PRESENTES</b> (se ninguém foi marcado, saem todos), <b>Nº 1, 2, 3…</b> e todas as linhas em <b>cinza/branco</b>.');
+  etiqueta('c11C', 'Autoridade no topo', 3600, 'cima');
+  await dormir(1200); etiqueta('c14C', 'Reserva: cor padrão na impressão', 3400);
+  await dormir(1200); etiqueta('c11B', 'Nº na nova ordem', 2600);
+  await dormir(3600);
+  legenda(7, 'Ctrl+P: impressão normal', 'Com a aba verde aberta, aperte <b>Ctrl+P</b>: é a impressão normal do Google Planilhas. Nada é guardado no Drive e a relação original não muda.');
+  toast('⌨ Ctrl + P', 'Imprimir'); await dormir(1300); semToast();
+  const dlg = $('impdlg');
+  dlg.innerHTML = '<div class="barra">Configurações de impressão<span class="esp"></span><span class="bt c">Cancelar</span><span class="bt p" id="dlgOk">PRÓXIMA</span></div>' +
+    '<div class="prev"><div class="miolo">' + document.querySelector('.grade').innerHTML + '</div></div>' +
+    '<div class="opc"><div><span>Imprimir</span><b>Página atual</b></div><div><span>Tamanho do papel</span><b>A4</b></div><div><span>Orientação</span><b>Paisagem</b></div><div><span>Escala</span><b>Ajustar à largura</b></div><div><span>Margens</span><b>Normal</b></div></div>';
+  dlg.querySelectorAll('.miolo [id]').forEach(e => e.removeAttribute('id'));
+  dlg.querySelector('.miolo').style.position = 'relative';
+  dlg.style.display = 'block'; await dormir(2600);
+  await clicar('dlgOk'); dlg.style.display = 'none'; await dormir(600);
+
+  legenda(8, 'Mudou algo? Marque de novo', 'Fez alguma alteração na relação? Volte na aba <b>RELAÇÃO</b>, marque <b>IMPRIMIR NA ANTIGUIDADE</b> de novo: a impressão é <b>refeita na hora</b> com a lista atual.');
+  await clicar('abRel'); aba = 'rel'; desenhar(); await dormir(900);
+  await clicar('c17O'); linha(17).ck = 'PRESENTE'; desenhar(); piscar(['c17O']); etiqueta('c17O', 'CL marcado PRESENTE', 3000, 'cima'); await dormir(2600);
+  await clicar('cxImp'); caixaImpr = true; desenhar(); await dormir(1500);
+  montarImpressao(); caixaImpr = false; linkImpr = '🖨 Ir para a impressão (presentes, 14:07)'; desenhar(); etiqueta('lnkImp', 'Impressão refeita', 2600); await dormir(2400);
+  await clicar('lnkImp'); aba = 'imp'; desenhar(); piscar(['c12C']);
+  etiqueta('c12C', 'Atualizou: CL entrou na ordem certa (coronel)', 4200);
+  legenda(8, 'Sempre atualizada', 'A aba de impressão mostra a relação do momento em que a caixinha foi marcada. Ela <b>some sozinha</b> em uns 15 minutos.');
+  await dormir(5200);
+  aba = 'rel'; desenhar();
+
   await cartao('<h1>Cuidados no dia a dia</h1><ul>' +
     '<li>Pode <b>reordenar a lista inteira</b> à vontade: cada passageiro continua ligado à sua linha.</li>' +
     '<li><b>Não classifique só uma coluna</b> (só a de nomes): se acontecer, ninguém é excluído e o painel avisa.</li>' +
     '<li>A caixinha <b>AUTOMAÇÃO</b> (célula R1) desliga a automação só daquela relação.</li>' +
     '<li>Célula pintada à mão (verde, vermelho…) <b>nunca</b> tem a cor trocada.</li>' +
-    '<li>Viu um <b>amarelo</b>? Confira o nome repetido antes do embarque.</li></ul>', 11000);
+    '<li>Viu um <b>amarelo</b>? Confira o nome repetido antes do embarque.</li>' +
+    '<li>Imprimir na antiguidade: caixinha <b>R2</b> → aba verde <b>🖨 IMPRESSÃO</b> → <b>Ctrl+P</b>.</li></ul>', 12000);
   await cartao('<h1>Pronto!</h1><p>Digite normalmente: a planilha cuida da formatação, da numeração e dos avisos.</p><div class="marca">PCAN-BR · vídeo de treinamento · nomes e CPFs fictícios</div>', 3600);
   window.__fim = true;
 }
