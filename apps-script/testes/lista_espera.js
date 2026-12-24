@@ -84,5 +84,16 @@ teste('O painel recebe o passageiro depois que a relação é lida', () => {
   const s = montar(5); s.marcar(s.pessoa('JOAO SILVA'));
   if (!s.amb.props['SUJA_' + s.rel.arq.id]) throw new Error('relação não foi marcada como alterada');
 });
+teste('LE_instalar acha a planilha sozinho; com duas, pede o link; sem nenhuma, avisa', () => {
+  const s = montar(5); s.qr.insertSheet('Voos do dia'); s.sh.getRange(2, 2).setValue('');
+  const lista = arqs => () => { let i = 0; return { hasNext: () => i < arqs.length, next: () => arqs[i++] }; };
+  const gat = []; s.amb.ctx.ScriptApp = { getProjectTriggers: () => gat, newTrigger: fn => ({ forSpreadsheet: id => ({ onEdit: () => ({ create: () => gat.push({ getHandlerFunction: () => fn, getTriggerSourceId: () => id }) }) }) }) };
+  s.amb.ctx.DriveApp.searchFiles = lista([s.rel.arq, s.qr]); s.amb.ctx.LE_instalar(); s.amb.ctx.LE_instalar();
+  igual([s.amb.props.LE_PLANILHA_ID, gat.length], [s.qr.getId(), 1]);
+  const erro = re => { delete s.amb.props.LE_PLANILHA_ID; try { s.amb.ctx.LE_instalar(); } catch (e) { if (re.test(e.message)) return; throw e; } throw new Error('não deu erro'); };
+  const outra = s.amb.ctx.SpreadsheetApp.create('QR cópia'); outra.insertSheet('Respostas'); outra.insertSheet('Voos do dia');
+  s.amb.ctx.DriveApp.searchFiles = lista([s.qr, outra]); erro(/Achei 2/);
+  s.amb.ctx.DriveApp.searchFiles = lista([]); erro(/Não achei a planilha/);
+});
 console.log('\n' + ok + ' teste(s) ok, ' + falhas + ' falha(s).');
 process.exit(falhas ? 1 : 0);

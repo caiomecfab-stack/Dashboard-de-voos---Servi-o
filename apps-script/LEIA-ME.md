@@ -29,7 +29,7 @@ Agora:
 | `30_PAINEL_PLANILHA.gs` | projeto **PCAN-BR Painel** (painel ⇄ relação, com linha fixa) |
 | `40_RELA_AGENDA.gs` | projeto **PCAN-BR Painel** (automação da Agenda, com *CRIAR* e *EXCLUIR*) |
 | `90_MIGRACAO.gs` | projeto **PCAN-BR Painel** (traz as anotações do projeto antigo) |
-| `50_LISTA_ESPERA.gs` | projeto **PCAN-BR Painel** (caixa *EMBARCAR*: lista de espera do QR Code → relação). Colar o link da planilha do QR Code em `LE_PLANILHA` e executar `LE_instalar`. Usa 1 gatilho (total: 20 de 20) |
+| `50_LISTA_ESPERA.gs` | projeto **PCAN-BR Painel** (caixa *EMBARCAR*: lista de espera do QR Code → relação). Executar `LE_instalar` (ele acha a planilha do QR Code). Usa 1 gatilho (total: 20 de 20) |
 | `EXPORTAR_NO_PROJETO_ANTIGO.gs` | projeto **antigo da Agenda** (só para a migração) |
 | `testes/` | não vai para o Google. São os testes: `node apps-script/testes/rodar.js` |
 

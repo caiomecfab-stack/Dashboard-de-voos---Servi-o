@@ -2,7 +2,7 @@
  * PCAN-BR · 50_LISTA_ESPERA.gs — caixa EMBARCAR: lista de espera (QR Code) -> relação do voo
  * ---------------------------------------------------------------------------
  * Fica no projeto "PCAN-BR Painel", para usar a MESMA trava das relações que a agenda e o painel usam.
- * INSTALAR: cole o link da planilha do QR Code em LE_PLANILHA e execute LE_instalar (uma vez).
+ * INSTALAR: execute LE_instalar (uma vez). Ele acha sozinho a planilha do QR Code no Drive.
  *
  *  - Marcou EMBARCAR: a pessoa é escrita na primeira linha vazia da relação do voo (sem linha vazia, cria uma).
  *  - Só escreve em linha sem nome, sem responsável, sem motivo e sem CPF. Ninguém é apagado nem reordenado.
@@ -10,7 +10,7 @@
  *  - Não deu: a caixa é desmarcada e uma nota na própria célula diz o motivo.
  *  - Respeita a chave geral, a caixinha R1 e a DATA_INICIO.
  */
-const LE_PLANILHA = '';                      // <<< cole aqui o link (ou o ID) da planilha do QR Code
+const LE_PLANILHA = '';                      // pode ficar vazio. Só preencha se LE_instalar pedir (link docs.google.com/spreadsheets/...)
 const LE_ABA = 'Respostas';
 const LE_COL = 23;                           // W = EMBARCAR
 const LE_TITULO = 'EMBARCAR';
@@ -25,10 +25,26 @@ function LE_id_() {
   return m ? m[1] : t;
 }
 
+/** Procura no Drive a planilha da lista de espera: tem as abas "Respostas" e "Voos do dia". */
+function LE_descobrir_() {
+  const it = DriveApp.searchFiles('fullText contains "COLAR AQUI" and mimeType = "application/vnd.google-apps.spreadsheet" and trashed = false');
+  const achadas = [];
+  while (it.hasNext()) {
+    const f = it.next();
+    if (f.isTrashed() || /^RELA\s/i.test(f.getName())) continue;
+    try { const ss = SpreadsheetApp.open(f); if (ss.getSheetByName(LE_ABA) && ss.getSheetByName('Voos do dia')) achadas.push(ss); }
+    catch (e) { console.warn('Não abriu ' + f.getName() + ': ' + e.message); }
+  }
+  if (achadas.length === 1) return achadas[0].getId();
+  if (!achadas.length) throw new Error('Não achei a planilha do QR Code. Cole em LE_PLANILHA o endereço dela (docs.google.com/spreadsheets/...) e execute de novo.');
+  throw new Error('Achei ' + achadas.length + ' planilhas de lista de espera. Cole em LE_PLANILHA o link da que está em uso: ' +
+    achadas.map(s => s.getName() + ' = ' + s.getUrl()).join(' | '));
+}
+
 /** Executar UMA vez: cria a coluna EMBARCAR e o gatilho. Pode executar de novo sem duplicar nada. */
 function LE_instalar() {
-  const id = LE_id_();
-  if (!id) throw new Error('Cole o link da planilha do QR Code em LE_PLANILHA (arquivo 50_LISTA_ESPERA) e execute de novo.');
+  if (/script\.google\.com/.test(LE_PLANILHA)) throw new Error('LE_PLANILHA tem o link do formulário. Deixe vazio ( \'\' ) e execute de novo.');
+  const id = LE_id_() || LE_descobrir_();
   const ss = SpreadsheetApp.openById(id);
   const sh = ss.getSheetByName(LE_ABA);
   if (!sh) throw new Error('A planilha "' + ss.getName() + '" não tem a aba "' + LE_ABA + '". Confira o link.');
@@ -45,7 +61,7 @@ function LE_instalar() {
     atuais.filter(t => t.getHandlerFunction() === 'LE_aoEditar').forEach(t => ScriptApp.deleteTrigger(t));
     ScriptApp.newTrigger('LE_aoEditar').forSpreadsheet(id).onEdit().create();
   }
-  console.log('Pronto: caixa EMBARCAR ativa na planilha "' + ss.getName() + '". Gatilhos do projeto: ' + ScriptApp.getProjectTriggers().length + ' de 20.');
+  console.log('Pronto: caixa EMBARCAR ativa na planilha "' + ss.getName() + '" (' + ss.getUrl() + '). Gatilhos do projeto: ' + ScriptApp.getProjectTriggers().length + ' de 20.');
 }
 
 /** Gatilho de edição da planilha do QR Code. */
