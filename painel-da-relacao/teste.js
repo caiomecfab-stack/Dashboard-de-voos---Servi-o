@@ -10,11 +10,17 @@ p(8, 8, 'PAX'); p(8, 9, 'BAG'); p(8, 14, 'SITUAÇÃO');
   .forEach((x, i) => { const r = 10 + i; p(r, 2, x[0]); p(r, 6, x[1]); p(r, 7, x[2]); p(r, 8, x[3]); p(r, 9, x[4]); p(r, 10, x[5]); p(r, 14, x[6]); });
 p(20, 0, 'CHEFE DO PCAN:'); p(21, 2, 'DEPOIS DO RODAPÉ');
 let escritas = 0;
-const sheet = new Proxy({ getMaxRows: () => 700, getMaxColumns: () => 26, getLastRow: () => L.length,
-  getRange: (r, c, nl, nc) => ({ getDisplayValues: () => L.slice(r - 1, r - 1 + nl).map(l => l.slice(c - 1, c - 1 + nc)) }) },
-  { get: (o, k) => k in o ? o[k] : (() => { escritas++; }) });
-const ss = { getActiveSheet: () => sheet, getSheets: () => [sheet], getName: () => 'RELA TESTE', getSpreadsheetTimeZone: () => 'America/Sao_Paulo' };
-const api = new Function('SpreadsheetApp', 'Utilities', 'HtmlService', fs.readFileSync(D + 'PainelVoo.gs', 'utf8') + ';return{PV_ler}')({ getActiveSpreadsheet: () => ss }, { formatDate: () => '10:00:00' }, {});
+const sheet = { getMaxRows: () => 700, getMaxColumns: () => 26, getLastRow: () => L.length,
+  getRange: (r, c, nl, nc) => ({
+    getDisplayValues: () => L.slice(r - 1, r - 1 + nl).map(l => l.slice(c - 1, c - 1 + nc).map(String)),
+    getValue: () => L[r - 1][c - 1],
+    setValue: v => { if (v === 'DESTINO INVALIDO') throw new Error('validação'); escritas++; L[r - 1][c - 1] = typeof v === 'string' ? v.replace(/^'/, '') : v; }
+  }) };
+const cache = {};
+const CacheService = { getScriptCache: () => ({ get: k => cache[k] || null, put: (k, v) => { cache[k] = v; }, remove: k => { delete cache[k]; }, getAll: ks => Object.fromEntries(ks.filter(k => cache[k]).map(k => [k, cache[k]])) }) };
+const LockService = { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) };
+const ss = { getId: () => 'REL', getActiveSheet: () => sheet, getSheets: () => [sheet], getName: () => 'RELA TESTE', getSpreadsheetTimeZone: () => 'America/Sao_Paulo' };
+const api = new Function('SpreadsheetApp', 'Utilities', 'HtmlService', 'CacheService', 'LockService', fs.readFileSync(D + 'PainelVoo.gs', 'utf8') + ';return{PV_ler,PV_segurar,PV_soltar,PV_salvar,PV_excluir}')({ getActiveSpreadsheet: () => ss, flush() {} }, { formatDate: () => '10:00:00' }, {}, CacheService, LockService);
 const d = api.PV_ler();
 // lista de relações (App da Web): só "RELA ... dd.mm.aa" de hoje em diante, em ordem
 const nomes = ['RELA C-99 BR-GR 26.12.26 AS 08H00', 'RELA C-97 BR-GL 24.12.26', 'RELA C-97 BR-GL 23.12.26', 'RELA C-95 BR-AN 02.01.27 AS 07H30', 'Cópia de RELA C-99 27.12.26', 'RELATORIO 30.12.26', 'PIA MODELO RELA C-XX 00.00.26'];
@@ -26,11 +32,36 @@ assert.deepStrictEqual(web.PV_listar().map(r => r.nome), [nomes[1], nomes[0], no
 assert.throws(() => web.PV_ler('outro'));
 assert.deepStrictEqual([d.modelo, d.rota, d.data, d.chamada, d.decolagem, d.pax.length], ['C - 97', 'SBBR- SBGR', '26 12 2026', '06:00', '08:00', 4]);
 assert.strictEqual(escritas, 0);
-assert.ok(!/setValue|setValues|clearContent|insertRow|deleteRow|setBackground|appendRow/.test(fs.readFileSync(D + 'PainelVoo.gs', 'utf8')), 'o painel não pode escrever');
+// edição: EM USO, conflito, número inteiro, sem fórmula, excluir sem apagar a linha
+const semExtra = p => { const c = { ...p }; delete c.lin; delete c.uso; return c; };
+const original = L.map(l => l.slice());
+const jose = d.pax[0], antes = semExtra(jose);
+assert.strictEqual(jose.lin, 11);
+assert.strictEqual(api.PV_segurar(null, 11, 'A'), true);
+assert.strictEqual(api.PV_segurar(null, 11, 'B'), false);
+assert.strictEqual(api.PV_ler(null, 'B').pax[0].uso, true);
+assert.strictEqual(api.PV_ler(null, 'A').pax[0].uso, false);
+assert.strictEqual(api.PV_salvar(null, 11, 'B', antes, { bag: '20' }).ok, false);
+assert.strictEqual(escritas, 0);
+assert.strictEqual(api.PV_salvar(null, 11, 'A', antes, { bag: '20', nome: '=HYPERLINK("x")' }).ok, true);
+assert.deepStrictEqual([L[10][9], L[10][2], escritas], [20, '=HYPERLINK("x")', 2]);
+assert.strictEqual(api.PV_salvar(null, 11, 'A', antes, { bag: '1' }).ok, false, 'dado velho não sobrescreve');
+const atual = semExtra(api.PV_ler(null, 'A').pax[0]);
+assert.throws(() => api.PV_salvar(null, 11, 'A', atual, { kg: '70,5' }), /inteiro/);
+assert.throws(() => api.PV_salvar(null, 11, 'A', atual, { kg: '75', dest: 'DESTINO INVALIDO' }), /nada foi mudado/);
+assert.strictEqual(String(L[10][8]), '70', 'volta o que já tinha escrito');
+assert.throws(() => api.PV_salvar(null, 500, 'A', atual, { kg: '1' }), /Linha/);
+const outras = JSON.stringify(L.filter((_, i) => i !== 10));
+assert.strictEqual(api.PV_excluir(null, 11, 'A', atual).ok, true);
+assert.deepStrictEqual([L[10][2], L[10][6], L[10][14], L.length], ['', '', '-', 30]);
+assert.strictEqual(JSON.stringify(L.filter((_, i) => i !== 10)), outras, 'não toca nas outras linhas');
+api.PV_soltar(null, 11, 'A');
+assert.strictEqual(api.PV_segurar(null, 11, 'B'), true);
+original.forEach((l, i) => { L[i] = l; });
 (async () => {
   const b = await chromium.launch(), pg = await b.newPage({ viewport: { width: 1600, height: 820 }, deviceScaleFactor: 1.5 }), erros = [];
   pg.on('pageerror', e => erros.push(e.message)); pg.on('dialog', x => { erros.push('alert'); x.dismiss(); });
-  await pg.addInitScript(dados => { window.google = { script: { run: { withSuccessHandler(f) { this.f = f; return this; }, withFailureHandler() { return this; }, PV_listar() { const f = this.f; setTimeout(() => f([{ id: 'a', nome: 'RELA C-99 BR-GR 26.12.26 AS 08H00' }, { id: 'b', nome: 'RELA C-97 BR-GL 28.12.26' }]), 10); }, PV_ler() { const f = this.f; setTimeout(() => f(JSON.parse(JSON.stringify(dados))), 10); } } } }; }, d);
+  await pg.addInitScript(dados => { window.google = { script: { run: { withSuccessHandler(f) { this.f = f; return this; }, withFailureHandler() { return this; }, PV_listar() { const f = this.f; setTimeout(() => f([{ id: 'a', nome: 'RELA C-99 BR-GR 26.12.26 AS 08H00' }, { id: 'b', nome: 'RELA C-97 BR-GL 28.12.26' }]), 10); }, PV_ler() { const f = this.f; setTimeout(() => f(JSON.parse(JSON.stringify(dados))), 10); }, PV_segurar() { const f = this.f; setTimeout(() => f(true), 10); }, PV_soltar() { const f = this.f; setTimeout(() => f(), 10); }, PV_salvar(...x) { window.gravou = x; const f = this.f; setTimeout(() => f({ ok: true }), 10); }, PV_excluir(...x) { window.apagou = x; const f = this.f; setTimeout(() => f({ ok: true }), 10); } } } }; }, d);
   await pg.goto('file://' + D + 'Painel.html'); await pg.waitForSelector('.t tbody tr');
   const n = () => pg.$$eval('.t tbody tr', x => x.length);
   assert.ok((await pg.textContent('#tot')).includes('PESO DE PAX131'));

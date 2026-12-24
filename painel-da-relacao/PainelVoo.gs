@@ -1,6 +1,6 @@
 /**
- * PAINEL DO VOO — mostra a relação no layout de painel. SOMENTE LEITURA:
- * este arquivo não escreve nada nas planilhas.
+ * PAINEL DO VOO — mostra a relação no layout de painel e permite editar e excluir passageiro.
+ * Só escreve nas células daquele passageiro; não apaga nem cria linhas.
  * Uso principal: projeto SEPARADO (script.google.com) publicado como App da Web, junto do Painel.html.
  * Abre em tela cheia e lista as relações de hoje em diante, sem instalar nada em cada uma.
  * Também funciona dentro do script de uma relação (menu, com PV_instalar).
@@ -49,7 +49,7 @@ function PV_abrir() {
 
 function PV_sa_(t) { return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toUpperCase(); }
 
-function PV_ler(id) {
+function PV_abrirRelacao_(id) {
   const ss = id ? SpreadsheetApp.openById(id) : SpreadsheetApp.getActiveSpreadsheet();
   if (id && !/\bRELA\b/i.test(ss.getName())) throw new Error('Este arquivo não é uma relação.');
   const ehRelacao = sh => sh.getRange(1, 1, Math.min(12, sh.getMaxRows()), Math.min(26, sh.getMaxColumns())).getDisplayValues()
@@ -72,14 +72,118 @@ function PV_ler(id) {
   let fim = v.findIndex((l, i) => i >= 10 && l.some(c => /CHEFE DO PCAN/.test(PV_sa_(c))));
   if (fim < 0) fim = v.length;
   const txt = (l, c) => c < 0 ? '' : String(l[c]).trim();
-  const pax = v.slice(10, fim).filter(l => txt(l, C.nome)).map(l => ({
-    nome: txt(l, C.nome), cpf: txt(l, C.cpf), dest: txt(l, C.dest).toUpperCase(), pri: txt(l, C.pri),
-    kg: txt(l, C.kg), bag: txt(l, C.bag), vol: txt(l, C.vol), resp: txt(l, C.resp), mot: txt(l, C.mot),
-    sit: PV_sa_(txt(l, C.sit)) || '-'
-  }));
+  return { ss: ss, sh: sh, v: v, C: C, fim: fim, aoLado: aoLado };
+}
+
+const PV_CAMPOS = ['nome', 'cpf', 'dest', 'pri', 'kg', 'bag', 'vol', 'resp', 'mot', 'sit'];
+
+function PV_pax_(l, C) {
+  const p = {};
+  PV_CAMPOS.forEach(k => { p[k] = C[k] < 0 ? '' : String(l[C[k]]).trim(); });
+  p.dest = p.dest.toUpperCase();
+  p.sit = PV_sa_(p.sit) || '-';
+  return p;
+}
+
+function PV_ler(id, eu) {
+  const R = PV_abrirRelacao_(id), ss = R.ss, C = R.C, aoLado = R.aoLado;
+  const pax = [];
+  R.v.slice(10, R.fim).forEach((l, i) => {
+    const p = PV_pax_(l, C);
+    if (p.nome) { p.lin = i + 11; pax.push(p); }
+  });
+  const uso = pax.length ? CacheService.getScriptCache().getAll(pax.map(p => PV_chave_(ss, p.lin))) : {};
+  pax.forEach(p => { const dono = uso[PV_chave_(ss, p.lin)]; p.uso = !!dono && dono !== eu; });
   return {
     titulo: ss.getName(), modelo: aoLado(/^MODELO ?:/), rota: aoLado(/^ROTA ?:/), data: aoLado(/^DATA DO VOO/),
     chamada: aoLado(/^CHAMADA ?:/), decolagem: aoLado(/^DECOLAGEM ?:/), pax: pax,
     lido: Utilities.formatDate(new Date(), ss.getSpreadsheetTimeZone(), 'HH:mm:ss')
   };
+}
+
+// ======================= EDIÇÃO =======================
+function PV_chave_(ss, lin) { return 'PVUSO_' + ss.getId() + '_' + lin; }
+
+/** Marca o passageiro como EM USO por 90 s (a tela renova). false = outra pessoa está com ele. */
+function PV_segurar(id, lin, eu) {
+  const trava = LockService.getScriptLock();
+  trava.waitLock(10000);
+  try {
+    const ss = PV_abrirRelacao_(id).ss, c = CacheService.getScriptCache(), k = PV_chave_(ss, lin), dono = c.get(k);
+    if (dono && dono !== eu) return false;
+    c.put(k, eu, 90);
+    return true;
+  } finally { trava.releaseLock(); }
+}
+
+function PV_soltar(id, lin, eu) {
+  const ss = PV_abrirRelacao_(id).ss, c = CacheService.getScriptCache(), k = PV_chave_(ss, lin);
+  if (c.get(k) === eu) c.remove(k);
+}
+
+/** Valor como deve ir para a célula. Nunca deixa um texto virar fórmula. */
+function PV_valor_(k, t) {
+  t = String(t == null ? '' : t).trim();
+  if (k === 'kg' || k === 'bag' || k === 'vol') {
+    if (t === '') return '';
+    if (!/^\d{1,4}$/.test(t)) throw new Error('Peso e número de bagagens: use só número inteiro.');
+    return Number(t);
+  }
+  if (k === 'sit') return t || '-';
+  if (/^[=+\-@]/.test(t) || (k === 'cpf' && /^\d+$/.test(t))) return "'" + t;
+  return t;
+}
+
+/** Trava, confere se a linha ainda está como a tela mostrava e só então escreve. */
+function PV_gravar_(id, lin, eu, antes, fazer) {
+  const trava = LockService.getScriptLock();
+  trava.waitLock(10000);
+  try {
+    const R = PV_abrirRelacao_(id);
+    if (!(lin >= 11 && lin <= R.fim && lin === Math.floor(lin))) throw new Error('Linha inválida.');
+    const dono = CacheService.getScriptCache().get(PV_chave_(R.ss, lin));
+    if (dono && dono !== eu) return { ok: false, motivo: 'Este passageiro está EM USO por outra pessoa.' };
+    const agora = PV_pax_(R.v[lin - 1], R.C);
+    if (PV_CAMPOS.some(k => agora[k] !== antes[k]))
+      return { ok: false, motivo: 'Alguém mudou este passageiro na planilha. Nada foi gravado: confira e tente de novo.' };
+    fazer(R, agora);
+    SpreadsheetApp.flush();
+    return { ok: true };
+  } finally { trava.releaseLock(); }
+}
+
+function PV_escrever_(R, lin, novos, agora) {
+  const feitos = [];
+  try {
+    Object.keys(novos).forEach(k => {
+      const cel = R.sh.getRange(lin, R.C[k] + 1), velho = cel.getValue();
+      cel.setValue(novos[k]);
+      feitos.push([cel, velho]);
+    });
+    SpreadsheetApp.flush();
+  } catch (e) {
+    feitos.forEach(x => x[0].setValue(x[1]));
+    throw new Error('A planilha não aceitou o valor, nada foi mudado. ' + e.message);
+  }
+}
+
+function PV_salvar(id, lin, eu, antes, depois) {
+  return PV_gravar_(id, lin, eu, antes, (R, agora) => {
+    const novos = {};
+    PV_CAMPOS.forEach(k => {
+      if (R.C[k] < 0 || depois[k] === undefined || String(depois[k]).trim() === agora[k]) return;
+      novos[k] = PV_valor_(k, depois[k]);
+    });
+    if (novos.nome === '') throw new Error('O nome não pode ficar vazio. Para retirar a pessoa, use Excluir.');
+    PV_escrever_(R, lin, novos, agora);
+  });
+}
+
+/** Excluir = esvaziar os dados daquele passageiro. A linha continua no lugar. */
+function PV_excluir(id, lin, eu, antes) {
+  return PV_gravar_(id, lin, eu, antes, (R, agora) => {
+    const novos = {};
+    PV_CAMPOS.forEach(k => { if (R.C[k] >= 0 && agora[k] !== '') novos[k] = k === 'sit' ? '-' : ''; });
+    PV_escrever_(R, lin, novos, agora);
+  });
 }
