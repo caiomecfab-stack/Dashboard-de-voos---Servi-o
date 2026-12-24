@@ -127,19 +127,22 @@ const seguro=x=>{x=String(x==null?'':x);return /^[=+\-@]/.test(x)?"'"+x:x};
 const chaveDec=x=>x&&typeof x.getTime==='function'?x.getTime():(x?new Date(x).getTime():0);
 const segundos=x=>x?Math.floor(new Date(x).getTime()/1000):0;
 
-// Escreve uma inscrição na linha: a coluna I (ORDEM NA LISTA) recebe uma fórmula, não um valor.
+// Escreve uma inscrição na linha. A coluna I (ORDEM NA LISTA) é preenchida depois, por numerar_.
 function escreverLinha_(r,linha,nova){
   r.getRange(linha,2,1,7).setValues([nova.slice(0,7)]);
   r.getRange(linha,10,1,nova.length-8).setValues([nova.slice(8)]);
-  r.getRange(linha,9).setFormula(formulaOrdem_(linha));
 }
-// ORDEM NA LISTA: começa em 1 em cada voo (mesma AERONAVE e DECOLAGEM).
-// INDEX(J:J,2) continua apontando para a linha 2 mesmo quando entra uma linha acima dela.
-function formulaOrdem_(l){return '=IF(B'+l+'="","",COUNTIFS(INDEX(J:J,2):J'+l+',J'+l+',INDEX(K:K,2):K'+l+',K'+l+'))'}
+// ORDEM NA LISTA: começa em 1 em cada voo (mesma AERONAVE e DECOLAGEM). Grava o número, sem fórmula.
 function numerar_(r){
-  const f=[];
-  for(let l=2;l<=Math.max(r.getLastRow(),2);l++)f.push([formulaOrdem_(l)]);
-  r.getRange(2,9,f.length,1).setFormulas(f);
+  const n=r.getLastRow()-1;if(n<1)return;
+  const conta={};
+  const v=r.getRange(2,2,n,10).getValues().map(l=>{   // colunas B (NOME) a K (DECOLAGEM)
+    if(!l[0])return[''];
+    const voo=l[8]+'|'+chaveDec(l[9]);
+    conta[voo]=(conta[voo]||0)+1;
+    return[conta[voo]];
+  });
+  r.getRange(2,9,n,1).setNumberFormat('0').setValues(v);
 }
 // Ordem na aba: voo (decolagem e aeronave), prioridade, FAB/COMAER, antiguidade e horário da inscrição.
 // l = linha a partir da coluna B (NOME). Calcula pela força e posto, sem depender do que já está em P e Q.
@@ -211,6 +214,7 @@ function excluirPorChave_(chaves){
     chaves.forEach(k=>set[k]=1);
     let c=0;
     for(let i=n-1;i>=0;i--){if(set[String(v[i][2])+'|'+segundos(v[i][18])]){r.deleteRow(i+2);c++}}
+    if(c)numerar_(r);
     SpreadsheetApp.flush();return c;
   }finally{lock.releaseLock()}
 }

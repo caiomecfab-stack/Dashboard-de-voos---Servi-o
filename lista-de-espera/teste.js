@@ -20,6 +20,7 @@ function planilha() {                         // aba Respostas em memória: g[li
         setFormula(f) { g[l - 1][c - 1] = f; return rg; },
         setFormulas(v) { return rg.setValues(v); },
         setValue(x) { g[l - 1][c - 1] = x; return rg; },
+        setNumberFormat() { return rg; },
         insertCheckboxes() { if (g[l - 1][c - 1] === '') g[l - 1][c - 1] = false; return rg; },
         sort(crit) {
           const k = x => x instanceof Date ? x.getTime() : x;
@@ -97,7 +98,9 @@ teste('Cada voo em um bloco, o que decola antes primeiro', () => {
   const s = sistema(); inscrever(s, 'A', mil('EB', 'CB')); inscrever(s, 'B', mil('EB', 'CEL', { vooId: 'KC-30' }));
   inscrever(s, 'C', mil('EB', 'CEL')); inscrever(s, 'D', mil('EB', 'CB', { vooId: 'KC-30' }));
   assert.deepStrictEqual(nomes(s), ['B', 'D', 'C', 'A']);
-  linhas(s).forEach((r, i) => assert.ok(r[8].includes('COUNTIFS') && r[8].includes('J' + (i + 2) + ','), 'fórmula da linha ' + (i + 2) + ': ' + r[8]));
+  assert.deepStrictEqual(linhas(s).map(r => r[8]), [1, 2, 1, 2]);
+  const b = linhas(s)[0]; s.api.excluirPorChave_([b[2] + '|' + s.api.segundos(b[18])]);
+  assert.deepStrictEqual(linhas(s).map(r => r[8]), [1, 1, 2]);
 });
 teste('Reordenar corrige inscrições antigas (números antigos gravados e fora de ordem)', () => {
   const s = sistema(); inscrever(s, 'SGT MARINHA', mil('MB', '3SG')); inscrever(s, 'CAP EXERCITO', mil('EB', 'CAP'));
@@ -146,6 +149,7 @@ teste('3.200 inscrições sorteadas, em 2 voos: a ordem da regra nunca é quebra
       const a = ch(l[i - 1]), b = ch(l[i]), k = a.findIndex((x, j) => x !== b[j]);
       assert.ok(k < 0 || a[k] < b[k], 'rodada ' + rodada + ' linha ' + (i + 2) + ': ' + JSON.stringify([a, b]));
     }
+    const porVoo = {}; l.forEach(r => assert.strictEqual(r[8], porVoo[r[9]] = (porVoo[r[9]] || 0) + 1));
     const antes = JSON.stringify(nomes(s)); s.api.reordenarInscricoes();
     assert.strictEqual(JSON.stringify(nomes(s)), antes, 'reordenar mudou uma lista que já estava certa');
   }
