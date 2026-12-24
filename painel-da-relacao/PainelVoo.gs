@@ -125,38 +125,46 @@ function PV_ligarClique() {
 
 const PV_BARRA_ = `<div style="font-family:Arial;font-size:13px;color:#14264a">
 <p id="s" style="font-weight:bold;font-size:15px">Ligando…</p>
-<p>Clique no <b>nome do passageiro</b> e a caixa de edição abre.</p>
-<p>Deixe esta barra aberta. Para digitar ou colar direto nas células, pause.</p>
-<button id="b" style="padding:10px 16px;font-weight:bold">Pausar</button></div>
+<p>Clique <b>uma vez</b> no nome do passageiro.</p>
+<button id="a" style="display:block;width:100%;padding:12px;font-weight:bold;background:#0b2a52;color:#fff;border:0;border-radius:6px">Abrir o passageiro selecionado</button>
+<button id="b" style="margin-top:8px;padding:8px 14px">Pausar</button>
+<p id="v" style="color:#5b6b88"></p>
+<p id="er" style="color:#b3261e;font-weight:bold"></p></div>
 <script>
 var ultima = null, ligado = true;
-var s = document.getElementById('s'), b = document.getElementById('b');
-b.onclick = function () { ligado = !ligado; ultima = null; b.textContent = ligado ? 'Pausar' : 'Ligar'; s.textContent = ligado ? 'LIGADA' : 'PAUSADA'; };
+function el(i) { return document.getElementById(i); }
+function erro(e) { el('er').textContent = 'Erro: ' + e.message; }
+function abrir() { el('er').textContent = ''; google.script.run.withFailureHandler(erro).PV_editar(); }
+el('a').onclick = abrir;
+el('b').onclick = function () { ligado = !ligado; ultima = null; el('b').textContent = ligado ? 'Pausar' : 'Ligar'; el('s').textContent = ligado ? 'LIGADA' : 'PAUSADA'; };
 function olhar() {
   if (!ligado) return setTimeout(olhar, 600);
-  google.script.run.withSuccessHandler(function (lin) {
-    s.textContent = ligado ? 'LIGADA' : 'PAUSADA';
-    var abrir = ligado && lin && lin !== ultima;
-    ultima = lin;
-    if (abrir) google.script.run.withFailureHandler(erro).PV_editar();
+  google.script.run.withSuccessHandler(function (r) {
+    el('s').textContent = ligado ? 'LIGADA' : 'PAUSADA';
+    el('v').textContent = r.ve;
+    var novo = ligado && r.lin && r.lin !== ultima;
+    ultima = r.lin;
+    if (novo) abrir();
     setTimeout(olhar, 600);
   }).withFailureHandler(function (e) { erro(e); setTimeout(olhar, 3000); }).PV_vigiar();
 }
-function erro(e) { s.textContent = 'Erro: ' + e.message; }
 olhar();
 </script>`;
 
-/** Linha do nome preenchido que está selecionado; 0 se a seleção é outra coisa. */
+/** O que está selecionado: lin > 0 só quando é um nome preenchido da lista; "ve" explica na barra. */
 function PV_vigiar() {
   const sh = SpreadsheetApp.getActiveSheet(), sel = sh.getActiveRange(), lin = sel.getRow();
-  if (lin < 11 || sel.getNumRows() !== 1) return 0;
+  const nao = porque => ({ lin: 0, ve: 'Selecionado ' + sel.getA1Notation() + ': ' + porque });
   const larg = Math.min(26, sh.getMaxColumns());
   let col = 0;
   sh.getRange(1, 1, 10, larg).getDisplayValues().forEach(l => l.forEach((c, i) => { if (!col && PV_sa_(c) === 'NOME DO PASSAGEIRO') col = i + 1; }));
-  if (!col || sel.getColumn() !== col) return 0;
+  if (!col) return nao('não achei o título NOME DO PASSAGEIRO nesta aba.');
+  if (lin < 11 || sel.getNumRows() !== 1) return nao('não é uma linha de passageiro.');
+  if (sel.getColumn() > col || sel.getColumn() + sel.getNumColumns() <= col) return nao('não é a coluna do nome.');
   const linhas = sh.getRange(11, 1, lin - 10, larg).getDisplayValues();
-  if (linhas.some(l => l.some(c => /CHEFE DO PCAN/.test(PV_sa_(c))))) return 0;
-  return String(linhas[linhas.length - 1][col - 1]).trim() ? lin : 0;
+  if (linhas.some(l => l.some(c => /CHEFE DO PCAN/.test(PV_sa_(c))))) return nao('é o rodapé.');
+  const nome = String(linhas[linhas.length - 1][col - 1]).trim();
+  return nome ? { lin: lin, ve: 'Selecionado: ' + nome } : nao('o nome está vazio.');
 }
 
 /** Dados da linha selecionada. Linha vazia da lista vem em branco, para incluir alguém. */
