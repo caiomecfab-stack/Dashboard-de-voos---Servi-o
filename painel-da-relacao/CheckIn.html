@@ -5,6 +5,7 @@
 #top button{color:#fff;background:none;border:1px solid #8aa0c4;border-radius:7px;padding:5px 12px;font-size:14px}
 main{padding:14px 20px}#q{width:100%;border:3px solid #c5cede;border-radius:10px;padding:10px 16px;font-size:24px}
 #st{min-height:22px;margin-top:8px;font-size:16px;font-weight:bold;color:#137333}#st.mal{color:#b3261e}
+#voos button{display:block;width:100%;text-align:left;margin-top:10px;padding:18px 20px;font-size:24px;font-weight:bold;border:3px solid #c5cede;border-radius:10px;background:#fff}
 #lista div{padding:11px 14px;font-size:25px;font-weight:bold;border-bottom:1px solid #e3e8f2;display:flex;justify-content:space-between;cursor:pointer}
 #lista div.on{background:#dbe8fd}#lista small{font-size:15px;color:#5b6b88;align-self:center;white-space:nowrap;margin-left:12px}
 #nome{font-size:46px;font-weight:bold;margin:4px 0;line-height:1.1}#dados{font-size:21px;color:#5b6b88;margin-bottom:18px}#dados b{color:#0b2a52}
@@ -18,6 +19,7 @@ button:disabled{opacity:.5}
 </style></head><body>
 <div id="top"><span id="voo">CHECK-IN</span><span><span id="cont"></span> &nbsp; <button id="fec" type="button">Fechar</button></span></div>
 <main>
+<div id="voos" hidden></div>
 <input id="q" autocomplete="off" placeholder="Digite parte do nome ou do CPF e aperte Enter">
 <div id="st">Carregando a lista…</div>
 <div id="lista"></div>
@@ -30,6 +32,8 @@ button:disabled{opacity:.5}
 </form>
 </main>
 <script>
+// ID vazio = a planilha aberta; na página (link) é a relação escolhida
+var ID = '', NA_WEB = false, RELAS = [];
 var EU = Math.random().toString(36).slice(2) + Date.now();
 var D = null, E = null, escolheu = false, achados = [], sel = 0, pendentes = 0, renova = null;
 var ROTULO = { 'PRESENTE': 'PRESENTE', 'FALTOU': 'FALTOU', 'VOLTAR A FILA': 'VOLTA À FILA', 'CANCELAR': 'CANCELADO' };
@@ -42,7 +46,9 @@ function chama(fn, args, ok, falha) {
   google.script.run.withSuccessHandler(ok || function () {}).withFailureHandler(falha || function (e) { aviso('Erro: ' + e.message, true); })[fn].apply(null, args);
 }
 function carregar(depois) {
-  chama('PV_ler', ['', EU], function (d) {
+  var de = ID;
+  chama('PV_ler', [ID, EU], function (d) {
+    if (de !== ID) return;
     D = d;
     el('voo').textContent = 'CHECK-IN · ' + d.modelo + ' · ' + d.rota;
     el('cont').textContent = 'PRESENTES ' + d.pax.filter(function (p) { return p.sit === 'PRESENTE'; }).length + ' de ' + d.pax.length;
@@ -86,12 +92,12 @@ function abrir(p) {
   var meu = E;
   el('semp').hidden = true;
   travar(true);
-  chama('PV_segurar', ['', p.lin, EU, true], function (livre) {
-    if (E !== meu) return chama('PV_soltar', ['', p.lin, EU]);
+  chama('PV_segurar', [ID, p.lin, EU, true], function (livre) {
+    if (E !== meu) return chama('PV_soltar', [ID, p.lin, EU]);
     travar(false);
     if (!livre) aviso('Atenção: este passageiro foi aberto em outra tela há pouco. Confira antes de salvar.', true);
   }, function (e) { if (E === meu) travar(false); aviso('Erro: ' + e.message, true); });
-  renova = setInterval(function () { chama('PV_segurar', ['', p.lin, EU]); }, 30000);
+  renova = setInterval(function () { chama('PV_segurar', [ID, p.lin, EU]); }, 30000);
 }
 function travar(v) {
   [el('ok'), el('semp')].concat([].slice.call(document.querySelectorAll('[data-v]'))).forEach(function (b) { b.disabled = v; });
@@ -124,13 +130,13 @@ function salvar(sit, semPeso) {
     return aviso('Falta o peso do passageiro. Digite o peso e aperte Enter.', true);
   }
   if (!D.semSit && sit !== p.sit) d.sit = sit;
-  var solta = function () { chama('PV_soltar', ['', p.lin, EU]); };
+  var solta = function () { chama('PV_soltar', [ID, p.lin, EU]); };
   voltar();
   if (!Object.keys(d).length) { solta(); return aviso(p.nome + ': nada a mudar.'); }
   pendentes++;
   aviso('Salvando ' + p.nome + '…');
   var falhou = function (motivo) { pendentes--; aviso('NÃO SALVOU ' + p.nome + ': ' + motivo, true); solta(); carregar(); };
-  chama('PV_salvar', ['', p.lin, EU, p, d], function (r) {
+  chama('PV_salvar', [ID, p.lin, EU, p, d], function (r) {
     if (!r.ok) return falhou(r.motivo);
     pendentes--;
     aviso('✔ ' + p.nome + ' — ' + ROTULO[sit] + ' salvo' + (D.semSit ? ' (esta relação não tem coluna SITUAÇÃO)' : ''));
@@ -154,15 +160,48 @@ el('fm').onkeydown = function (e) {
   if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); salvar('PRESENTE'); }
 };
 [].forEach.call(document.querySelectorAll('[data-v]'), function (b) { b.onclick = function () { salvar(b.getAttribute('data-v')); }; });
-function sair() { if (!E) return; chama('PV_soltar', ['', E.p.lin, EU]); voltar(); }
+function sair() { if (!E) return; chama('PV_soltar', [ID, E.p.lin, EU]); voltar(); }
 el('volta').onclick = sair;
 function fechar() {
   if (pendentes) { aviso('Aguarde: ainda salvando…'); return setTimeout(fechar, 400); }
-  google.script.host.close();
+  if (!NA_WEB) return google.script.host.close();
+  escolherVoo();
 }
+// na página (link): lista os voos de hoje em diante
+function escolherVoo() {
+  ID = ''; D = null;
+  el('voo').textContent = 'CHECK-IN · escolha o voo';
+  el('cont').textContent = '';
+  el('q').hidden = el('lista').hidden = el('fec').hidden = true;
+  el('voos').hidden = false;
+  aviso('Carregando os voos…');
+  chama('PV_listar', [], mostrarVoos);
+}
+function mostrarVoos(r) {
+  RELAS = r;
+  if (ID) return;
+  aviso(r.length ? '' : 'Nenhuma relação de hoje em diante.');
+  el('voos').innerHTML = r.map(function (v, i) { return '<button type="button" data-r="' + i + '">' + esc(v.nome) + '</button>'; }).join('');
+}
+el('voos').onclick = function (e) {
+  var b = e.target.closest('[data-r]');
+  if (!b) return;
+  ID = RELAS[b.getAttribute('data-r')].id;
+  el('voos').hidden = true;
+  el('q').hidden = el('lista').hidden = el('fec').hidden = false;
+  el('lista').innerHTML = '';
+  el('q').value = '';
+  aviso('Carregando a lista…');
+  carregar(function () { aviso(''); });
+  el('q').focus();
+};
 el('fec').onclick = function () { sair(); fechar(); };
-el('q').focus();
-carregar(function () { aviso(''); });
-setInterval(function () { if (!E && !pendentes && !el('q').value) carregar(); }, 20000);
+chama('PV_listar', [], function (r) {
+  if (r === null) { el('q').focus(); return carregar(function () { aviso(''); }); }
+  NA_WEB = true;
+  el('fec').textContent = 'Trocar de voo';
+  escolherVoo();
+});
+setInterval(function () { if (D && !E && !pendentes && !el('q').value) carregar(); }, 20000);
 </script>
 </body></html>

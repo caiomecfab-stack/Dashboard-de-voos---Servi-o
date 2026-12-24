@@ -1,0 +1,383 @@
+// CHECK-IN pelo link (gerado por gerar-checkin-web.js).
+// Projeto novo em script.google.com, na conta do serviço: colar aqui e Implantar como App da Web
+// (Executar como: eu · Quem pode acessar: somente eu).
+function doGet() {
+  return HtmlService.createHtmlOutput(PV_CHECKIN_).setTitle('Check-in PCAN-BR')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+
+/** Relações "RELA ... dd.mm.aa" de hoje em diante. Dentro de uma planilha devolve null (usa a aberta). */
+function PV_listar() {
+  if (SpreadsheetApp.getActiveSpreadsheet()) return null;
+  const hoje = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyyMMdd');
+  const it = DriveApp.searchFiles("title contains 'RELA' and mimeType = 'application/vnd.google-apps.spreadsheet' and trashed = false");
+  const L = [];
+  while (it.hasNext()) {
+    const f = it.next(), d = PV_data_(f.getName());
+    if (d && d.slice(0, 8) >= hoje) L.push({ id: f.getId(), nome: f.getName(), quando: d });
+  }
+  return L.sort((a, b) => a.quando.localeCompare(b.quando) || a.nome.localeCompare(b.nome));
+}
+
+/** "RELA C-99 BR-GR 26.12.26 AS 08H00" -> "202612260800"; fora do padrão -> ''. */
+function PV_data_(nome) {
+  const m = /^\s*RELA\b.*?(\d{2})\.(\d{2})\.(\d{2})(?!\d)(?:.*?(\d{2})H(\d{2}))?/i.exec(nome);
+  return m ? '20' + m[3] + m[2] + m[1] + (m[4] || '00') + (m[5] || '00') : '';
+}
+
+function PV_sa_(t) { return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toUpperCase(); }
+
+function PV_abrirRelacao_(id) {
+  const ss = id ? SpreadsheetApp.openById(id) : SpreadsheetApp.getActiveSpreadsheet();
+  if (id && !/\bRELA\b/i.test(ss.getName())) throw new Error('Este arquivo não é uma relação.');
+  const ehRelacao = sh => sh.getRange(1, 1, Math.min(12, sh.getMaxRows()), Math.min(26, sh.getMaxColumns())).getDisplayValues()
+    .some(l => l.some(c => PV_sa_(c) === 'NOME DO PASSAGEIRO'));
+  const sh = [ss.getActiveSheet()].concat(ss.getSheets()).find(ehRelacao);
+  if (!sh) throw new Error('Não achei a lista de passageiros nesta planilha.');
+  const v = sh.getRange(1, 1, sh.getLastRow(), Math.min(26, sh.getMaxColumns())).getDisplayValues();
+  const topo = v.slice(0, 10);
+  const col = re => { for (const l of topo) for (let c = 0; c < l.length; c++) if (re.test(PV_sa_(l[c]))) return c; return -1; };
+  const C = {
+    nome: col(/^NOME DO PASSAGEIRO$/), cpf: col(/^CPF ?:?$/), dest: col(/^DEST(INO)? ?:?$/), pri: col(/^PRIORIDADE$/),
+    kg: col(/^PAX$/), bag: col(/^BAG$/), vol: col(/^N ?[°ºO]?\.? ?(DE )?BAGAGE(M|NS)$/),
+    resp: col(/^RESPONS/), mot: col(/^MOTIVO$/), sit: col(/^SITUACAO\b/)
+  };
+  const aoLado = re => {
+    for (const l of topo) for (let c = 0; c < l.length; c++) if (re.test(PV_sa_(l[c])))
+      for (let d = c + 1; d <= c + 4 && d < l.length; d++) if (String(l[d]).trim()) return String(l[d]).trim();
+    return '';
+  };
+  let fim = v.findIndex((l, i) => i >= 10 && l.some(c => /CHEFE DO PCAN/.test(PV_sa_(c))));
+  if (fim < 0) fim = v.length;
+  const txt = (l, c) => c < 0 ? '' : String(l[c]).trim();
+  return { ss: ss, sh: sh, v: v, C: C, fim: fim, aoLado: aoLado };
+}
+
+const PV_CAMPOS = ['nome', 'cpf', 'dest', 'pri', 'kg', 'bag', 'vol', 'resp', 'mot', 'sit'];
+
+function PV_pax_(l, C) {
+  const p = {};
+  PV_CAMPOS.forEach(k => { p[k] = C[k] < 0 ? '' : String(l[C[k]]).trim(); });
+  p.dest = p.dest.toUpperCase();
+  p.sit = PV_sa_(p.sit) || '-';
+  return p;
+}
+
+function PV_ler(id, eu) {
+  const R = PV_abrirRelacao_(id), ss = R.ss, C = R.C, aoLado = R.aoLado;
+  const pax = [];
+  R.v.slice(10, R.fim).forEach((l, i) => {
+    const p = PV_pax_(l, C);
+    if (p.nome) { p.lin = i + 11; pax.push(p); }
+  });
+  const uso = pax.length ? CacheService.getScriptCache().getAll(pax.map(p => PV_chave_(ss, p.lin))) : {};
+  pax.forEach(p => { const dono = uso[PV_chave_(ss, p.lin)]; p.uso = !!dono && dono !== eu; });
+  return {
+    titulo: ss.getName(), url: ss.getUrl(), modelo: aoLado(/^MODELO ?:/), rota: aoLado(/^ROTA ?:/), data: aoLado(/^DATA DO VOO/),
+    semSit: C.sit < 0, chamada: aoLado(/^CHAMADA ?:/), decolagem: aoLado(/^DECOLAGEM ?:/), pax: pax,
+    lido: Utilities.formatDate(new Date(), ss.getSpreadsheetTimeZone(), 'HH:mm:ss')
+  };
+}
+
+// ======================= EDIÇÃO =======================
+function PV_chave_(ss, lin) { return 'PVUSO_' + ss.getId() + '_' + lin; }
+
+/**
+ * Marca o passageiro como EM USO por 90 s (a tela renova). false = outra tela está com ele.
+ * assumir = true: fica com ele mesmo assim (quem abre por último salva), para uma tela fechada nunca travar ninguém.
+ */
+function PV_segurar(id, lin, eu, assumir) {
+  const trava = LockService.getScriptLock();
+  trava.waitLock(10000);
+  try {
+    const ss = PV_abrirRelacao_(id).ss, c = CacheService.getScriptCache(), k = PV_chave_(ss, lin), dono = c.get(k);
+    const outro = !!dono && dono !== eu;
+    if (!outro || assumir) c.put(k, eu, 90);
+    return !outro;
+  } finally { trava.releaseLock(); }
+}
+
+function PV_soltar(id, lin, eu) {
+  const R = PV_abrirRelacao_(id), c = CacheService.getScriptCache(), k = PV_chave_(R.ss, lin);
+  if (c.get(k) === eu) c.remove(k);
+}
+
+/** Valor como deve ir para a célula. Nunca deixa um texto virar fórmula. */
+function PV_valor_(k, t) {
+  t = String(t == null ? '' : t).trim();
+  if (k === 'kg' || k === 'bag' || k === 'vol') {
+    if (t === '') return '';
+    if (!/^\d{1,4}$/.test(t)) throw new Error('Peso e número de bagagens: use só número inteiro.');
+    return Number(t);
+  }
+  if (k === 'sit') return t || '-';
+  if (/^[=+\-@]/.test(t) || (k === 'cpf' && /^\d+$/.test(t))) return "'" + t;
+  return t;
+}
+
+/** Trava, confere se a linha ainda está como a tela mostrava e só então escreve. */
+function PV_gravar_(id, lin, eu, antes, fazer) {
+  const trava = LockService.getScriptLock();
+  trava.waitLock(10000);
+  try {
+    const R = PV_abrirRelacao_(id);
+    if (!(lin >= 11 && lin <= R.fim && lin === Math.floor(lin))) throw new Error('Linha inválida.');
+    const dono = CacheService.getScriptCache().get(PV_chave_(R.ss, lin));
+    if (dono && dono !== eu) return { ok: false, motivo: 'Este passageiro está EM USO por outra pessoa.' };
+    const agora = PV_pax_(R.v[lin - 1], R.C);
+    if (PV_CAMPOS.some(k => agora[k] !== antes[k]))
+      return { ok: false, motivo: 'Alguém mudou este passageiro na planilha. Nada foi gravado: confira e tente de novo.' };
+    fazer(R, agora);
+    SpreadsheetApp.flush();
+    return { ok: true };
+  } finally { trava.releaseLock(); }
+}
+
+function PV_escrever_(R, lin, novos, agora) {
+  const feitos = [];
+  try {
+    Object.keys(novos).forEach(k => {
+      const cel = R.sh.getRange(lin, R.C[k] + 1), velho = cel.getValue();
+      cel.setValue(novos[k]);
+      feitos.push([cel, velho]);
+    });
+    SpreadsheetApp.flush();
+  } catch (e) {
+    feitos.forEach(x => x[0].setValue(x[1]));
+    throw new Error('A planilha não aceitou o valor, nada foi mudado. ' + e.message);
+  }
+}
+
+function PV_salvar(id, lin, eu, antes, depois) {
+  return PV_gravar_(id, lin, eu, antes, (R, agora) => {
+    const novos = {};
+    PV_CAMPOS.forEach(k => {
+      if (depois[k] === undefined || String(depois[k]).trim() === agora[k]) return;
+      if (R.C[k] < 0) throw new Error('Não achei a coluna de ' + (k === 'sit' ? 'SITUAÇÃO' : k.toUpperCase()) + ' nesta relação. Nada foi gravado.');
+      novos[k] = PV_valor_(k, depois[k]);
+    });
+    if (novos.nome === '') throw new Error('O nome não pode ficar vazio. Para retirar a pessoa, use Excluir.');
+    PV_escrever_(R, lin, novos, agora);
+  });
+}
+
+/** Excluir = esvaziar os dados daquele passageiro. A linha continua no lugar. */
+function PV_excluir(id, lin, eu, antes) {
+  return PV_gravar_(id, lin, eu, antes, (R, agora) => {
+    const novos = {};
+    PV_CAMPOS.forEach(k => { if (R.C[k] >= 0 && agora[k] !== '') novos[k] = k === 'sit' ? '-' : ''; });
+    PV_escrever_(R, lin, novos, agora);
+  });
+}
+
+// A tela fica aqui dentro, para ser um arquivo só.
+const PV_CHECKIN_ = [
+"<!DOCTYPE html>",
+"<html><head><base target=\"_top\"><meta charset=\"utf-8\"><style>",
+"*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;color:#0b2a52;background:#fff}button,input{font:inherit;color:inherit}button{cursor:pointer}[hidden]{display:none!important}",
+"#top{background:#0b2a52;color:#fff;padding:10px 20px;display:flex;justify-content:space-between;align-items:center;font-size:17px;font-weight:bold}",
+"#top button{color:#fff;background:none;border:1px solid #8aa0c4;border-radius:7px;padding:5px 12px;font-size:14px}",
+"main{padding:14px 20px}#q{width:100%;border:3px solid #c5cede;border-radius:10px;padding:10px 16px;font-size:24px}",
+"#st{min-height:22px;margin-top:8px;font-size:16px;font-weight:bold;color:#137333}#st.mal{color:#b3261e}",
+"#voos button{display:block;width:100%;text-align:left;margin-top:10px;padding:18px 20px;font-size:24px;font-weight:bold;border:3px solid #c5cede;border-radius:10px;background:#fff}",
+"#lista div{padding:11px 14px;font-size:25px;font-weight:bold;border-bottom:1px solid #e3e8f2;display:flex;justify-content:space-between;cursor:pointer}",
+"#lista div.on{background:#dbe8fd}#lista small{font-size:15px;color:#5b6b88;align-self:center;white-space:nowrap;margin-left:12px}",
+"#nome{font-size:46px;font-weight:bold;margin:4px 0;line-height:1.1}#dados{font-size:21px;color:#5b6b88;margin-bottom:18px}#dados b{color:#0b2a52}",
+".tres{display:flex;gap:16px}.tres label{flex:1;font-size:15px;font-weight:bold;color:#5b6b88}",
+".tres input{display:block;width:100%;margin-top:6px;border:3px solid #c5cede;border-radius:10px;height:90px;font-size:52px;font-weight:bold;text-align:center;color:#0b2a52}",
+"input:focus{outline:none;border-color:#1a73e8!important;box-shadow:0 0 0 5px #cfe0fb}",
+"#semp{display:block;width:100%;margin-top:10px;background:#fff;color:#b3261e;border:3px solid #b3261e;border-radius:10px;font-size:19px;font-weight:bold;padding:11px}",
+"#ok{display:block;width:100%;margin-top:20px;background:#137333;color:#fff;border:0;border-radius:12px;font-size:29px;font-weight:bold;padding:20px}",
+".outros{display:flex;gap:12px;margin-top:12px}.outros button{flex:1;border:2px solid #c5cede;background:#fff;border-radius:8px;font-size:19px;font-weight:bold;padding:12px}",
+"button:disabled{opacity:.5}",
+"</style></head><body>",
+"<div id=\"top\"><span id=\"voo\">CHECK-IN</span><span><span id=\"cont\"></span> &nbsp; <button id=\"fec\" type=\"button\">Fechar</button></span></div>",
+"<main>",
+"<div id=\"voos\" hidden></div>",
+"<input id=\"q\" autocomplete=\"off\" placeholder=\"Digite parte do nome ou do CPF e aperte Enter\">",
+"<div id=\"st\">Carregando a lista…</div>",
+"<div id=\"lista\"></div>",
+"<form id=\"fm\" autocomplete=\"off\" hidden>",
+"<div id=\"nome\"></div><div id=\"dados\"></div>",
+"<div class=\"tres\"><label>PESO DO PASSAGEIRO (kg)<input name=\"kg\" inputmode=\"numeric\"></label><label>PESO DA BAGAGEM (kg)<input name=\"bag\" inputmode=\"numeric\"></label><label>Nº BAGAGEM<input name=\"vol\" inputmode=\"numeric\"></label></div>",
+"<button id=\"ok\">✔ PRESENTE — salvar e chamar o próximo (Enter)</button>",
+"<button type=\"button\" id=\"semp\" hidden>Marcar presente SEM o peso do passageiro</button>",
+"<div class=\"outros\"><button type=\"button\" data-v=\"FALTOU\">Faltou</button><button type=\"button\" data-v=\"VOLTAR A FILA\">Voltar à fila</button><button type=\"button\" data-v=\"CANCELAR\">Cancelar embarque</button><button type=\"button\" id=\"volta\">Voltar sem salvar (Esc)</button></div>",
+"</form>",
+"</main>",
+"<script>",
+"// ID vazio = a planilha aberta; na página (link) é a relação escolhida",
+"var ID = '', NA_WEB = false, RELAS = [];",
+"var EU = Math.random().toString(36).slice(2) + Date.now();",
+"var D = null, E = null, escolheu = false, achados = [], sel = 0, pendentes = 0, renova = null;",
+"var ROTULO = { 'PRESENTE': 'PRESENTE', 'FALTOU': 'FALTOU', 'VOLTAR A FILA': 'VOLTA À FILA', 'CANCELAR': 'CANCELADO' };",
+"function el(i) { return document.getElementById(i); }",
+"function esc(t) { return String(t).replace(/[&<>\"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }",
+"function sem(t) { return String(t).toUpperCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, ''); }",
+"function inteiro(t) { return t === '' ? '' : String(Math.round(Number(String(t).replace(',', '.').replace(/[^\\d.]/g, '')) || 0)); }",
+"function aviso(t, mal) { el('st').textContent = t; el('st').className = mal ? 'mal' : ''; }",
+"function chama(fn, args, ok, falha) {",
+"  google.script.run.withSuccessHandler(ok || function () {}).withFailureHandler(falha || function (e) { aviso('Erro: ' + e.message, true); })[fn].apply(null, args);",
+"}",
+"function carregar(depois) {",
+"  var de = ID;",
+"  chama('PV_ler', [ID, EU], function (d) {",
+"    if (de !== ID) return;",
+"    D = d;",
+"    el('voo').textContent = 'CHECK-IN · ' + d.modelo + ' · ' + d.rota;",
+"    el('cont').textContent = 'PRESENTES ' + d.pax.filter(function (p) { return p.sit === 'PRESENTE'; }).length + ' de ' + d.pax.length;",
+"    if (!E) listar();",
+"    if (depois) depois();",
+"  });",
+"}",
+"function listar() {",
+"  if (!D) return;",
+"  var termos = sem(el('q').value).split(/\\s+/).filter(Boolean), num = el('q').value.replace(/\\D/g, '');",
+"  achados = D.pax.filter(function (p) {",
+"    if (!termos.length) return p.sit === '-';",
+"    if (num.length >= 3 && p.cpf.replace(/\\D/g, '').indexOf(num) >= 0) return true;",
+"    var n = sem(p.nome);",
+"    return termos.every(function (t) { return n.indexOf(t) >= 0; });",
+"  });",
+"  sel = 0;",
+"  escolheu = false;",
+"  pintar();",
+"}",
+"function pintar() {",
+"  var de = Math.max(0, sel - 5);",
+"  el('lista').innerHTML = achados.slice(de, de + 6).map(function (p, i) {",
+"    return '<div data-i=\"' + (de + i) + '\"' + (de + i === sel ? ' class=\"on\"' : '') + '><span>' + esc(p.nome) + '</span><small>' +",
+"      esc(p.dest) + ' · ' + esc(p.sit === '-' ? 'aguardando' : p.sit) + (p.uso ? ' · aberto em outra tela' : '') + '</small></div>';",
+"  }).join('') || (D.pax.length ? (el('q').value ? '<div>Nenhum nome encontrado</div>' : '<div>Ninguém aguardando</div>') : '<div>A relação está vazia</div>');",
+"}",
+"function abrir(p) {",
+"  if (!p) return;",
+"  aviso('');",
+"  E = { p: p, ini: {} };",
+"  var f = el('fm').elements;",
+"  ['kg', 'bag', 'vol'].forEach(function (k) { E.ini[k] = f[k].value = inteiro(p[k]); });",
+"  el('nome').textContent = p.nome;",
+"  el('dados').innerHTML = 'CPF ' + esc(p.cpf || '—') + ' · DESTINO <b>' + esc(p.dest || '—') + '</b> · PRIORIDADE <b>' + esc(p.pri || '—') + '</b> · ' + esc(p.sit === '-' ? 'aguardando' : p.sit);",
+"  el('lista').hidden = el('q').hidden = true;",
+"  el('fm').hidden = false;",
+"  travar(false);",
+"  f.kg.focus();",
+"  f.kg.select();",
+"  var meu = E;",
+"  el('semp').hidden = true;",
+"  travar(true);",
+"  chama('PV_segurar', [ID, p.lin, EU, true], function (livre) {",
+"    if (E !== meu) return chama('PV_soltar', [ID, p.lin, EU]);",
+"    travar(false);",
+"    if (!livre) aviso('Atenção: este passageiro foi aberto em outra tela há pouco. Confira antes de salvar.', true);",
+"  }, function (e) { if (E === meu) travar(false); aviso('Erro: ' + e.message, true); });",
+"  renova = setInterval(function () { chama('PV_segurar', [ID, p.lin, EU]); }, 30000);",
+"}",
+"function travar(v) {",
+"  [el('ok'), el('semp')].concat([].slice.call(document.querySelectorAll('[data-v]'))).forEach(function (b) { b.disabled = v; });",
+"  if (!v && E && E.fila) { var x = E.fila; E.fila = null; salvar(x[0], x[1]); }",
+"}",
+"function voltar() {",
+"  clearInterval(renova);",
+"  E = null;",
+"  el('fm').hidden = true;",
+"  el('lista').hidden = el('q').hidden = false;",
+"  el('q').value = '';",
+"  listar();",
+"  el('q').focus();",
+"}",
+"// salva em segundo plano: a busca volta na hora para o próximo",
+"function salvar(sit, semPeso) {",
+"  if (!E) return;",
+"  // ainda confirmando a linha: guarda o Enter e salva assim que liberar",
+"  if (el('ok').disabled) { E.fila = [sit, semPeso]; return; }",
+"  var p = E.p, f = el('fm').elements, d = {}, ruim = false;",
+"  ['kg', 'bag', 'vol'].forEach(function (k) {",
+"    var v = f[k].value.trim();",
+"    if (!/^\\d{0,4}$/.test(v)) ruim = true;",
+"    if (v !== E.ini[k]) d[k] = v;",
+"  });",
+"  if (ruim) return aviso('Peso e bagagem: use só número inteiro.', true);",
+"  if (sit === 'PRESENTE' && !semPeso && !(Number(f.kg.value) > 0)) {",
+"    el('semp').hidden = false;",
+"    f.kg.focus();",
+"    return aviso('Falta o peso do passageiro. Digite o peso e aperte Enter.', true);",
+"  }",
+"  if (!D.semSit && sit !== p.sit) d.sit = sit;",
+"  var solta = function () { chama('PV_soltar', [ID, p.lin, EU]); };",
+"  voltar();",
+"  if (!Object.keys(d).length) { solta(); return aviso(p.nome + ': nada a mudar.'); }",
+"  pendentes++;",
+"  aviso('Salvando ' + p.nome + '…');",
+"  var falhou = function (motivo) { pendentes--; aviso('NÃO SALVOU ' + p.nome + ': ' + motivo, true); solta(); carregar(); };",
+"  chama('PV_salvar', [ID, p.lin, EU, p, d], function (r) {",
+"    if (!r.ok) return falhou(r.motivo);",
+"    pendentes--;",
+"    aviso('✔ ' + p.nome + ' — ' + ROTULO[sit] + ' salvo' + (D.semSit ? ' (esta relação não tem coluna SITUAÇÃO)' : ''));",
+"    solta();",
+"    carregar();",
+"  }, function (e) { falhou(e.message); });",
+"}",
+"el('q').oninput = listar;",
+"el('q').onkeydown = function (e) {",
+"  // busca vazia: Enter não abre ninguém (só se escolher com as setas)",
+"  if (e.key === 'Enter') { e.preventDefault(); if (el('q').value.trim() || escolheu) abrir(achados[sel]); }",
+"  if (e.key === 'ArrowDown') { e.preventDefault(); escolheu = true; sel = Math.max(0, Math.min(achados.length - 1, sel + 1)); pintar(); }",
+"  if (e.key === 'ArrowUp') { e.preventDefault(); escolheu = true; sel = Math.max(0, sel - 1); pintar(); }",
+"  if (e.key === 'Escape') fechar();",
+"};",
+"el('lista').onclick = function (e) { var d = e.target.closest('[data-i]'); if (d) abrir(achados[d.getAttribute('data-i')]); };",
+"el('semp').onclick = function () { salvar('PRESENTE', true); };",
+"el('fm').onsubmit = function (e) { e.preventDefault(); salvar('PRESENTE'); };",
+"el('fm').onkeydown = function (e) {",
+"  if (e.key === 'Escape') { sair(); }",
+"  if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); salvar('PRESENTE'); }",
+"};",
+"[].forEach.call(document.querySelectorAll('[data-v]'), function (b) { b.onclick = function () { salvar(b.getAttribute('data-v')); }; });",
+"function sair() { if (!E) return; chama('PV_soltar', [ID, E.p.lin, EU]); voltar(); }",
+"el('volta').onclick = sair;",
+"function fechar() {",
+"  if (pendentes) { aviso('Aguarde: ainda salvando…'); return setTimeout(fechar, 400); }",
+"  if (!NA_WEB) return google.script.host.close();",
+"  escolherVoo();",
+"}",
+"// na página (link): lista os voos de hoje em diante",
+"function escolherVoo() {",
+"  ID = ''; D = null;",
+"  el('voo').textContent = 'CHECK-IN · escolha o voo';",
+"  el('cont').textContent = '';",
+"  el('q').hidden = el('lista').hidden = el('fec').hidden = true;",
+"  el('voos').hidden = false;",
+"  aviso('Carregando os voos…');",
+"  chama('PV_listar', [], mostrarVoos);",
+"}",
+"function mostrarVoos(r) {",
+"  RELAS = r;",
+"  if (ID) return;",
+"  aviso(r.length ? '' : 'Nenhuma relação de hoje em diante.');",
+"  el('voos').innerHTML = r.map(function (v, i) { return '<button type=\"button\" data-r=\"' + i + '\">' + esc(v.nome) + '</button>'; }).join('');",
+"}",
+"el('voos').onclick = function (e) {",
+"  var b = e.target.closest('[data-r]');",
+"  if (!b) return;",
+"  ID = RELAS[b.getAttribute('data-r')].id;",
+"  el('voos').hidden = true;",
+"  el('q').hidden = el('lista').hidden = el('fec').hidden = false;",
+"  el('lista').innerHTML = '';",
+"  el('q').value = '';",
+"  aviso('Carregando a lista…');",
+"  carregar(function () { aviso(''); });",
+"  el('q').focus();",
+"};",
+"el('fec').onclick = function () { sair(); fechar(); };",
+"chama('PV_listar', [], function (r) {",
+"  if (r === null) { el('q').focus(); return carregar(function () { aviso(''); }); }",
+"  NA_WEB = true;",
+"  el('fec').textContent = 'Trocar de voo';",
+"  escolherVoo();",
+"});",
+"setInterval(function () { if (D && !E && !pendentes && !el('q').value) carregar(); }, 20000);",
+"</script>",
+"</body></html>",
+""
+].join("\n");
