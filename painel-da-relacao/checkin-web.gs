@@ -133,7 +133,20 @@ function PV_gravar_(id, lin, eu, antes, fazer) {
   } finally { trava.releaseLock(); }
 }
 
+/** Se a célula SITUAÇÃO da linha estiver sem a lista suspensa, copia a lista de outra linha. Só a lista, nada mais. */
+function PV_reporLista_(R, lin) {
+  try {
+    const col = R.C.sit + 1, cel = R.sh.getRange(lin, col);
+    if (cel.getDataValidation()) return;
+    for (let l = 11; l <= R.fim; l++) {
+      const modelo = R.sh.getRange(l, col);
+      if (l !== lin && modelo.getDataValidation()) return modelo.copyTo(cel, SpreadsheetApp.CopyPasteType.PASTE_DATA_VALIDATION, false);
+    }
+  } catch (e) { console.warn('Lista da SITUAÇÃO: ' + e.message); }   // o dado é mais importante que a aparência
+}
+
 function PV_escrever_(R, lin, novos, agora) {
+  if (novos.sit !== undefined) PV_reporLista_(R, lin);
   const feitos = [];
   try {
     Object.keys(novos).forEach(k => {
