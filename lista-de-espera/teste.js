@@ -123,13 +123,13 @@ teste('CPF repetido no mesmo voo continua recusado; excluir remove só a marcada
   assert.deepStrictEqual(nomes(s), ['DOIS']);
 });
 
-teste('Responsável: aceita nome e sobrenome, recusa três palavras ou mais', () => {
-  const s = sistema(); inscrever(s, 'UM', mil('EB', 'CAP', { resp: '  Maria   Silva ' })); inscrever(s, 'DOIS', mil('EB', 'CB', { resp: 'MARIA' }));
-  for (const resp of ['MARIA DA SILVA', 'CAP JOAO SILVA']) {
-    const r = s.api.enviarInscricao({ nome: 'TRES TESTE', cpf: cpf(), peso: '70', resp, vooId: 'C-99', ciente: 'SIM', tipo: 'MILITAR', forca: 'EB', posto: 'CB', motivo: 'DEMAIS MOTIVOS' });
-    assert.ok(!r.ok && /sobrenome/.test(r.msg), resp + ': ' + r.msg);
+teste('Responsável: posto + nome e sobrenome passa; nome longo demais é recusado', () => {
+  const s = sistema();
+  const tentar = resp => s.api.enviarInscricao({ nome: 'PAX TESTE', cpf: cpf(), peso: '70', resp, vooId: 'C-99', ciente: 'SIM', tipo: 'MILITAR', forca: 'EB', posto: 'CB', motivo: 'DEMAIS MOTIVOS' });
+  for (const resp of ['Maria Silva', 'MARIA DA SILVA', 'CAP JOÃO SILVA', 'Cap. João Silva', '1º SGT JOÃO DOS SANTOS', 'TEN BRIG SILVA', 'GEN BDA JOSE DE SOUZA', '2S LUCIANA MOURA', 'CL R1 DARCTON', 'MARIA']) {
+    const r = tentar(resp); assert.ok(r.ok, resp + ': ' + r.msg);
   }
-  assert.strictEqual(linhas(s).length, 2);
+  for (const resp of ['MARIA APARECIDA DA SILVA', 'CAP JOÃO CARLOS SILVA', 'CAP', 'DA SILVA SOUZA LIMA']) assert.ok(!tentar(resp).ok, 'aceitou ' + resp);
 });
 
 // Carga: 40 rodadas de 80 inscrições sorteadas. Confere a regra em cada par de linhas vizinhas.

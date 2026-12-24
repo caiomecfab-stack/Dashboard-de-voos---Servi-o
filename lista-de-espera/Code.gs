@@ -57,15 +57,22 @@ function exigencias(S){const o=opcoes(S).find(function(x){return x.l===S.motivo}
  return a}
 function cpfValido(c){c=String(c||'').replace(/\D/g,'');if(c.length!==11||/^(\d)\1+$/.test(c))return false;for(let t=9;t<11;t++){let s=0;for(let k=0;k<t;k++)s+=Number(c[k])*(t+1-k);if((s*10)%11%10!==Number(c[t]))return false}return true}
 const NOME_OK=/^[A-ZÀ-Ý'.\- ]{3,80}$/;
-// responsável: no máximo nome e um sobrenome
+// responsável: caracteres aceitos e tamanho (a quantidade de nomes é conferida por nomesResp)
 const RESP_OK=/^[A-ZÀ-Ý0-9'.º°\- ]{3,60}$/;
+// Responsável: posto/graduação (opcional) + no máximo nome e um sobrenome. "DA", "DE", "DOS" não contam.
+const POSTO_RESP=/^(MAR|AR|TEN|BRIG|MAJ|CEL|TC|CAP|[123][ºO°]?(T|S|SG|SGT|TEN)?|ASP|SO|ST|SGT|CB|SD|MN|GM|AE|VA|CA|CMG|CF|CC|CT|GEN|EX|DIV|BDA|TB|MB|BR|CL|MJ|CP|R1|SUBOFICIAL|SARGENTO|SOLDADO|TENENTE|CAPITÃO|MAJOR|CORONEL|SR|SRA|SRTA)$/;
+function nomesResp(rs){
+ const p=String(rs||'').toUpperCase().replace(/\./g,' ').trim().split(/\s+/);
+ while(p.length&&POSTO_RESP.test(p[0]))p.shift();
+ return p.filter(function(x){return !/^(DA|DE|DO|DAS|DOS|E)$/.test(x)}).length}
 function erroCampos(S,n){
  if(n===0){const nm=String(S.nome||'').trim(),rs=String(S.resp||'').trim();
   if(!NOME_OK.test(nm)||nm.split(/\s+/).length<2)return 'Informe o nome completo do passageiro.';
   if(!cpfValido(S.cpf))return 'CPF inválido.';
   const p=Number(String(S.peso||'').replace(',','.'));if(!(p>=1&&p<=300))return 'Informe o peso do passageiro em kg.';
   if(!RESP_OK.test(rs))return 'Informe o responsável pela inscrição (até 60 caracteres).';
-  if(rs.split(/\s+/).length>2)return 'No responsável pela inscrição, informe só o nome e um sobrenome.'}
+  const q=nomesResp(rs);
+  if(q<1||q>2)return 'No responsável pela inscrição, informe o posto (se militar) e só nome e sobrenome.'}
  if(n===1){const t=S.tipo;
   if(TIPOS.indexOf(t)<0)return 'Escolha o tipo de passageiro.';
   if(t==='CIVIL'){if(CATS_CIVIL.indexOf(S.cat)<0)return 'Escolha a categoria.';if(S.cat===C2&&PAR.indexOf(S.par)<0)return 'Informe o grau de parentesco.'}
