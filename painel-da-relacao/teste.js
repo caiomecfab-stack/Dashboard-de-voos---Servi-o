@@ -79,8 +79,9 @@ col = 3; altura = 4; assert.strictEqual(api.PV_vigiar(), 0, 'várias linhas');
 altura = 1; linha = 16; assert.strictEqual(api.PV_vigiar(), 0, 'linha vazia');
 linha = 22; assert.strictEqual(api.PV_vigiar(), 0, 'rodapé');
 linha = 8; assert.strictEqual(api.PV_vigiar(), 0, 'cabeçalho');
-let ativada = null; sheet.getRange = (...a) => Object.assign(faixa(...a), { activate: () => { ativada = a.slice(0, 2); } });
-api.PV_soltar(null, 12, 'z'); assert.deepStrictEqual(ativada, [12, 2], 'ao fechar, sai do nome');
+let ativada = null; linha = 12;
+sheet.getRange = (...a) => Object.assign(faixa(...a), { activate: () => { ativada = a.slice(0, 2); }, getDataValidation: () => null });
+api.PV_selecionado(); assert.deepStrictEqual(ativada, [12, 2], 'ao abrir, sai do nome');
 sheet.getRange = faixa;
 (async () => {
   const b = await chromium.launch(), pg = await b.newPage({ viewport: { width: 1600, height: 820 }, deviceScaleFactor: 1.5 }), erros = [];
@@ -123,16 +124,17 @@ sheet.getRange = faixa;
   await pg.click('tr[data-lin="12"]'); await pg.waitForSelector('#ed', { state: 'visible' });
   await pg.click('#exc'); await pg.waitForSelector('#ed', { state: 'hidden' });
   assert.strictEqual(await pg.evaluate(() => window.apagou[1]), 12);
-  // a barrinha: não abre pelo que já estava selecionado; abre uma vez a cada novo clique
+  // a barrinha: abre o nome que já estava selecionado e uma vez a cada novo clique
   const bar = await b.newPage(); bar.on('pageerror', e => erros.push(e.message));
   await bar.addInitScript(() => { window.sel = 12; window.abriu = 0; window.google = { script: { run: { withSuccessHandler(f) { this.f = f; return this; }, withFailureHandler() { return this; }, PV_vigiar() { const f = this.f; setTimeout(() => f(window.sel), 5); }, PV_editar() { window.abriu++; } } } }; });
   await bar.route('http://barra/', r => r.fulfill({ contentType: 'text/html; charset=utf-8', body: api.PV_BARRA_ }));
   await bar.goto('http://barra/'); await bar.waitForTimeout(1500);
-  assert.strictEqual(await bar.evaluate(() => window.abriu), 0);
-  await bar.evaluate(() => { window.sel = 11; }); await bar.waitForTimeout(1500);
-  assert.strictEqual(await bar.evaluate(() => window.abriu), 1);
+  assert.strictEqual(await bar.evaluate(() => window.abriu), 1, 'abre o que já estava selecionado, uma vez só');
+  await bar.evaluate(() => { window.sel = 0; }); await bar.waitForTimeout(1200);
+  await bar.evaluate(() => { window.sel = 12; }); await bar.waitForTimeout(1500);
+  assert.strictEqual(await bar.evaluate(() => window.abriu), 2, 'o mesmo nome abre de novo');
   await bar.click('#b'); await bar.evaluate(() => { window.sel = 13; }); await bar.waitForTimeout(1500);
-  assert.strictEqual(await bar.evaluate(() => window.abriu), 1, 'pausada não abre');
+  assert.strictEqual(await bar.evaluate(() => window.abriu), 2, 'pausada não abre');
   // a caixa dentro da relação
   const cx = await b.newPage({ viewport: { width: 1000, height: 600 }, deviceScaleFactor: 1.5 });
   cx.on('pageerror', e => erros.push(e.message));

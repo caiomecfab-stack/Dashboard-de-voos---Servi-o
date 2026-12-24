@@ -136,7 +136,7 @@ function olhar() {
   if (!ligado) return setTimeout(olhar, 600);
   google.script.run.withSuccessHandler(function (lin) {
     s.textContent = ligado ? 'LIGADA' : 'PAUSADA';
-    var abrir = ligado && ultima !== null && lin && lin !== ultima;
+    var abrir = ligado && lin && lin !== ultima;
     ultima = lin;
     if (abrir) google.script.run.withFailureHandler(erro).PV_editar();
     setTimeout(olhar, 600);
@@ -177,6 +177,8 @@ function PV_selecionado() {
     }
     opcoes[k] = lista.filter((x, i, a) => x && a.indexOf(x) === i);
   });
+  // sai da célula do nome: assim um novo clique nele abre de novo, seja como for que a caixa feche
+  R.sh.getRange(lin, 2).activate();
   return { lin: lin, antes: PV_pax_(R.v[lin - 1], R.C), opcoes: opcoes, semSit: R.C.sit < 0 };
 }
 
@@ -198,8 +200,6 @@ function PV_segurar(id, lin, eu) {
 function PV_soltar(id, lin, eu) {
   const R = PV_abrirRelacao_(id), c = CacheService.getScriptCache(), k = PV_chave_(R.ss, lin);
   if (c.get(k) === eu) c.remove(k);
-  // fechando a caixa dentro da planilha: sai do nome, para um novo clique abrir de novo
-  if (!id) R.sh.getRange(lin, 2).activate();
 }
 
 /** Valor como deve ir para a célula. Nunca deixa um texto virar fórmula. */
