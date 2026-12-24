@@ -60,20 +60,14 @@ function cpfValido(c){c=String(c||'').replace(/\D/g,'');if(c.length!==11||/^(\d)
 const NOME_OK=/^[A-ZÀ-Ý'.\- ]{3,80}$/;
 // responsável: caracteres aceitos e tamanho (a quantidade de nomes é conferida por nomesResp)
 const RESP_OK=/^[A-ZÀ-Ý0-9'.º°\- ]{3,60}$/;
-// Responsável: posto/graduação (opcional) + no máximo nome e um sobrenome. "DA", "DE", "DOS" não contam.
-const POSTO_RESP=/^(MAR|AR|TEN|BRIG|MAJ|CEL|TC|CAP|[123][ºO°]?(T|S|SG|SGT|TEN)?|ASP|SO|ST|SGT|CB|SD|MN|GM|AE|VA|CA|CMG|CF|CC|CT|GEN|EX|DIV|BDA|TB|MB|BR|CL|MJ|CP|R1|SUBOFICIAL|SARGENTO|SOLDADO|TENENTE|CAPITÃO|MAJOR|CORONEL|SR|SRA|SRTA)$/;
-function nomesResp(rs){
- const p=String(rs||'').toUpperCase().replace(/\./g,' ').trim().split(/\s+/);
- while(p.length&&POSTO_RESP.test(p[0]))p.shift();
- return p.filter(function(x){return !/^(DA|DE|DO|DAS|DOS|E)$/.test(x)}).length}
+// Responsável: aceita o que a pessoa digitar (posto, quadro, nome de guerra...). Sinais estranhos viram espaço e o tamanho é cortado.
+function limparResp(x){return String(x||'').replace(/[^A-Za-zÀ-ÿ0-9'.º°\- ]/g,' ').replace(/\s+/g,' ').trim().slice(0,40).trim()}
 function erroCampos(S,n){
  if(n===0){const nm=String(S.nome||'').trim(),rs=String(S.resp||'').trim();
   if(!NOME_OK.test(nm)||nm.split(/\s+/).length<2)return 'Informe o nome completo do passageiro.';
   if(!cpfValido(S.cpf))return 'CPF inválido.';
   const p=Number(String(S.peso||'').replace(',','.'));if(!(p>=1&&p<=300))return 'Informe o peso do passageiro em kg.';
-  if(!RESP_OK.test(rs))return 'Informe o responsável pela inscrição (até 60 caracteres).';
-  const q=nomesResp(rs);
-  if(q<1||q>2)return 'No responsável pela inscrição, informe o posto (se militar) e só nome e sobrenome.'}
+  if(limparResp(rs).length<2)return 'Informe o responsável pela inscrição.'}
  if(n===1){const t=S.tipo;
   if(TIPOS.indexOf(t)<0)return 'Escolha o tipo de passageiro.';
   if(t==='CIVIL'){if(CATS_CIVIL.indexOf(S.cat)<0)return 'Escolha a categoria.';if(S.cat===C2&&PAR.indexOf(S.par)<0)return 'Informe o grau de parentesco.'}
@@ -126,7 +120,7 @@ function configurarPlanilha(){
 function limpar(d){
   d=d||{};
   const g=k=>String(d[k]==null?'':d[k]).trim().toUpperCase();   // tudo em caixa alta
-  const S={nome:g('nome').replace(/\s+/g,' '),cpf:g('cpf'),peso:g('peso'),resp:g('resp').replace(/\s+/g,' '),vooId:String(d.vooId==null?'':d.vooId).trim(),tipo:g('tipo'),motivo:g('motivo'),ciente:g('ciente')};
+  const S={nome:g('nome').replace(/\s+/g,' '),cpf:g('cpf'),peso:g('peso'),resp:limparResp(g('resp')),vooId:String(d.vooId==null?'':d.vooId).trim(),tipo:g('tipo'),motivo:g('motivo'),ciente:g('ciente')};
   if(S.tipo==='CIVIL'){S.cat=g('cat');if(S.cat===C2)S.par=g('par')}
   else if(S.tipo==='FORÇAS AUXILIARES'){S.cat=g('cat');S.forca='FORÇAS AUXILIARES';S.posto=g('posto')}
   else{S.forca=g('forca');S.posto=g('posto');if(S.tipo==='MILITAR'&&S.forca==='FAB')S.sit=g('sit');if(S.tipo==='DEPENDENTE DE MILITAR')S.par=g('par')}

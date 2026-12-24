@@ -125,13 +125,14 @@ teste('CPF repetido no mesmo voo continua recusado; excluir remove só a marcada
   assert.deepStrictEqual(nomes(s), ['DOIS']);
 });
 
-teste('Responsável: posto + nome e sobrenome passa; nome longo demais é recusado', () => {
+teste('Responsável: nada é recusado por causa de posto ou quantidade de nomes; só o vazio', () => {
   const s = sistema();
   const tentar = resp => s.api.enviarInscricao({ nome: 'PAX TESTE', cpf: cpf(), peso: '70', resp, vooId: 'C-99', ciente: 'SIM', tipo: 'MILITAR', forca: 'EB', posto: 'CB', motivo: 'DEMAIS MOTIVOS' });
-  for (const resp of ['Maria Silva', 'MARIA DA SILVA', 'CAP JOÃO SILVA', 'Cap. João Silva', '1º SGT JOÃO DOS SANTOS', 'TEN BRIG SILVA', 'GEN BDA JOSE DE SOUZA', '2S LUCIANA MOURA', 'CL R1 DARCTON', 'MARIA']) {
+  for (const resp of ['Cel Av João Silva', 'SO BMA Carlos Lima', 'Capitão de Corveta João Silva', 'Maria Aparecida da Silva', 'Cap/Av João, Silva', 'X'.repeat(70)]) {
     const r = tentar(resp); assert.ok(r.ok, resp + ': ' + r.msg);
   }
-  for (const resp of ['MARIA APARECIDA DA SILVA', 'CAP JOÃO CARLOS SILVA', 'CAP', 'DA SILVA SOUZA LIMA']) assert.ok(!tentar(resp).ok, 'aceitou ' + resp);
+  assert.ok(linhas(s).every(r => r[6].length <= 40 && !/[\/,]/.test(r[6])), 'limpeza e tamanho');
+  for (const resp of ['', '   ', '///']) assert.ok(!tentar(resp).ok, 'aceitou vazio');
 });
 
 // Carga: 40 rodadas de 80 inscrições sorteadas. Confere a regra em cada par de linhas vizinhas.
