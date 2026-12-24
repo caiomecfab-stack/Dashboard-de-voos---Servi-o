@@ -51,21 +51,26 @@ function agruparAgenda_(val){
   return grupos;
 }
 
-// Devolve os voos de HOJE, ativos, que ainda não decolaram e cujo prazo de inscrição não encerrou.
+// A linha da agenda não traz o ano: data que ficou mais de 6 meses para trás é do ano que vem (ex.: janeiro visto em dezembro).
+function anoDoVoo_(mes,dia,agora){
+  const a=agora.getFullYear();
+  return new Date(a,mes-1,dia).getTime()<agora.getTime()-183*864e5?a+1:a;
+}
+
+// Devolve os voos ativos (ATIVO = SIM), de hoje ou de datas futuras, que ainda não decolaram e cujo prazo não encerrou.
+// Quem escolhe o que aparece é a equipe, pela coluna ATIVO.
 function voosDoDia(){
   const sh=SpreadsheetApp.getActiveSpreadsheet().getSheetByName(ABA_VOOS);
   if(!sh||sh.getLastRow()<2)return[];
-  const tz=Session.getScriptTimeZone(),agora=new Date().getTime();
-  const hoje=Utilities.formatDate(new Date(),tz,'yyyy-MM-dd');
-  const ano=Number(hoje.slice(0,4));
+  const agora=new Date().getTime();
   const rg=sh.getRange(2,1,sh.getLastRow()-1,3),val=rg.getValues(),vis=rg.getDisplayValues(),res=[];
   agruparAgenda_(val).forEach(function(g){
     const ativo=String(val[g.i][1]).trim().toUpperCase();
     if(ativo!=='SIM')return;
     const a=lerAgenda_(g.txt);
     if(!a)return;
+    const ano=anoDoVoo_(a.mes,a.dia,new Date());
     const dia=ano+'-'+('0'+a.mes).slice(-2)+'-'+('0'+a.dia).slice(-2);
-    if(dia!==hoje)return;
     const dec=new Date(ano,a.mes-1,a.dia,a.hora[0],a.hora[1]).getTime();
     if(dec<=agora)return;
     const lim=hm_(vis[g.i][2]);
@@ -73,7 +78,7 @@ function voosDoDia(){
     res.push({
       k:dia+'|'+a.aeronave+'|'+a.destino.split(' - ')[0],
       voo:a.aeronave,aeronave:a.aeronave,esquadrao:a.esquadrao,
-      dec:dec,hora:('0'+a.hora[0]).slice(-2)+':'+('0'+a.hora[1]).slice(-2),
+      dec:dec,hora:('0'+a.dia).slice(-2)+'/'+('0'+a.mes).slice(-2)+' '+('0'+a.hora[0]).slice(-2)+':'+('0'+a.hora[1]).slice(-2),   // com a data: pode não ser hoje
       destino:a.destino,origem:ORIG
     });
   });
