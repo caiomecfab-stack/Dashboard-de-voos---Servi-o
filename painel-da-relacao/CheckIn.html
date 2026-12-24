@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html><head><base target="_top"><meta charset="utf-8"><style>
+*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;color:#0b2a52;background:#fff}button,input{font:inherit;color:inherit}button{cursor:pointer}[hidden]{display:none!important}
+#top{background:#0b2a52;color:#fff;padding:10px 20px;display:flex;justify-content:space-between;align-items:center;font-size:17px;font-weight:bold}
+#top button{color:#fff;background:none;border:1px solid #8aa0c4;border-radius:7px;padding:5px 12px;font-size:14px}
+main{padding:14px 20px}#q{width:100%;border:3px solid #c5cede;border-radius:10px;padding:10px 16px;font-size:24px}
+#st{min-height:22px;margin-top:8px;font-size:16px;font-weight:bold;color:#137333}#st.mal{color:#b3261e}
+#lista div{padding:11px 14px;font-size:25px;font-weight:bold;border-bottom:1px solid #e3e8f2;display:flex;justify-content:space-between;cursor:pointer}
+#lista div.on{background:#dbe8fd}#lista small{font-size:15px;color:#5b6b88;align-self:center;white-space:nowrap;margin-left:12px}
+#nome{font-size:46px;font-weight:bold;margin:4px 0;line-height:1.1}#dados{font-size:21px;color:#5b6b88;margin-bottom:18px}#dados b{color:#0b2a52}
+.tres{display:flex;gap:16px}.tres label{flex:1;font-size:15px;font-weight:bold;color:#5b6b88}
+.tres input{display:block;width:100%;margin-top:6px;border:3px solid #c5cede;border-radius:10px;height:90px;font-size:52px;font-weight:bold;text-align:center;color:#0b2a52}
+input:focus{outline:none;border-color:#1a73e8!important;box-shadow:0 0 0 5px #cfe0fb}
+#ok{display:block;width:100%;margin-top:20px;background:#137333;color:#fff;border:0;border-radius:12px;font-size:29px;font-weight:bold;padding:20px}
+.outros{display:flex;gap:12px;margin-top:12px}.outros button{flex:1;border:2px solid #c5cede;background:#fff;border-radius:8px;font-size:19px;font-weight:bold;padding:12px}
+button:disabled{opacity:.5}
+</style></head><body>
+<div id="top"><span id="voo">CHECK-IN</span><span><span id="cont"></span> &nbsp; <button id="fec" type="button">Fechar</button></span></div>
+<main>
+<input id="q" autocomplete="off" placeholder="Digite parte do nome ou do CPF e aperte Enter">
+<div id="st">Carregando a lista…</div>
+<div id="lista"></div>
+<form id="fm" autocomplete="off" hidden>
+<div id="nome"></div><div id="dados"></div>
+<div class="tres"><label>PESO DO PASSAGEIRO (kg)<input name="kg" inputmode="numeric"></label><label>PESO DA BAGAGEM (kg)<input name="bag" inputmode="numeric"></label><label>Nº BAGAGEM<input name="vol" inputmode="numeric"></label></div>
+<button id="ok">✔ PRESENTE — salvar e chamar o próximo (Enter)</button>
+<div class="outros"><button type="button" data-v="FALTOU">Faltou</button><button type="button" data-v="VOLTAR A FILA">Voltar à fila</button><button type="button" data-v="CANCELAR">Cancelar embarque</button><button type="button" id="volta">Voltar sem salvar (Esc)</button></div>
+</form>
+</main>
+<script>
+var EU = Math.random().toString(36).slice(2) + Date.now();
+var D = null, E = null, achados = [], sel = 0, pendentes = 0, renova = null;
+var ROTULO = { 'PRESENTE': 'PRESENTE', 'FALTOU': 'FALTOU', 'VOLTAR A FILA': 'VOLTA À FILA', 'CANCELAR': 'CANCELADO' };
+function el(i) { return document.getElementById(i); }
+function esc(t) { return String(t).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
+function sem(t) { return String(t).toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+function inteiro(t) { return t === '' ? '' : String(Math.round(Number(String(t).replace(',', '.').replace(/[^\d.]/g, '')) || 0)); }
+function aviso(t, mal) { el('st').textContent = t; el('st').className = mal ? 'mal' : ''; }
+function chama(fn, args, ok, falha) {
+  google.script.run.withSuccessHandler(ok || function () {}).withFailureHandler(falha || function (e) { aviso('Erro: ' + e.message, true); })[fn].apply(null, args);
+}
+function carregar(depois) {
+  chama('PV_ler', ['', EU], function (d) {
+    D = d;
+    el('voo').textContent = 'CHECK-IN · ' + d.modelo + ' · ' + d.rota;
+    el('cont').textContent = 'PRESENTES ' + d.pax.filter(function (p) { return p.sit === 'PRESENTE'; }).length + ' de ' + d.pax.length;
+    if (!E) listar();
+    if (depois) depois();
+  });
+}
+function listar() {
+  if (!D) return;
+  var termos = sem(el('q').value).split(/\s+/).filter(Boolean), num = el('q').value.replace(/\D/g, '');
+  achados = D.pax.filter(function (p) {
+    if (!termos.length) return p.sit === '-';
+    if (num.length >= 3 && p.cpf.replace(/\D/g, '').indexOf(num) >= 0) return true;
+    var n = sem(p.nome);
+    return termos.every(function (t) { return n.indexOf(t) >= 0; });
+  });
+  sel = 0;
+  pintar();
+}
+function pintar() {
+  var de = Math.max(0, sel - 5);
+  el('lista').innerHTML = achados.slice(de, de + 6).map(function (p, i) {
+    return '<div data-i="' + (de + i) + '"' + (de + i === sel ? ' class="on"' : '') + '><span>' + esc(p.nome) + '</span><small>' +
+      esc(p.dest) + ' · ' + (p.uso ? 'EM USO' : esc(p.sit === '-' ? 'aguardando' : p.sit)) + '</small></div>';
+  }).join('') || (D.pax.length ? (el('q').value ? '<div>Nenhum nome encontrado</div>' : '<div>Ninguém aguardando</div>') : '<div>A relação está vazia</div>');
+}
+function abrir(p) {
+  if (!p) return;
+  aviso('');
+  E = { p: p, ini: {} };
+  var f = el('fm').elements;
+  ['kg', 'bag', 'vol'].forEach(function (k) { E.ini[k] = f[k].value = inteiro(p[k]); });
+  el('nome').textContent = p.nome;
+  el('dados').innerHTML = 'CPF ' + esc(p.cpf || '—') + ' · DESTINO <b>' + esc(p.dest || '—') + '</b> · PRIORIDADE <b>' + esc(p.pri || '—') + '</b> · ' + esc(p.sit === '-' ? 'aguardando' : p.sit);
+  el('lista').hidden = el('q').hidden = true;
+  el('fm').hidden = false;
+  travar(false);
+  f.kg.focus();
+  f.kg.select();
+  var meu = E;
+  chama('PV_segurar', ['', p.lin, EU], function (livre) {
+    if (E !== meu || livre) return;
+    travar(true);
+    aviso('Este passageiro está EM USO por outra pessoa.', true);
+  });
+  renova = setInterval(function () { chama('PV_segurar', ['', p.lin, EU]); }, 30000);
+}
+function travar(v) { el('ok').disabled = v; [].forEach.call(document.querySelectorAll('[data-v]'), function (b) { b.disabled = v; }); }
+function voltar() {
+  clearInterval(renova);
+  E = null;
+  el('fm').hidden = true;
+  el('lista').hidden = el('q').hidden = false;
+  el('q').value = '';
+  listar();
+  el('q').focus();
+}
+// salva em segundo plano: a busca volta na hora para o próximo
+function salvar(sit) {
+  if (!E || el('ok').disabled) return;
+  var p = E.p, f = el('fm').elements, d = {}, ruim = false;
+  ['kg', 'bag', 'vol'].forEach(function (k) {
+    var v = f[k].value.trim();
+    if (!/^\d{0,4}$/.test(v)) ruim = true;
+    if (v !== E.ini[k]) d[k] = v;
+  });
+  if (ruim) return aviso('Peso e bagagem: use só número inteiro.', true);
+  if (!D.semSit && sit !== p.sit) d.sit = sit;
+  var solta = function () { chama('PV_soltar', ['', p.lin, EU]); };
+  voltar();
+  if (!Object.keys(d).length) { solta(); return aviso(p.nome + ': nada a mudar.'); }
+  pendentes++;
+  aviso('Salvando ' + p.nome + '…');
+  var falhou = function (motivo) { pendentes--; aviso('NÃO SALVOU ' + p.nome + ': ' + motivo, true); solta(); carregar(); };
+  chama('PV_salvar', ['', p.lin, EU, p, d], function (r) {
+    if (!r.ok) return falhou(r.motivo);
+    pendentes--;
+    aviso('✔ ' + p.nome + ' — ' + ROTULO[sit] + ' salvo' + (D.semSit ? ' (esta relação não tem coluna SITUAÇÃO)' : ''));
+    solta();
+    carregar();
+  }, function (e) { falhou(e.message); });
+}
+el('q').oninput = listar;
+el('q').onkeydown = function (e) {
+  if (e.key === 'Enter') { e.preventDefault(); abrir(achados[sel]); }
+  if (e.key === 'ArrowDown') { e.preventDefault(); sel = Math.max(0, Math.min(achados.length - 1, sel + 1)); pintar(); }
+  if (e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(0, sel - 1); pintar(); }
+  if (e.key === 'Escape') fechar();
+};
+el('lista').onclick = function (e) { var d = e.target.closest('[data-i]'); if (d) abrir(achados[d.getAttribute('data-i')]); };
+el('fm').onsubmit = function (e) { e.preventDefault(); salvar('PRESENTE'); };
+el('fm').onkeydown = function (e) {
+  if (e.key === 'Escape') { sair(); }
+  if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); salvar('PRESENTE'); }
+};
+[].forEach.call(document.querySelectorAll('[data-v]'), function (b) { b.onclick = function () { salvar(b.getAttribute('data-v')); }; });
+function sair() { if (!E) return; chama('PV_soltar', ['', E.p.lin, EU]); voltar(); }
+el('volta').onclick = sair;
+function fechar() {
+  if (pendentes) { aviso('Aguarde: ainda salvando…'); return setTimeout(fechar, 400); }
+  google.script.host.close();
+}
+el('fec').onclick = function () { sair(); fechar(); };
+el('q').focus();
+carregar(function () { aviso(''); });
+setInterval(function () { if (!E && !pendentes && !el('q').value) carregar(); }, 20000);
+</script>
+</body></html>

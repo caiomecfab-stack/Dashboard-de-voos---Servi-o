@@ -115,6 +115,12 @@ function PV_editar() {
     HtmlService.createHtmlOutputFromFile('EditarPax').setWidth(1000).setHeight(600), 'Editar passageiro');
 }
 
+/** Tela de check-in: abre no embarque (menu ou botão da folha) e é fechada quando termina. */
+function PV_checkin() {
+  SpreadsheetApp.getUi().showModalDialog(
+    HtmlService.createHtmlOutputFromFile('CheckIn').setWidth(1000).setHeight(660), 'Check-in');
+}
+
 /**
  * EDIÇÃO COM UM CLIQUE: uma barra lateral fica olhando qual célula está selecionada.
  * Clicou em um nome preenchido, ela abre a caixa. (O Google não deixa um clique abrir a caixa sozinho.)
