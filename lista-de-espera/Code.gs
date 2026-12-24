@@ -4,8 +4,8 @@
  */
 const BLOQUEAR_DUPLICADO=true; // true = recusa o mesmo CPF no mesmo voo
 const ABA_RESP='Respostas',ABA_VOOS='Voos do dia';
-// Aba Respostas: A = caixa EXCLUIR; B..V = dados (ordem fixa, já ordenada por prioridade ao gravar)
-const CAB=['NOME','CPF','DESTINO','PRIORIDADE','PESO (KG)','RESPONSÁVEL PELA INSCRIÇÃO','MOTIVO','ORDEM NA LISTA','AERONAVE','DECOLAGEM','TIPO / SOLICITANTE','FORÇA','POSTO','PARENTESCO','SITUAÇÃO','ORDEM DA FORÇA','ANTIGUIDADE DO POSTO','DATA/HORA DA INSCRIÇÃO','STATUS','COMPROVAÇÃO EXIGIDA','COMPROVAÇÃO CONFERIDA'];
+// Aba Respostas: A = caixa EXCLUIR; B..V = dados (ordem fixa; já gravados por voo, prioridade e antiguidade)
+const CAB=['NOME','CPF','DESTINO','PRIORIDADE','PESO (KG)','RESPONSÁVEL PELA INSCRIÇÃO','MOTIVO','ORDEM NA LISTA','AERONAVE','DECOLAGEM','TIPO / SOLICITANTE','FORÇA','POSTO','PARENTESCO','SITUAÇÃO','GRUPO (1=FAB/COMAER)','ANTIGUIDADE (ESCALA ÚNICA)','DATA/HORA DA INSCRIÇÃO','STATUS','COMPROVAÇÃO EXIGIDA','COMPROVAÇÃO CONFERIDA'];
 const CAB_COMPLETO=['EXCLUIR'].concat(CAB);
 
 // ===== REGRAS E LISTAS (iguais no servidor e na página) =====
@@ -16,10 +16,21 @@ const POSTOS={FAB:['MAR AR','TEN BRIG','MAJ BRIG','BRIG','CEL','TC','MAJ','CAP',
 const TIPOS=['CIVIL','MILITAR','DEPENDENTE DE MILITAR','FORÇAS AUXILIARES'];
 const C1='SERVIDOR CIVIL DO COMAER',C2='DEPENDENTE DE SERVIDOR CIVIL DO COMAER',C4='DEMAIS CIDADÃOS',CATS_CIVIL=[C1,C2,C4];
 const CORPS=['POLÍCIA MILITAR','CORPO DE BOMBEIROS MILITAR','POLÍCIA CIVIL','POLÍCIA FEDERAL','POLÍCIA RODOVIÁRIA FEDERAL','POLÍCIA FERROVIÁRIA FEDERAL','OUTROS AGENTES SEMELHANTES'];
-const ORDEM_FORCA={FAB:1,MB:2,EB:3,'FORÇAS AUXILIARES':4,CIVIL:5};
+const ORDEM_FORCA={FAB:1,MB:2,EB:3,'FORÇAS AUXILIARES':4,CIVIL:5}; // não é mais usada para ordenar
 function forcasDe(t){return t==='MILITAR'?['FAB','MB','EB']:['FAB','MB','EB','FORÇAS AUXILIARES']}
 function forcaDe(S){return S.tipo==='CIVIL'?'CIVIL':S.forca}
-function antiguidade(S){const k=(POSTOS[S.forca]||[]).indexOf(S.posto);return(k<0||S.posto==='NÃO SE APLICA')?99:k+1}
+// Escala ÚNICA de antiguidade: postos equivalentes têm o mesmo número (menor = mais antigo).
+const ESCALA={
+ FAB:{'MAR AR':1,'TEN BRIG':2,'MAJ BRIG':3,'BRIG':4,'CEL':5,'TC':6,'MAJ':7,'CAP':8,'1T':9,'2T':10,'ASP':11,'SO':12,'1S':13,'2S':14,'3S':15,'CB':16,'SD':17},
+ MB:{'AE':2,'VA':3,'CA':4,'CMG':5,'CF':6,'CC':7,'CT':8,'1T':9,'2T':10,'GM':11,'SO':12,'1SG':13,'2SG':14,'3SG':15,'CB':16,'MN':17},
+ EB:{'GEN EX':2,'GEN DIV':3,'GEN BDA':4,'CEL':5,'TC':6,'MAJ':7,'CAP':8,'1º TEN':9,'2º TEN':10,'ASP':11,'ST':12,'1º SGT':13,'2º SGT':14,'3º SGT':15,'CB':16,'SD':17},
+ // Forças Auxiliares não informam o grau: TEN conta como 2º tenente e SGT como 3º sargento
+ 'FORÇAS AUXILIARES':{'CEL':5,'TC':6,'MAJ':7,'CAP':8,'TEN':10,'ASP':11,'ST':12,'SGT':15,'CB':16,'SD':17}
+};
+function antiguidade(S){return (ESCALA[S.forca]||{})[S.posto]||99}
+// Desempate dentro da mesma prioridade: 1 = Força Aérea e COMAER, 2 = demais.
+// Civil: só a prioridade 13 é "demais cidadãos"; as outras prioridades de civil são de servidor do COMAER e dependentes.
+function grupo_(forca,prio){return forca==='FAB'||(forca==='CIVIL'&&Number(prio)!==13)?1:2}
 const O=(l,n,f)=>({l:l,n:n,f:f||''});
 // f = documento exigido no check-in: saude | serv | comp | sol  (ICA 4-1/2022, item 3.3)
 const H=O('INTERNAÇÃO EM ESTABELECIMENTO HOSPITALAR OU ALTA',1,'saude'),V=O('A SERVIÇO',2,'serv'),M=O('CONSULTA OU TRATAMENTO MÉDICO EM OUTRA LOCALIDADE',3,'saude');
@@ -70,7 +81,7 @@ function erroCampos(S,n){
 function doGet(){
   return HtmlService.createHtmlOutputFromFile('Index').setTitle('PCAN-BR – Inscrição').addMetaTag('viewport','width=device-width, initial-scale=1').setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
-function onOpen(){SpreadsheetApp.getUi().createMenu('Embarque').addItem('Configurar planilha','configurarPlanilha').addItem('Excluir inscrições marcadas','excluirMarcados').addItem('Reordenar inscrições (prioridade e antiguidade)','reordenarInscricoes').addItem('Ativar confirmação ao marcar (executar 1 vez)','instalarGatilhos').addToUi()}
+function onOpen(){SpreadsheetApp.getUi().createMenu('Embarque').addItem('Configurar planilha','configurarPlanilha').addItem('Excluir inscrições marcadas','excluirMarcados').addItem('Reordenar inscrições (voo, prioridade e antiguidade)','reordenarInscricoes').addItem('Ativar confirmação ao marcar (executar 1 vez)','instalarGatilhos').addToUi()}
 
 function configurarPlanilha(){
   const ss=SpreadsheetApp.getActiveSpreadsheet();
@@ -88,7 +99,7 @@ function configurarPlanilha(){
   // coluna ORDEM NA LISTA (I) foi criada depois: insere uma coluna se a planilha ainda está no layout antigo
   if(String(r.getRange(1,8).getValue())==='MOTIVO'&&String(r.getRange(1,9).getValue())!=='ORDEM NA LISTA')r.insertColumnBefore(9);
   cab(r,CAB_COMPLETO);
-  for(let lin=2;lin<=Math.max(r.getLastRow(),2);lin++)r.getRange(lin,9).setFormula('=IF(B'+lin+'="","",ROW()-1)');
+  numerar_(r);
   // caixa EXCLUIR só nas linhas com inscrição: remove das linhas vazias e garante nas preenchidas
   const ult=Math.max(r.getLastRow(),2);
   const nomes=r.getRange(2,2,ult-1,1).getValues();
@@ -120,9 +131,22 @@ const segundos=x=>x?Math.floor(new Date(x).getTime()/1000):0;
 function escreverLinha_(r,linha,nova){
   r.getRange(linha,2,1,7).setValues([nova.slice(0,7)]);
   r.getRange(linha,10,1,nova.length-8).setValues([nova.slice(8)]);
-  r.getRange(linha,9).setFormula('=IF(B'+linha+'="","",ROW()-1)');
+  r.getRange(linha,9).setFormula(formulaOrdem_(linha));
 }
-// Ordem na aba: prioridade, ordem da força, antiguidade, horário da inscrição.
+// ORDEM NA LISTA: começa em 1 em cada voo (mesma AERONAVE e DECOLAGEM).
+// INDEX(J:J,2) continua apontando para a linha 2 mesmo quando entra uma linha acima dela.
+function formulaOrdem_(l){return '=IF(B'+l+'="","",COUNTIFS(INDEX(J:J,2):J'+l+',J'+l+',INDEX(K:K,2):K'+l+',K'+l+'))'}
+function numerar_(r){
+  const f=[];
+  for(let l=2;l<=Math.max(r.getLastRow(),2);l++)f.push([formulaOrdem_(l)]);
+  r.getRange(2,9,f.length,1).setFormulas(f);
+}
+// Ordem na aba: voo (decolagem e aeronave), prioridade, FAB/COMAER, antiguidade e horário da inscrição.
+// l = linha a partir da coluna B (NOME). Calcula pela força e posto, sem depender do que já está em P e Q.
+function chave_(l){
+  const prio=Number(l[3])||99,forca=String(l[11]);
+  return[chaveDec(l[9]),String(l[8]),prio,grupo_(forca,prio),antiguidade({forca:forca,posto:String(l[12])}),chaveDec(l[17])];
+}
 function antesDe_(a,b){for(let i=0;i<a.length;i++){if(a[i]!==b[i])return a[i]<b[i]}return false}
 
 function enviarInscricao(d){
@@ -141,29 +165,25 @@ function enviarInscricao(d){
     const nova=[
       seguro(S.nome), cpf, voo.destino.split(' - ')[0], prioridade(S), Number(S.peso.replace(',','.')),
       seguro(S.resp), S.motivo, null, voo.aeronave, dec, S.tipo, fo, S.posto||'', S.par||'', S.sit||'',
-      ORDEM_FORCA[fo], antiguidade(S), new Date(), 'PENDENTE',
+      grupo_(fo,prioridade(S)), antiguidade(S), new Date(), 'PENDENTE',
       ex.join('; ')||'APENAS O DOCUMENTO OFICIAL COM FOTO', ex.length?'NÃO':'N/A'
     ];
     const existentes=n>0?r.getRange(2,2,n,21).getValues():[];
     if(BLOQUEAR_DUPLICADO&&existentes.some(l=>String(l[1])===cpf&&l[2]===voo.destino.split(' - ')[0]&&chaveDec(l[9])===voo.dec&&l[8]===voo.aeronave&&l[18]!=='CANCELADO'))return{ok:false,msg:'Este CPF já possui uma solicitação para este voo.'};
-    // grava na posição certa pela prioridade (sem aba extra)
-    const chaveNova=[nova[3],nova[15],nova[16],chaveDec(nova[17])];
-    let pos=-1;
+    // grava na posição certa: dentro do voo, por prioridade e antiguidade (sem aba extra)
+    const chaveNova=chave_(nova);
+    let pos=-1,ultima=1;
     for(let i=0;i<existentes.length;i++){
-      const e=existentes[i];
-      const ch=[Number(e[3])||99,Number(e[15])||99,Number(e[16])||99,chaveDec(e[17])];
-      if(antesDe_(chaveNova,ch)){pos=i;break}
+      if(!existentes[i][0])continue;                       // linha vazia não entra na comparação
+      if(antesDe_(chaveNova,chave_(existentes[i]))){pos=i;break}
+      ultima=i+2;
     }
-    if(pos<0){
-      const linha=r.getLastRow()+1;
-      escreverLinha_(r,linha,nova);
-      r.getRange(linha,1).insertCheckboxes();
-    }else{
-      const linha=pos+2;
-      r.insertRowBefore(linha);
-      escreverLinha_(r,linha,nova);
-      r.getRange(linha,1).insertCheckboxes();
-    }
+    let linha;
+    if(pos<0)linha=ultima+1;
+    else{linha=pos+2;r.insertRowBefore(linha)}
+    escreverLinha_(r,linha,nova);
+    r.getRange(linha,1).insertCheckboxes();
+    numerar_(r);
     SpreadsheetApp.flush();
     return{ok:true};
   }finally{lock.releaseLock()}
@@ -230,15 +250,27 @@ function aoEditar(e){
 function garantirGatilho_(){
   if(!ScriptApp.getProjectTriggers().some(t=>t.getHandlerFunction()==='aoEditar'))ScriptApp.newTrigger('aoEditar').forSpreadsheet(SpreadsheetApp.getActiveSpreadsheet()).onEdit().create();
 }
-// Reordena todas as inscrições existentes: prioridade, ordem da força, antiguidade e horário.
+// Reordena todas as inscrições: voo, prioridade, FAB/COMAER, antiguidade e horário.
+// Antes, recalcula GRUPO e ANTIGUIDADE de cada linha (as inscrições antigas têm o número antigo gravado).
 function reordenarInscricoes(){
   const ui=SpreadsheetApp.getUi();
-  const r=SpreadsheetApp.getActiveSpreadsheet().getSheetByName(ABA_RESP);
-  if(!r||r.getLastRow()<3){ui.alert('Não há inscrições para reordenar.');return}
-  // colunas: E=5 PRIORIDADE, P=16 ORDEM DA FORÇA, Q=17 ANTIGUIDADE, R=18 DATA/HORA
-  r.getRange(2,1,r.getLastRow()-1,22).sort([{column:5,ascending:true},{column:17,ascending:true},{column:18,ascending:true},{column:19,ascending:true}]);
-  SpreadsheetApp.flush();
-  SpreadsheetApp.getActive().toast('Inscrições reordenadas.','Pronto',4);
+  const lock=LockService.getScriptLock();
+  try{lock.waitLock(20000)}catch(e){ui.alert('Sistema ocupado. Tente novamente em instantes.');return}
+  try{
+    const r=SpreadsheetApp.getActiveSpreadsheet().getSheetByName(ABA_RESP);
+    if(!r||r.getLastRow()<2){ui.alert('Não há inscrições para reordenar.');return}
+    const n=r.getLastRow()-1;
+    const v=r.getRange(2,2,n,21).getValues();
+    r.getRange(2,17,n,2).setValues(v.map(l=>{
+      if(!l[0])return[l[15],l[16]];
+      const k=chave_(l);return[k[3],k[4]];
+    }));
+    // colunas: K=11 DECOLAGEM, J=10 AERONAVE, E=5 PRIORIDADE, Q=17 GRUPO, R=18 ANTIGUIDADE, S=19 DATA/HORA
+    r.getRange(2,1,n,22).sort([11,10,5,17,18,19].map(c=>({column:c,ascending:true})));
+    numerar_(r);
+    SpreadsheetApp.flush();
+    SpreadsheetApp.getActive().toast('Inscrições reordenadas.','Pronto',4);
+  }finally{lock.releaseLock()}
 }
 function instalarGatilhos(){
   garantirGatilho_();
