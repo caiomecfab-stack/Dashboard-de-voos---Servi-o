@@ -278,6 +278,39 @@ function PV_salvar(id, lin, eu, antes, depois) {
   });
 }
 
+/**
+ * Inclui um passageiro na primeira linha livre da lista, já como PRESENTE. Não cria linhas.
+ * Prefere linha sem nome e sem responsável; se não houver, usa uma reservada (ex.: PAX OFRAG) sem nome.
+ */
+function PV_incluir(id, d) {
+  const trava = LockService.getScriptLock();
+  trava.waitLock(10000);
+  try {
+    const R = PV_abrirRelacao_(id), C = R.C;
+    const nome = String(d.nome || '').replace(/\s+/g, ' ').trim().toUpperCase();
+    if (!nome) throw new Error('Escreva o nome do passageiro.');
+    const cpf = String(d.cpf || '').replace(/\D/g, '');
+    const txt = (l, k) => C[k] < 0 ? '' : String(l[C[k]]).trim();
+    const linhas = R.v.slice(10, R.fim);
+    const igual = linhas.find(l => PV_sa_(txt(l, 'nome')) === PV_sa_(nome) || (cpf.length === 11 && txt(l, 'cpf').replace(/\D/g, '') === cpf));
+    if (igual) return { ok: false, motivo: 'Já está nesta relação: ' + txt(igual, 'nome') + '. Procure pelo nome.' };
+    let i = linhas.findIndex(l => !txt(l, 'nome') && !txt(l, 'resp'));
+    if (i < 0) i = linhas.findIndex(l => !txt(l, 'nome'));
+    if (i < 0) return { ok: false, motivo: 'Não há linha livre nesta relação. Insira uma linha na planilha.' };
+    const rota = R.aoLado(/^ROTA ?:/).split('-').pop().trim();
+    const dados = Object.assign({}, d, { nome: nome, sit: 'PRESENTE', dest: String(d.dest || txt(linhas[i], 'dest') || rota).trim().toUpperCase() });
+    const novos = {};
+    PV_CAMPOS.forEach(k => {
+      const t = String(dados[k] == null ? '' : dados[k]).trim();
+      if (!t) return;
+      if (C[k] < 0) { if (k === 'sit') return; throw new Error('Não achei a coluna de ' + k.toUpperCase() + ' nesta relação. Nada foi gravado.'); }
+      novos[k] = PV_valor_(k, k === 'resp' || k === 'mot' ? t.toUpperCase() : t);
+    });
+    PV_escrever_(R, i + 11, novos);
+    return { ok: true, lin: i + 11 };
+  } finally { trava.releaseLock(); }
+}
+
 /** Excluir = esvaziar os dados daquele passageiro. A linha continua no lugar. */
 function PV_excluir(id, lin, eu, antes) {
   return PV_gravar_(id, lin, eu, antes, (R, agora) => {

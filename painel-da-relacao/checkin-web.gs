@@ -161,6 +161,39 @@ function PV_salvar(id, lin, eu, antes, depois) {
   });
 }
 
+/**
+ * Inclui um passageiro na primeira linha livre da lista, já como PRESENTE. Não cria linhas.
+ * Prefere linha sem nome e sem responsável; se não houver, usa uma reservada (ex.: PAX OFRAG) sem nome.
+ */
+function PV_incluir(id, d) {
+  const trava = LockService.getScriptLock();
+  trava.waitLock(10000);
+  try {
+    const R = PV_abrirRelacao_(id), C = R.C;
+    const nome = String(d.nome || '').replace(/\s+/g, ' ').trim().toUpperCase();
+    if (!nome) throw new Error('Escreva o nome do passageiro.');
+    const cpf = String(d.cpf || '').replace(/\D/g, '');
+    const txt = (l, k) => C[k] < 0 ? '' : String(l[C[k]]).trim();
+    const linhas = R.v.slice(10, R.fim);
+    const igual = linhas.find(l => PV_sa_(txt(l, 'nome')) === PV_sa_(nome) || (cpf.length === 11 && txt(l, 'cpf').replace(/\D/g, '') === cpf));
+    if (igual) return { ok: false, motivo: 'Já está nesta relação: ' + txt(igual, 'nome') + '. Procure pelo nome.' };
+    let i = linhas.findIndex(l => !txt(l, 'nome') && !txt(l, 'resp'));
+    if (i < 0) i = linhas.findIndex(l => !txt(l, 'nome'));
+    if (i < 0) return { ok: false, motivo: 'Não há linha livre nesta relação. Insira uma linha na planilha.' };
+    const rota = R.aoLado(/^ROTA ?:/).split('-').pop().trim();
+    const dados = Object.assign({}, d, { nome: nome, sit: 'PRESENTE', dest: String(d.dest || txt(linhas[i], 'dest') || rota).trim().toUpperCase() });
+    const novos = {};
+    PV_CAMPOS.forEach(k => {
+      const t = String(dados[k] == null ? '' : dados[k]).trim();
+      if (!t) return;
+      if (C[k] < 0) { if (k === 'sit') return; throw new Error('Não achei a coluna de ' + k.toUpperCase() + ' nesta relação. Nada foi gravado.'); }
+      novos[k] = PV_valor_(k, k === 'resp' || k === 'mot' ? t.toUpperCase() : t);
+    });
+    PV_escrever_(R, i + 11, novos);
+    return { ok: true, lin: i + 11 };
+  } finally { trava.releaseLock(); }
+}
+
 /** Excluir = esvaziar os dados daquele passageiro. A linha continua no lugar. */
 function PV_excluir(id, lin, eu, antes) {
   return PV_gravar_(id, lin, eu, antes, (R, agora) => {
@@ -186,6 +219,8 @@ const PV_CHECKIN_ = [
 ".tres{display:flex;gap:16px}.tres label{flex:1;font-size:15px;font-weight:bold;color:#5b6b88}",
 ".tres input{display:block;width:100%;margin-top:6px;border:3px solid #c5cede;border-radius:10px;height:80px;font-size:50px;font-weight:bold;text-align:center;color:#0b2a52}",
 ".tres.txt{margin-top:12px}.tres label{min-width:0}.tres.txt input{height:52px;font-size:22px;text-transform:uppercase}",
+"#mais{display:block;margin:0 0 10px auto;border:2px solid #0b2a52;background:#fff;border-radius:8px;font-size:18px;font-weight:bold;padding:9px 18px}",
+".novo{margin-bottom:12px}",
 "input:focus{outline:none;border-color:#1a73e8!important;box-shadow:0 0 0 5px #cfe0fb}",
 "#semp{display:block;width:100%;margin-top:10px;background:#fff;color:#b3261e;border:3px solid #b3261e;border-radius:10px;font-size:19px;font-weight:bold;padding:11px}",
 "#ok{display:block;width:100%;margin-top:16px;background:#137333;color:#fff;border:0;border-radius:12px;font-size:28px;font-weight:bold;padding:16px}",
@@ -195,11 +230,13 @@ const PV_CHECKIN_ = [
 "<div id=\"top\"><span id=\"voo\">CHECK-IN</span><span><span id=\"cont\"></span> &nbsp; <button id=\"fec\" type=\"button\">Fechar</button></span></div>",
 "<main>",
 "<div id=\"voos\" hidden></div>",
+"<button type=\"button\" id=\"mais\">+ Incluir passageiro</button>",
 "<input id=\"q\" autocomplete=\"off\" placeholder=\"Digite parte do nome ou do CPF e aperte Enter\">",
 "<div id=\"st\">Carregando a lista…</div>",
 "<div id=\"lista\"></div>",
 "<form id=\"fm\" autocomplete=\"off\" hidden>",
 "<div id=\"nome\"></div><div id=\"dados\"></div>",
+"<div class=\"tres txt novo\" hidden><label style=\"flex:3\">NOME (com posto)<input name=\"nome\"></label><label>DESTINO<input name=\"dest\"></label><label>PRIORIDADE<input name=\"pri\" inputmode=\"numeric\"></label></div>",
 "<div class=\"tres\"><label>PESO DO PASSAGEIRO (kg)<input name=\"kg\" inputmode=\"numeric\"></label><label>PESO DA BAGAGEM (kg)<input name=\"bag\" inputmode=\"numeric\"></label><label>Nº BAGAGEM<input name=\"vol\" inputmode=\"numeric\"></label></div>",
 "<div class=\"tres txt\"><label>CPF<input name=\"cpf\"></label><label>RESPONSÁVEL PELA INSCRIÇÃO<input name=\"resp\"></label><label>MOTIVO<input name=\"mot\"></label></div>",
 "<button id=\"ok\">✔ PRESENTE — salvar e chamar o próximo (Enter)</button>",
@@ -255,13 +292,14 @@ const PV_CHECKIN_ = [
 "function abrir(p) {",
 "  if (!p) return;",
 "  aviso('');",
+"  modo(false);",
 "  E = { p: p, ini: {} };",
 "  var f = el('fm').elements;",
 "  ['kg', 'bag', 'vol'].forEach(function (k) { E.ini[k] = f[k].value = inteiro(p[k]); });",
 "  ['cpf', 'resp', 'mot'].forEach(function (k) { E.ini[k] = f[k].value = p[k]; });",
 "  el('nome').textContent = p.nome;",
 "  el('dados').innerHTML = 'DESTINO <b>' + esc(p.dest || '—') + '</b> · PRIORIDADE <b>' + esc(p.pri || '—') + '</b> · ' + esc(p.sit === '-' ? 'aguardando' : p.sit);",
-"  el('lista').hidden = el('q').hidden = true;",
+"  el('lista').hidden = el('q').hidden = el('mais').hidden = true;",
 "  el('fm').hidden = false;",
 "  travar(false);",
 "  f.kg.focus();",
@@ -284,14 +322,59 @@ const PV_CHECKIN_ = [
 "  clearInterval(renova);",
 "  E = null;",
 "  el('fm').hidden = true;",
-"  el('lista').hidden = el('q').hidden = false;",
+"  el('lista').hidden = el('q').hidden = el('mais').hidden = false;",
 "  el('q').value = '';",
 "  listar();",
 "  el('q').focus();",
 "}",
+"// mesma ficha para quem não está na relação",
+"function modo(novo) {",
+"  el('nome').hidden = el('dados').hidden = novo;",
+"  document.querySelector('.novo').hidden = !novo;",
+"  [].forEach.call(document.querySelectorAll('[data-v]'), function (b) { b.hidden = novo; });",
+"  el('ok').textContent = novo ? '✔ INCLUIR como PRESENTE (Enter)' : '✔ PRESENTE — salvar e chamar o próximo (Enter)';",
+"  el('semp').textContent = novo ? 'Incluir SEM o peso do passageiro' : 'Marcar presente SEM o peso do passageiro';",
+"  el('semp').hidden = true;",
+"}",
+"function novoPassageiro() {",
+"  if (!D) return;",
+"  var digitado = el('q').value.trim(), f = el('fm').elements;",
+"  el('fm').reset();",
+"  aviso('');",
+"  modo(true);",
+"  E = { novo: true };",
+"  if (!/\\d/.test(digitado)) f.nome.value = digitado.toUpperCase();",
+"  f.dest.value = String(D.rota).split('-').pop().trim();",
+"  el('lista').hidden = el('q').hidden = el('mais').hidden = true;",
+"  el('fm').hidden = false;",
+"  el('ok').disabled = el('semp').disabled = false;",
+"  (f.nome.value ? f.kg : f.nome).focus();",
+"}",
+"el('mais').onclick = novoPassageiro;",
+"function incluir(semPeso) {",
+"  var f = el('fm').elements, d = {}, meu = E;",
+"  if (el('ok').disabled) return;",
+"  ['nome', 'cpf', 'dest', 'pri', 'kg', 'bag', 'vol', 'resp', 'mot'].forEach(function (k) { d[k] = f[k].value.trim(); });",
+"  if (!d.nome) { f.nome.focus(); return aviso('Escreva o nome do passageiro.', true); }",
+"  if (['kg', 'bag', 'vol'].some(function (k) { return !/^\\d{0,4}$/.test(d[k]); })) return aviso('Peso e bagagem: use só número inteiro.', true);",
+"  if (!semPeso && !(Number(d.kg) > 0)) { el('semp').hidden = false; f.kg.focus(); return aviso('Falta o peso do passageiro. Digite o peso e aperte Enter.', true); }",
+"  el('ok').disabled = el('semp').disabled = true;",
+"  pendentes++;",
+"  aviso('Incluindo ' + d.nome + '…');",
+"  var falhou = function (motivo) { pendentes--; if (E === meu) el('ok').disabled = el('semp').disabled = false; aviso('NÃO INCLUIU ' + d.nome + ': ' + motivo, true); };",
+"  chama('PV_incluir', [ID, d], function (r) {",
+"    if (!r.ok) return falhou(r.motivo);",
+"    pendentes--;",
+"    if (E === meu) voltar();",
+"    aviso('✔ ' + d.nome.toUpperCase() + ' incluído e PRESENTE (linha ' + r.lin + ')');",
+"    carregar();",
+"  }, function (e) { falhou(e.message); });",
+"}",
+"",
 "// salva em segundo plano: a busca volta na hora para o próximo",
 "function salvar(sit, semPeso) {",
 "  if (!E) return;",
+"  if (E.novo) return incluir(semPeso);",
 "  // ainda confirmando a linha: guarda o Enter e salva assim que liberar",
 "  if (el('ok').disabled) { E.fila = [sit, semPeso]; return; }",
 "  var p = E.p, f = el('fm').elements, d = {}, ruim = false;",
@@ -342,7 +425,7 @@ const PV_CHECKIN_ = [
 "  if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); salvar('PRESENTE'); }",
 "};",
 "[].forEach.call(document.querySelectorAll('[data-v]'), function (b) { b.onclick = function () { salvar(b.getAttribute('data-v')); }; });",
-"function sair() { if (!E) return; chama('PV_soltar', [ID, E.p.lin, EU]); voltar(); }",
+"function sair() { if (!E) return; if (!E.novo) chama('PV_soltar', [ID, E.p.lin, EU]); voltar(); }",
 "el('volta').onclick = sair;",
 "function fechar() {",
 "  if (pendentes) { aviso('Aguarde: ainda salvando…'); return setTimeout(fechar, 400); }",
@@ -354,7 +437,7 @@ const PV_CHECKIN_ = [
 "  ID = ''; D = null;",
 "  el('voo').textContent = 'CHECK-IN · escolha o voo';",
 "  el('cont').textContent = '';",
-"  el('q').hidden = el('lista').hidden = el('fec').hidden = true;",
+"  el('q').hidden = el('lista').hidden = el('fec').hidden = el('mais').hidden = true;",
 "  el('voos').hidden = false;",
 "  aviso('Carregando os voos…');",
 "  chama('PV_listar', [], mostrarVoos);",
@@ -370,7 +453,7 @@ const PV_CHECKIN_ = [
 "  if (!b) return;",
 "  ID = RELAS[b.getAttribute('data-r')].id;",
 "  el('voos').hidden = true;",
-"  el('q').hidden = el('lista').hidden = el('fec').hidden = false;",
+"  el('q').hidden = el('lista').hidden = el('fec').hidden = el('mais').hidden = false;",
 "  el('lista').innerHTML = '';",
 "  el('q').value = '';",
 "  aviso('Carregando a lista…');",
