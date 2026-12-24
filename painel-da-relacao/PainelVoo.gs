@@ -11,6 +11,9 @@ function doGet() {
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 
+/** Endereço do painel, para abrir um voo em outra aba. */
+function PV_url() { return ScriptApp.getService().getUrl(); }
+
 /** Relações "RELA ... dd.mm.aa" de hoje em diante. Dentro de uma planilha devolve null (usa a aberta). */
 function PV_listar() {
   if (SpreadsheetApp.getActiveSpreadsheet()) return null;
@@ -96,7 +99,7 @@ function PV_ler(id, eu) {
   pax.forEach(p => { const dono = uso[PV_chave_(ss, p.lin)]; p.uso = !!dono && dono !== eu; });
   return {
     titulo: ss.getName(), modelo: aoLado(/^MODELO ?:/), rota: aoLado(/^ROTA ?:/), data: aoLado(/^DATA DO VOO/),
-    chamada: aoLado(/^CHAMADA ?:/), decolagem: aoLado(/^DECOLAGEM ?:/), pax: pax,
+    semSit: C.sit < 0, chamada: aoLado(/^CHAMADA ?:/), decolagem: aoLado(/^DECOLAGEM ?:/), pax: pax,
     lido: Utilities.formatDate(new Date(), ss.getSpreadsheetTimeZone(), 'HH:mm:ss')
   };
 }
@@ -171,7 +174,8 @@ function PV_salvar(id, lin, eu, antes, depois) {
   return PV_gravar_(id, lin, eu, antes, (R, agora) => {
     const novos = {};
     PV_CAMPOS.forEach(k => {
-      if (R.C[k] < 0 || depois[k] === undefined || String(depois[k]).trim() === agora[k]) return;
+      if (depois[k] === undefined || String(depois[k]).trim() === agora[k]) return;
+      if (R.C[k] < 0) throw new Error('Não achei a coluna de ' + (k === 'sit' ? 'SITUAÇÃO' : k.toUpperCase()) + ' nesta relação. Nada foi gravado.');
       novos[k] = PV_valor_(k, depois[k]);
     });
     if (novos.nome === '') throw new Error('O nome não pode ficar vazio. Para retirar a pessoa, use Excluir.');
