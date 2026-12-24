@@ -123,6 +123,15 @@ teste('CPF repetido no mesmo voo continua recusado; excluir remove só a marcada
   assert.deepStrictEqual(nomes(s), ['DOIS']);
 });
 
+teste('Responsável: aceita nome e sobrenome, recusa três palavras ou mais', () => {
+  const s = sistema(); inscrever(s, 'UM', mil('EB', 'CAP', { resp: '  Maria   Silva ' })); inscrever(s, 'DOIS', mil('EB', 'CB', { resp: 'MARIA' }));
+  for (const resp of ['MARIA DA SILVA', 'CAP JOAO SILVA']) {
+    const r = s.api.enviarInscricao({ nome: 'TRES TESTE', cpf: cpf(), peso: '70', resp, vooId: 'C-99', ciente: 'SIM', tipo: 'MILITAR', forca: 'EB', posto: 'CB', motivo: 'DEMAIS MOTIVOS' });
+    assert.ok(!r.ok && /sobrenome/.test(r.msg), resp + ': ' + r.msg);
+  }
+  assert.strictEqual(linhas(s).length, 2);
+});
+
 // Carga: 40 rodadas de 80 inscrições sorteadas. Confere a regra em cada par de linhas vizinhas.
 teste('3.200 inscrições sorteadas, em 2 voos: a ordem da regra nunca é quebrada', () => {
   const ESC = { 'MAR AR': 1, 'TEN BRIG': 2, AE: 2, 'GEN EX': 2, 'MAJ BRIG': 3, VA: 3, 'GEN DIV': 3, BRIG: 4, CA: 4, 'GEN BDA': 4, CEL: 5, CMG: 5, TC: 6, CF: 6, MAJ: 7, CC: 7, CAP: 8, CT: 8, '1T': 9, '1º TEN': 9, '2T': 10, '2º TEN': 10, TEN: 10, ASP: 11, GM: 11, SO: 12, ST: 12, '1S': 13, '1SG': 13, '1º SGT': 13, '2S': 14, '2SG': 14, '2º SGT': 14, '3S': 15, '3SG': 15, '3º SGT': 15, SGT: 15, CB: 16, SD: 17, MN: 17 };

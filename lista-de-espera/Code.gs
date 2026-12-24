@@ -57,14 +57,15 @@ function exigencias(S){const o=opcoes(S).find(function(x){return x.l===S.motivo}
  return a}
 function cpfValido(c){c=String(c||'').replace(/\D/g,'');if(c.length!==11||/^(\d)\1+$/.test(c))return false;for(let t=9;t<11;t++){let s=0;for(let k=0;k<t;k++)s+=Number(c[k])*(t+1-k);if((s*10)%11%10!==Number(c[t]))return false}return true}
 const NOME_OK=/^[A-ZÀ-Ý'.\- ]{3,80}$/;
-// responsável: posto/graduação, nome de guerra, nome e sobrenome; até 60 caracteres
+// responsável: no máximo nome e um sobrenome
 const RESP_OK=/^[A-ZÀ-Ý0-9'.º°\- ]{3,60}$/;
 function erroCampos(S,n){
  if(n===0){const nm=String(S.nome||'').trim(),rs=String(S.resp||'').trim();
   if(!NOME_OK.test(nm)||nm.split(/\s+/).length<2)return 'Informe o nome completo do passageiro.';
   if(!cpfValido(S.cpf))return 'CPF inválido.';
   const p=Number(String(S.peso||'').replace(',','.'));if(!(p>=1&&p<=300))return 'Informe o peso do passageiro em kg.';
-  if(!RESP_OK.test(rs))return 'Informe o responsável pela inscrição (até 60 caracteres).'}
+  if(!RESP_OK.test(rs))return 'Informe o responsável pela inscrição (até 60 caracteres).';
+  if(rs.split(/\s+/).length>2)return 'No responsável pela inscrição, informe só o nome e um sobrenome.'}
  if(n===1){const t=S.tipo;
   if(TIPOS.indexOf(t)<0)return 'Escolha o tipo de passageiro.';
   if(t==='CIVIL'){if(CATS_CIVIL.indexOf(S.cat)<0)return 'Escolha a categoria.';if(S.cat===C2&&PAR.indexOf(S.par)<0)return 'Informe o grau de parentesco.'}
