@@ -90,10 +90,12 @@ document.addEventListener('click',e=>{const t=e.target,mn=$('#mn'),h=t.closest('
 document.addEventListener('change',e=>{const t=e.target;if(t.dataset.k){F[t.dataset.k][t.checked?'add':'delete'](t.dataset.v);tela()}});
 $('#q').oninput=tela;
 const caber=()=>document.body.style.zoom=Math.min(1,Math.max(.6,window.innerWidth/1560));window.onresize=caber;caber();
-function comecar(){google.script.run.withSuccessHandler(L=>{const s=$('#rel');
- if(L){if(!L.length){$('#st').textContent='Nenhuma relação de hoje em diante foi encontrada.';return}
-  s.innerHTML=L.map(r=>`<option value="${esc(r.id)}">${esc(r.nome)}</option>`).join('');s.hidden=false;ID=L[0].id;
+function comecar(pedida){google.script.run.withSuccessHandler(L=>{const s=$('#rel');
+ if(L){if(pedida&&!L.some(r=>r.id===pedida))L.unshift({id:pedida,nome:'Relação aberta pela planilha'});
+  if(!L.length){$('#st').textContent='Nenhuma relação de hoje em diante foi encontrada.';return}
+  s.innerHTML=L.map(r=>`<option value="${esc(r.id)}">${esc(r.nome)}</option>`).join('');s.hidden=false;ID=s.value=pedida||L[0].id;
   s.onchange=()=>{ID=s.value;Object.values(F).forEach(f=>f.clear());$('#q').value='';D=null;P=[];['#tot','#loc','#tb','#seg'].forEach(x=>$(x).innerHTML='');['#modelo','#data','#cham','#dec'].forEach(x=>$(x).textContent='…');$('#rota').textContent='';$('#st').textContent='Lendo a relação…';ler()}}
  ler();setInterval(ler,30000)}).withFailureHandler(e=>{$('#st').textContent='Não consegui listar as relações: '+e.message}).PV_listar()}
-comecar();
+if(google.script.url)google.script.url.getLocation(l=>comecar(l.parameter.id));else comecar();
+
 </script></body></html>

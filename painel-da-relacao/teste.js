@@ -41,5 +41,8 @@ assert.ok(!/setValue|setValues|clearContent|insertRow|deleteRow|setBackground|ap
   await pg.click('[data-todas]'); await pg.click('[data-s1=PRESENTE]');
   assert.deepStrictEqual(await pg.$$eval('.po', x => x.map(e => e.textContent)), ['TC', 'CB']);
   await pg.selectOption('#rel', 'b'); await pg.waitForSelector('.t tbody tr'); assert.strictEqual(await n(), 4);
+  await pg.addInitScript(() => { window.google.script.url = { getLocation: f => f({ parameter: { id: 'b' } }) }; });
+  await pg.reload(); await pg.waitForSelector('.t tbody tr');
+  assert.strictEqual(await pg.inputValue('#rel'), 'b', 'o link com ?id abre aquela relação');
   assert.deepStrictEqual(erros, []); await b.close(); console.log('painel da relação: ok');
 })();

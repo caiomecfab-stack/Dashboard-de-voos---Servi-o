@@ -51,7 +51,7 @@ function PV_sa_(t) { return String(t || '').normalize('NFD').replace(/[\u0300-\u
 
 function PV_ler(id) {
   const ss = id ? SpreadsheetApp.openById(id) : SpreadsheetApp.getActiveSpreadsheet();
-  if (id && !PV_data_(ss.getName())) throw new Error('Este arquivo não é uma relação.');
+  if (id && !/\bRELA\b/i.test(ss.getName())) throw new Error('Este arquivo não é uma relação.');
   const ehRelacao = sh => sh.getRange(1, 1, Math.min(12, sh.getMaxRows()), Math.min(26, sh.getMaxColumns())).getDisplayValues()
     .some(l => l.some(c => PV_sa_(c) === 'NOME DO PASSAGEIRO'));
   const sh = [ss.getActiveSheet()].concat(ss.getSheets()).find(ehRelacao);
