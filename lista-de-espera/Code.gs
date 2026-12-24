@@ -4,9 +4,10 @@
  */
 const BLOQUEAR_DUPLICADO=true; // true = recusa o mesmo CPF no mesmo voo
 const ABA_RESP='Respostas',ABA_VOOS='Voos do dia';
-// Aba Respostas: A = caixa EXCLUIR; B..V = dados (ordem fixa; já gravados por voo, prioridade e antiguidade)
+// Aba Respostas: A = caixa EMBARCAR; B..V = dados (ordem fixa; já gravados por voo, prioridade e antiguidade)
 const CAB=['NOME','CPF','DESTINO','PRIORIDADE','PESO (KG)','RESPONSÁVEL PELA INSCRIÇÃO','MOTIVO','ORDEM NA LISTA','AERONAVE','DECOLAGEM','TIPO / SOLICITANTE','FORÇA','POSTO','PARENTESCO','SITUAÇÃO','GRUPO (1=FAB/COMAER)','ANTIGUIDADE (ESCALA ÚNICA)','DATA/HORA DA INSCRIÇÃO','STATUS','COMPROVAÇÃO EXIGIDA','COMPROVAÇÃO CONFERIDA'];
-const CAB_COMPLETO=['EXCLUIR'].concat(CAB);
+const CAB_COMPLETO=['EMBARCAR'].concat(CAB);
+const ABA_EMB='Embarcados';
 
 // ===== REGRAS E LISTAS (iguais no servidor e na página) =====
 const ORIG='SBBR - BRASÍLIA - DF';
@@ -89,7 +90,7 @@ function erroCampos(S,n){
 function doGet(){
   return HtmlService.createHtmlOutputFromFile('Index').setTitle('PCAN-BR – Inscrição').addMetaTag('viewport','width=device-width, initial-scale=1').setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
-function onOpen(){SpreadsheetApp.getUi().createMenu('Embarque').addItem('Configurar planilha','configurarPlanilha').addItem('Excluir inscrições marcadas','excluirMarcados').addItem('Reordenar inscrições (voo, prioridade e antiguidade)','reordenarInscricoes').addItem('Ativar confirmação ao marcar (executar 1 vez)','instalarGatilhos').addToUi()}
+function onOpen(){SpreadsheetApp.getUi().createMenu('Embarque').addItem('Configurar planilha','configurarPlanilha').addItem('Excluir inscrição selecionada','excluirSelecionada').addItem('Reordenar inscrições (voo, prioridade e antiguidade)','reordenarInscricoes').addItem('Ativar o EMBARCAR (executar 1 vez)','instalarGatilhos').addToUi()}
 
 function configurarPlanilha(){
   const ss=SpreadsheetApp.getActiveSpreadsheet();
@@ -103,12 +104,12 @@ function configurarPlanilha(){
   // limpa colunas antigas (D em diante) que sobraram de versões anteriores
   if(vo.getMaxColumns()>3)vo.getRange(1,4,vo.getMaxRows(),vo.getMaxColumns()-3).clear();
   if(vo.getMaxColumns()>3)vo.deleteColumns(4,vo.getMaxColumns()-3);
-  // Respostas: A = EXCLUIR (caixa) | B..V = dados
+  // Respostas: A = EMBARCAR (caixa) | B..V = dados
   // coluna ORDEM NA LISTA (I) foi criada depois: insere uma coluna se a planilha ainda está no layout antigo
   if(String(r.getRange(1,8).getValue())==='MOTIVO'&&String(r.getRange(1,9).getValue())!=='ORDEM NA LISTA')r.insertColumnBefore(9);
   cab(r,CAB_COMPLETO);
   numerar_(r);
-  // caixa EXCLUIR só nas linhas com inscrição: remove das linhas vazias e garante nas preenchidas
+  // caixa EMBARCAR só nas linhas com inscrição: remove das linhas vazias e garante nas preenchidas
   const ult=Math.max(r.getLastRow(),2);
   const nomes=r.getRange(2,2,ult-1,1).getValues();
   nomes.forEach((v,i)=>{const lin=i+2;if(v[0]===''){r.getRange(lin,1).clearDataValidations();r.getRange(lin,1).clearContent()}else r.getRange(lin,1).insertCheckboxes()});
@@ -180,7 +181,7 @@ function enviarInscricao(d){
       ex.join('; ')||'APENAS O DOCUMENTO OFICIAL COM FOTO', ex.length?'NÃO':'N/A'
     ];
     const existentes=n>0?r.getRange(2,2,n,21).getValues():[];
-    if(BLOQUEAR_DUPLICADO&&existentes.some(l=>String(l[1])===cpf&&l[2]===voo.destino.split(' - ')[0]&&chaveDec(l[9])===voo.dec&&l[8]===voo.aeronave&&l[18]!=='CANCELADO'))return{ok:false,msg:'Este CPF já possui uma solicitação para este voo.'};
+    if(BLOQUEAR_DUPLICADO&&existentes.concat(embarcados_()).some(l=>String(l[1])===cpf&&l[2]===voo.destino.split(' - ')[0]&&chaveDec(l[9])===voo.dec&&l[8]===voo.aeronave&&l[18]!=='CANCELADO'))return{ok:false,msg:'Este CPF já possui uma solicitação para este voo.'};
     // grava na posição certa: dentro do voo, por prioridade e antiguidade (sem aba extra)
     const chaveNova=chave_(nova);
     let pos=-1,ultima=1;
@@ -194,8 +195,6 @@ function enviarInscricao(d){
     else{linha=pos+2;r.insertRowBefore(linha)}
     escreverLinha_(r,linha,nova);
     r.getRange(linha,1).insertCheckboxes();
-    // caixa EMBARCAR (coluna W), quando instalada pelo projeto do painel: a linha nova nasce desmarcada
-    if(r.getMaxColumns()>=23&&r.getRange(1,23).getValue()==='EMBARCAR')r.getRange(linha,23).insertCheckboxes().setValue(false);
     numerar_(r);
     SpreadsheetApp.flush();
     return{ok:true};
@@ -208,12 +207,11 @@ function cpfJaSolicitado(cpfRaw,vooId){
   if(!voo)return false;
   const cpf=String(cpfRaw||'').replace(/\D/g,'').replace(/(\d{3})(\d{3})(\d{3})(\d{2})/,'$1.$2.$3-$4');
   const r=SpreadsheetApp.getActiveSpreadsheet().getSheetByName(ABA_RESP);
-  if(!r||r.getLastRow()<2)return false;
-  const v=r.getRange(2,2,r.getLastRow()-1,21).getValues();
+  const v=(r&&r.getLastRow()>=2?r.getRange(2,2,r.getLastRow()-1,21).getValues():[]).concat(embarcados_());
   return v.some(l=>String(l[1])===cpf&&l[2]===voo.destino.split(' - ')[0]&&chaveDec(l[9])===voo.dec&&l[8]===voo.aeronave&&l[18]!=='CANCELADO');
 }
 
-// ===== EXCLUSÃO (caixa EXCLUIR na coluna A da aba Respostas) =====
+// ===== EXCLUSÃO (menu Embarque > Excluir inscrição selecionada) =====
 // Chave = CPF + data/hora da inscrição (sem protocolo).
 function excluirPorChave_(chaves){
   const lock=LockService.getScriptLock();lock.waitLock(20000);
@@ -228,37 +226,92 @@ function excluirPorChave_(chaves){
     SpreadsheetApp.flush();return c;
   }finally{lock.releaseLock()}
 }
-function excluirMarcados(){
+// Excluir sem embarcar (desistência, inscrição errada): selecione a linha e use o menu.
+function excluirSelecionada(){
   const ui=SpreadsheetApp.getUi();
-  const r=SpreadsheetApp.getActiveSpreadsheet().getSheetByName(ABA_RESP);
-  if(!r||r.getLastRow()<2){ui.alert('Nenhuma inscrição marcada.');return}
-  const v=r.getRange(2,1,r.getLastRow()-1,22).getValues(),itens=[];
-  v.forEach(l=>{if(l[0]===true&&l[2])itens.push({nome:l[1],chave:String(l[2])+'|'+segundos(l[18])})});
-  if(!itens.length){ui.alert('Nenhuma inscrição marcada na coluna EXCLUIR.');return}
+  const sh=SpreadsheetApp.getActiveSheet(),sel=SpreadsheetApp.getActiveRange();
+  if(sh.getName()!==ABA_RESP||!sel){ui.alert('Selecione, na aba Respostas, a linha de quem deve ser excluído.');return}
+  const itens=[];
+  for(let l=Math.max(2,sel.getRow());l<=Math.min(sh.getLastRow(),sel.getRow()+sel.getNumRows()-1);l++){
+    const v=sh.getRange(l,1,1,22).getValues()[0];
+    if(v[2])itens.push({nome:v[1],chave:String(v[2])+'|'+segundos(v[18])});
+  }
+  if(!itens.length){ui.alert('Selecione, na aba Respostas, a linha de quem deve ser excluído.');return}
   const nomes=itens.slice(0,10).map(x=>'• '+x.nome).join('\n')+(itens.length>10?'\n… e mais '+(itens.length-10):'');
-  const resp=ui.alert('Excluir inscrições','Excluir '+itens.length+' inscrição(ões)?\n\n'+nomes+'\n\nEsta ação não pode ser desfeita.',ui.ButtonSet.YES_NO);
-  if(resp===ui.Button.YES)excluirPorChave_(itens.map(x=>x.chave));
-  else v.forEach((l,i)=>{if(l[0]===true)r.getRange(i+2,1).setValue(false)});
+  if(ui.alert('Excluir sem embarcar','Excluir '+itens.length+' inscrição(ões)?\n\n'+nomes+'\n\nEsta ação não pode ser desfeita.',ui.ButtonSet.YES_NO)===ui.Button.YES)
+    excluirPorChave_(itens.map(x=>x.chave));
 }
-// Gatilho instalável: ao marcar a caixa EXCLUIR, pergunta e exclui na hora.
+
+// ===== EMBARQUE (caixa EMBARCAR na coluna A) =====
+// Gatilho instalável: ao marcar, pergunta; com SIM, escreve na relação (biblioteca PAINEL) e tira da lista.
 function aoEditar(e){
   const ui=SpreadsheetApp.getUi();
   try{
     const sh=e.range.getSheet();
-    if(sh.getName()!==ABA_RESP||e.range.getColumn()!==1||e.range.getRow()<2||e.range.getNumRows()!==1)return;
-    if(e.range.getValue()!==true)return;
-    const l=sh.getRange(e.range.getRow(),1,1,22).getValues()[0];
-    if(!l[2]){e.range.setValue(false);return}
-    const resp=ui.alert('Excluir inscrição','Excluir a inscrição de '+l[1]+' (CPF '+l[2]+')?\nEsta ação não pode ser desfeita.',ui.ButtonSet.YES_NO);
-    if(resp===ui.Button.YES){
-      excluirPorChave_([String(l[2])+'|'+segundos(l[18])]);
-      SpreadsheetApp.getActive().toast('Inscrição de '+l[1]+' excluída.','Excluído',5);
-    }else{
-      e.range.setValue(false);
-    }
+    if(sh.getName()!==ABA_RESP||e.range.getColumn()!==1||e.range.getLastRow()<2)return;
+    if(sh.getLastRow()<2)return;
+    // uma inscrição nova pode ter empurrado a linha antes de o gatilho rodar: então procura as marcadas
+    const todas=sh.getRange(2,1,sh.getLastRow()-1,22).getValues();
+    const clicada=todas[e.range.getRow()-2];
+    const marcadas=clicada&&clicada[0]===true&&e.range.getNumRows()===1?[clicada]:todas.filter(l=>l[0]===true&&l[2]);
+    marcadas.forEach(l=>embarcar_(sh,l,ui));
   }catch(err){
-    ui.alert('Não foi possível excluir: '+err.message);
+    ui.alert('Não foi possível embarcar: '+err.message);
   }
+}
+function chaveLinha_(l){return String(l[2])+'|'+segundos(l[18])}
+function linhaDaChave_(sh,chave){
+  if(sh.getLastRow()<2)return 0;
+  const v=sh.getRange(2,1,sh.getLastRow()-1,22).getValues();
+  for(let i=0;i<v.length;i++)if(chaveLinha_(v[i])===chave)return i+2;
+  return 0;
+}
+function desmarcar_(sh,chave){const l=linhaDaChave_(sh,chave);if(l)sh.getRange(l,1).setValue(false)}
+function embarcar_(sh,l,ui){
+  const chave=chaveLinha_(l);
+  if(!l[2])return;
+  const dados=l.slice();dados[10]=chaveDec(l[10]);dados[18]=chaveDec(l[18]);   // datas vão como número
+  const nome=PAINEL.EMBARQUE_nome(dados);
+  const quando=l[10]?Utilities.formatDate(new Date(chaveDec(l[10])),Session.getScriptTimeZone(),"dd/MM 'às' HH:mm"):'(sem data)';
+  const resp=ui.alert('Embarcar','Incluir '+nome+' no voo '+l[9]+' para '+l[3]+', '+quando+'?',ui.ButtonSet.YES_NO);
+  if(resp!==ui.Button.YES){desmarcar_(sh,chave);return}
+  if(!linhaDaChave_(sh,chave))return;                      // já saiu da lista enquanto a pergunta estava aberta
+  const r=PAINEL.EMBARQUE_enviar(dados);
+  if(!r.ok){desmarcar_(sh,chave);ui.alert('NÃO ENVIADO',nome+' continua na lista.\n\n'+r.msg,ui.ButtonSet.OK);return}
+  moverParaEmbarcados_(sh,chave,r.msg);
+  SpreadsheetApp.getActive().toast(nome+': '+r.msg,'Embarcado',6);
+}
+
+// ===== ABA EMBARCADOS (quem já saiu da lista) =====
+// Mesmas colunas de Respostas; na coluna A, quando foi enviado; na última, para onde.
+function moverParaEmbarcados_(r,chave,destino){
+  const lock=LockService.getScriptLock();lock.waitLock(20000);
+  try{
+    const lin=linhaDaChave_(r,chave);if(!lin)return;
+    const ss=SpreadsheetApp.getActiveSpreadsheet(),largura=Math.max(22,r.getLastColumn());
+    let h=ss.getSheetByName(ABA_EMB);
+    if(!h){
+      h=ss.insertSheet(ABA_EMB);
+      h.getRange(1,1,1,largura+1).setValues([['EMBARCADO EM'].concat(r.getRange(1,2,1,largura-1).getValues()[0],['RELAÇÃO'])]).setFontWeight('bold').setBackground('#188038').setFontColor('#ffffff');
+      h.setFrozenRows(1);
+    }
+    const v=r.getRange(lin,1,1,largura).getValues()[0];
+    v[0]=new Date();v[19]='EMBARCADO';v.push(destino);
+    const nova=h.getLastRow()+1;
+    h.getRange(nova,3).setNumberFormat('@');                  // CPF como texto
+    h.getRange(nova,1,1,v.length).setValues([v]);
+    h.getRange(nova,1).setNumberFormat('dd/MM/yy HH:mm');
+    h.getRange(nova,11).setNumberFormat('dd/MM/yy HH:mm');
+    h.getRange(nova,19).setNumberFormat('dd/MM/yy HH:mm:ss');
+    r.deleteRow(lin);
+    numerar_(r);
+    SpreadsheetApp.flush();
+  }finally{lock.releaseLock()}
+}
+// Colunas B..V de quem já embarcou (para não aceitar o mesmo CPF de novo no mesmo voo).
+function embarcados_(){
+  const h=SpreadsheetApp.getActiveSpreadsheet().getSheetByName(ABA_EMB);
+  return h&&h.getLastRow()>=2?h.getRange(2,2,h.getLastRow()-1,21).getValues():[];
 }
 // Cria o gatilho de confirmação, se ainda não existir (sem mensagem)
 function garantirGatilho_(){
@@ -280,7 +333,7 @@ function reordenarInscricoes(){
       const k=chave_(l);return[k[3],k[4]];
     }));
     // colunas: K=11 DECOLAGEM, J=10 AERONAVE, E=5 PRIORIDADE, Q=17 GRUPO, R=18 ANTIGUIDADE, S=19 DATA/HORA
-    r.getRange(2,1,n,Math.max(22,r.getLastColumn())).sort([11,10,5,17,18,19].map(c=>({column:c,ascending:true})));   // a largura toda: a caixa EMBARCAR acompanha a linha
+    r.getRange(2,1,n,Math.max(22,r.getLastColumn())).sort([11,10,5,17,18,19].map(c=>({column:c,ascending:true})));   // a largura toda: colunas extras acompanham a linha
     numerar_(r);
     SpreadsheetApp.flush();
     SpreadsheetApp.getActive().toast('Inscrições reordenadas.','Pronto',4);
@@ -288,5 +341,6 @@ function reordenarInscricoes(){
 }
 function instalarGatilhos(){
   garantirGatilho_();
-  SpreadsheetApp.getUi().alert('Confirmação ao marcar ativada.');
+  PAINEL.EMBARQUE_nome([]);                                  // confere a biblioteca e pede a autorização dela
+  SpreadsheetApp.getUi().alert('Pronto: ao marcar EMBARCAR, a planilha vai perguntar antes de enviar.');
 }

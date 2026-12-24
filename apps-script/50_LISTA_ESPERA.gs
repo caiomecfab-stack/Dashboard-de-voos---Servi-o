@@ -1,113 +1,47 @@
 /**
- * PCAN-BR · 50_LISTA_ESPERA.gs — caixa EMBARCAR: lista de espera (QR Code) -> relação do voo
+ * PCAN-BR · 50_LISTA_ESPERA.gs — EMBARCAR: lista de espera (QR Code) -> relação do voo
  * ---------------------------------------------------------------------------
- * Fica no projeto "PCAN-BR Painel", para usar a MESMA trava das relações que a agenda e o painel usam.
- * INSTALAR: execute LE_instalar (uma vez). Ele acha sozinho a planilha do QR Code no Drive.
- *
- *  - Marcou EMBARCAR: a pessoa é escrita na primeira linha vazia da relação do voo (sem linha vazia, cria uma).
- *  - Só escreve em linha sem nome, sem responsável, sem motivo e sem CPF. Ninguém é apagado nem reordenado.
- *  - Deu certo: STATUS = EMBARCADO e a caixa fica marcada.
- *  - Não deu: a caixa é desmarcada e uma nota na própria célula diz o motivo.
+ * A planilha do QR Code pergunta "Incluir no voo?" e chama este projeto como BIBLIOTECA (nome PAINEL).
+ * Assim só este projeto escreve nas relações, com a mesma trava da agenda e do painel.
+ *  - Escreve só em linha sem nome, sem responsável, sem motivo e sem CPF. Sem linha vazia, cria uma.
+ *  - Ninguém é apagado nem reordenado na relação.
  *  - Respeita a chave geral, a caixinha R1 e a DATA_INICIO.
+ *  Não precisa de gatilho. Se LE_instalar (versão anterior) foi executado, execute LE_desinstalar uma vez.
  */
-const LE_PLANILHA = '';                      // pode ficar vazio. Só preencha se LE_instalar pedir (link docs.google.com/spreadsheets/...)
-const LE_ABA = 'Respostas';
-const LE_COL = 23;                           // W = EMBARCAR
-const LE_TITULO = 'EMBARCAR';
 // posto como o formulário grava -> como aparece na relação (os que não estão aqui vão iguais)
 const LE_SIGLA = { 'MAR AR': 'MAR', 'TEN BRIG': 'TB', 'MAJ BRIG': 'MB', 'BRIG': 'BR', 'CEL': 'CL', 'MAJ': 'MJ', 'CAP': 'CP',
   '1º TEN': '1T', '2º TEN': '2T', '1º SGT': '1S', '2º SGT': '2S', '3º SGT': '3S', 'NÃO SE APLICA': '' };
 
-function LE_id_() {
-  const salvo = PropertiesService.getScriptProperties().getProperty('LE_PLANILHA_ID');
-  const t = String(LE_PLANILHA || salvo || '').trim();
-  const m = t.match(/\/d\/([-\w]+)/);
-  return m ? m[1] : t;
-}
+/** Chamada pela planilha do QR Code. linha = valores das colunas A..V, com a DECOLAGEM em milissegundos. */
+function EMBARQUE_nome(linha) { return LE_pessoa_(linha).nome; }
 
-/** Procura no Drive a planilha da lista de espera: tem as abas "Respostas" e "Voos do dia". */
-function LE_descobrir_() {
-  const it = DriveApp.searchFiles('fullText contains "COLAR AQUI" and mimeType = "application/vnd.google-apps.spreadsheet" and trashed = false');
-  const achadas = [];
-  while (it.hasNext()) {
-    const f = it.next();
-    if (f.isTrashed() || /^RELA\s/i.test(f.getName())) continue;
-    try { const ss = SpreadsheetApp.open(f); if (ss.getSheetByName(LE_ABA) && ss.getSheetByName('Voos do dia')) achadas.push(ss); }
-    catch (e) { console.warn('Não abriu ' + f.getName() + ': ' + e.message); }
-  }
-  if (achadas.length === 1) return achadas[0].getId();
-  if (!achadas.length) throw new Error('Não achei a planilha do QR Code. Cole em LE_PLANILHA o endereço dela (docs.google.com/spreadsheets/...) e execute de novo.');
-  throw new Error('Achei ' + achadas.length + ' planilhas de lista de espera. Cole em LE_PLANILHA o link da que está em uso: ' +
-    achadas.map(s => s.getName() + ' = ' + s.getUrl()).join(' | '));
-}
-
-/** Executar UMA vez: cria a coluna EMBARCAR e o gatilho. Pode executar de novo sem duplicar nada. */
-function LE_instalar() {
-  if (/script\.google\.com/.test(LE_PLANILHA)) throw new Error('LE_PLANILHA tem o link do formulário. Deixe vazio ( \'\' ) e execute de novo.');
-  const id = LE_id_() || LE_descobrir_();
-  const ss = SpreadsheetApp.openById(id);
-  const sh = ss.getSheetByName(LE_ABA);
-  if (!sh) throw new Error('A planilha "' + ss.getName() + '" não tem a aba "' + LE_ABA + '". Confira o link.');
-  if (sh.getMaxColumns() < LE_COL) sh.insertColumnsAfter(sh.getMaxColumns(), LE_COL - sh.getMaxColumns());
-  const titulo = String(sh.getRange(1, LE_COL).getDisplayValue()).trim();
-  if (titulo !== LE_TITULO && sh.getRange(1, 1, 1, sh.getMaxColumns()).getDisplayValues()[0].indexOf(LE_TITULO) >= 0)
-    throw new Error('A coluna EMBARCAR foi movida. Arraste-a de volta para a coluna W e execute de novo.');
-  if (titulo && titulo !== LE_TITULO) {          // coluna sua em W (ex.: OBSERVAÇÕES): ela anda para a direita, com o conteúdo
-    sh.insertColumnBefore(LE_COL);
-    sh.getRange(2, LE_COL, sh.getMaxRows() - 1, 1).clearDataValidations();   // a coluna nova não herda a lista da vizinha
-    console.log('A coluna "' + titulo + '" passou de W para X.');
-  }
-  sh.getRange(1, LE_COL).setValue(LE_TITULO).setFontWeight('bold').setBackground('#188038').setFontColor('#ffffff');
-  const n = sh.getLastRow() - 1;
-  if (n > 0) sh.getRange(2, 2, n, 1).getValues().forEach((l, i) => { if (l[0]) sh.getRange(i + 2, LE_COL).insertCheckboxes(); });
-  PropertiesService.getScriptProperties().setProperty('LE_PLANILHA_ID', id);
-
-  const atuais = ScriptApp.getProjectTriggers();
-  if (!atuais.some(t => t.getHandlerFunction() === 'LE_aoEditar' && t.getTriggerSourceId() === id)) {
-    atuais.filter(t => t.getHandlerFunction() === 'LE_aoEditar').forEach(t => ScriptApp.deleteTrigger(t));
-    ScriptApp.newTrigger('LE_aoEditar').forSpreadsheet(id).onEdit().create();
-  }
-  console.log('Pronto: caixa EMBARCAR ativa na planilha "' + ss.getName() + '" (' + ss.getUrl() + '). Gatilhos do projeto: ' + ScriptApp.getProjectTriggers().length + ' de 20.');
-}
-
-/** Gatilho de edição da planilha do QR Code. */
-function LE_aoEditar(e) {
-  if (!e || !e.range) return;
-  const sh = e.range.getSheet();
-  if (sh.getName() !== LE_ABA || e.range.getColumn() > LE_COL || e.range.getLastColumn() < LE_COL || e.range.getLastRow() < 2) return;
-  LE_processar_(sh.getParent(), sh);
-}
-
-/**
- * Envia todas as pessoas marcadas e ainda não enviadas. Olha a lista inteira (e não só a linha clicada) porque
- * uma inscrição nova pode ter entrado acima e empurrado a linha antes de o gatilho rodar.
- */
-function LE_processar_(ss, sh) {
+/** Chamada pela planilha do QR Code. Devolve { ok, msg }. */
+function EMBARQUE_enviar(linha) {
+  // só escreve se estiver enxergando os dados do projeto do painel (e, com eles, a mesma trava)
+  if (!PropertiesService.getScriptProperties().getProperty('DB_ID'))
+    return { ok: false, msg: 'A ligação com o projeto do painel não está certa (biblioteca PAINEL). Nada foi escrito.' };
   const trava = TRAVA_rela_();
   try { trava.waitLock(30000); }
-  catch (e) { ss.toast('Sistema ocupado. Desmarque e marque EMBARCAR de novo em instantes.', 'EMBARCAR', 8); return; }
-  try {
-    const n = sh.getLastRow() - 1;
-    if (n < 1) return;
-    sh.getRange(2, 1, n, LE_COL).getValues()
-      .filter(l => l[LE_COL - 1] === true && l[1] && String(l[19]).trim().toUpperCase() !== 'EMBARCADO')
-      .forEach(l => {
-        const p = LE_pessoa_(l);
-        let r;
-        try { r = LE_enviar_(p); }
-        catch (err) { console.error('EMBARCAR: ' + (err.stack || err.message)); r = { ok: false, msg: 'Erro: ' + err.message }; }
-        const lin = LE_linha_(sh, p.chave);                  // procura de novo: a linha pode ter mudado de lugar
-        if (lin) {
-          const caixa = sh.getRange(lin, LE_COL);
-          if (r.ok) { sh.getRange(lin, 20).setValue('EMBARCADO'); caixa.setNote(r.msg); }
-          else { caixa.setValue(false); caixa.setNote('NÃO ENVIADO: ' + r.msg); }
-        }
-        ss.toast(p.nome + ': ' + r.msg, r.ok ? 'Enviado' : 'NÃO ENVIADO', r.ok ? 6 : 15);
-      });
-  } finally { trava.releaseLock(); }
+  catch (e) { return { ok: false, msg: 'Sistema ocupado. Marque de novo em instantes.' }; }
+  try { return LE_enviar_(LE_pessoa_(linha)); }
+  catch (e) { console.error('EMBARCAR: ' + (e.stack || e.message)); return { ok: false, msg: 'Erro: ' + e.message }; }
+  finally { trava.releaseLock(); }
 }
 
-/** Uma linha da aba Respostas (colunas A..W). */
+/** Execute UMA vez, só se LE_instalar já foi executado: tira o gatilho antigo e a coluna EMBARCAR criada em W. */
+function LE_desinstalar() {
+  const antigos = ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'LE_aoEditar');
+  antigos.forEach(t => ScriptApp.deleteTrigger(t));
+  const props = PropertiesService.getScriptProperties(), id = props.getProperty('LE_PLANILHA_ID');
+  if (id) {
+    const sh = SpreadsheetApp.openById(id).getSheetByName('Respostas');
+    if (sh && sh.getMaxColumns() >= 23 && String(sh.getRange(1, 23).getDisplayValue()).trim() === 'EMBARCAR') sh.deleteColumn(23);
+    props.deleteProperty('LE_PLANILHA_ID');
+  }
+  console.log('Pronto. Gatilhos antigos removidos: ' + antigos.length + '.');
+}
+
+/** Uma linha da aba Respostas (colunas A..V). */
 function LE_pessoa_(l) {
   const tipo = String(l[11]).toUpperCase().trim();
   // O POSTO do dependente é o do militar titular: não vai na frente do nome dele.
@@ -115,20 +49,11 @@ function LE_pessoa_(l) {
   const sigla = LE_SIGLA[posto] !== undefined ? LE_SIGLA[posto] : posto;
   const nome = String(l[1]).toUpperCase().replace(/\s+/g, ' ').trim();
   return {
-    chave: LE_chave_(l), nome: (sigla + ' ' + nome).trim(), cpf: PAINEL_cpfF_(l[2]), dest: String(l[3]).toUpperCase().trim(),
+    nome: (sigla + ' ' + nome).trim(), cpf: PAINEL_cpfF_(l[2]), dest: String(l[3]).toUpperCase().trim(),
     pri: l[4], peso: l[5], resp: String(l[6]).toUpperCase().trim(), mot: String(l[7]).toUpperCase().trim(),
-    aeronave: String(l[9]), dec: l[10], status: String(l[19]).toUpperCase().trim()
+    aeronave: String(l[9]), dec: l[10] === '' || l[10] == null ? null : new Date(Number(l[10])), status: String(l[19]).toUpperCase().trim()
   };
 }
-function LE_chave_(l) { return String(l[2]) + '|' + (l[18] && l[18].getTime ? l[18].getTime() : String(l[18])); }
-function LE_linha_(sh, chave) {
-  const n = sh.getLastRow() - 1;
-  if (n < 1) return 0;
-  const v = sh.getRange(2, 1, n, LE_COL).getValues();
-  for (let i = 0; i < n; i++) if (LE_chave_(v[i]) === chave) return i + 2;
-  return 0;
-}
-
 /**
  * A relação do voo desta pessoa: mesma aeronave, mesma data e o destino dela na rota.
  * Com mais de uma, decide o horário. Na dúvida, não escolhe.

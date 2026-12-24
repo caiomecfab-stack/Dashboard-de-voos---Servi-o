@@ -46,7 +46,7 @@ function sistema() {
   class D extends Date { constructor(...a) { a.length ? super(...a) : super(relogio += 1000); } }
   const env = {
     LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
-    SpreadsheetApp: { getActiveSpreadsheet: () => ({ getSheetByName: () => sh }), getActive: () => ({ toast() {} }), getUi: () => ({ alert() {} }), flush() {} },
+    SpreadsheetApp: { getActiveSpreadsheet: () => ({ getSheetByName: n => n === 'Embarcados' ? null : sh }), getActive: () => ({ toast() {} }), getUi: () => ({ alert() {} }), flush() {} },
     Date: D
   };
   const voos = ['C-99', 'KC-30'].map((a, i) => ({ k: a, aeronave: a, destino: 'SBGR - GUARULHOS - SP', dec: Date.UTC(2026, 11, 24, 18 - i) }));
@@ -132,14 +132,6 @@ teste('Responsável: posto + nome e sobrenome passa; nome longo demais é recusa
     const r = tentar(resp); assert.ok(r.ok, resp + ': ' + r.msg);
   }
   for (const resp of ['MARIA APARECIDA DA SILVA', 'CAP JOÃO CARLOS SILVA', 'CAP', 'DA SILVA SOUZA LIMA']) assert.ok(!tentar(resp).ok, 'aceitou ' + resp);
-});
-
-teste('Com a coluna EMBARCAR: linha nova nasce desmarcada e a caixa acompanha a pessoa ao reordenar', () => {
-  const s = sistema(); s.sh.g[0][22] = 'EMBARCAR';
-  inscrever(s, 'CABO', mil('EB', 'CB')); inscrever(s, 'CORONEL', mil('EB', 'CEL'));
-  assert.deepStrictEqual(linhas(s).map(r => r[22]), [false, false]);
-  linhas(s)[1][22] = true; linhas(s)[1][4] = 4; s.api.reordenarInscricoes();
-  assert.deepStrictEqual(linhas(s).map(r => [r[1].split(' ')[0], r[22]]), [['CABO', true], ['CORONEL', false]]);
 });
 
 // Carga: 40 rodadas de 80 inscrições sorteadas. Confere a regra em cada par de linhas vizinhas.
