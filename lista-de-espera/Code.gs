@@ -1,0 +1,246 @@
+/**
+ * CONTROLE DE EMBARQUE – PCAN-BR
+ * Arquivos do projeto: Code.gs (este), Voos.gs (script) e Index (HTML).
+ */
+const BLOQUEAR_DUPLICADO=true; // true = recusa o mesmo CPF no mesmo voo
+const ABA_RESP='Respostas',ABA_VOOS='Voos do dia';
+// Aba Respostas: A = caixa EXCLUIR; B..V = dados (ordem fixa, já ordenada por prioridade ao gravar)
+const CAB=['NOME','CPF','DESTINO','PRIORIDADE','PESO (KG)','RESPONSÁVEL PELA INSCRIÇÃO','MOTIVO','ORDEM NA LISTA','AERONAVE','DECOLAGEM','TIPO / SOLICITANTE','FORÇA','POSTO','PARENTESCO','SITUAÇÃO','ORDEM DA FORÇA','ANTIGUIDADE DO POSTO','DATA/HORA DA INSCRIÇÃO','STATUS','COMPROVAÇÃO EXIGIDA','COMPROVAÇÃO CONFERIDA'];
+const CAB_COMPLETO=['EXCLUIR'].concat(CAB);
+
+// ===== REGRAS E LISTAS (iguais no servidor e na página) =====
+const ORIG='SBBR - BRASÍLIA - DF';
+const DEST="SNCW - ALCÂNTARA|SBAT - ALTA FLORESTA - MT|SBAN - ANÁPOLIS - GO|SBAR - ARACAJU-SE|SBAU - ARAÇATUBA - SP|SBBI - BACACHERI (CURITIBA) - PR|SBBQ - BARBACENA - MG|SBBW - BARRA DO GARÇAS - MT|SBAE - BAURU - SP|SBBE - BELÉM - PA|SBBH - BELO HORIZONTE - MG|SBBV - BOA VISTA - RR|SKBO - BOGOTÁ - COLÔMBIA|SN3Y - BOM JESUS DA LAPA - BA|SBBR - BRASÍLIA - DF|SNVS - BREVES - PA|SWKC - CACERES - MT|SBCC - CACHIMBO - MT|KADW - CAMP SPRINGS - EUA|SBKP - CAMPINAS - SP|SBMT - CAMPO DE MARTE - SP|SBAF - CAMPO DOS AFONSOS - RJ|SBCG - CAMPO GRANDE - MS|SBCO - CANOAS - RS|SBCA - CASCAVEL - PR|SBCF - CONFINS - BH|SBCR - CORUMBÁ|SBCY - CUIABÁ - MT|SBCT - CURITIBA - PR|SBEG - EDUARDO GOMES - AM|SDIY - FEIRA DE SANTANA - BA|SBFN - FERNANDO DE NORONHA - PE|SBFL - FLORIANÓPOLIS - SC|SWFR - FORMOSA - GO|SBFZ - FORTALEZA - CE|SBFI - FOZ DO IGUAÇU - PR|SBGP - GAVIÃO PEIXOTO - SP|SBGO - GOIÂNIA - GO|SNGI - GUANAMBI-BA|SBGW - GUARATINGUETÁ - SP|SBGR - GUARULHOS - SP|SBIZ - IMPERATRIZ-MA|SWJW - JATAÍ - GO|SBJI - JI-PARANÁ - RO|SBJP - JOÃO PESSOA - PB|SBJU - JUAZEIRO DO NORTE - CE|SBJF - JUIZ DE FORA - MG|SBLS - LAGOA SANTA - MG|SBLO - LONDRINA|SWNB - LUIS EDUARDO MAGALHÃES - BA|SBMQ - MACAPÁ - AP|SBMO - MACEIÓ - AL|SBMN - MANAUS - AM|SBMA - MARABÁ - PA|SBMK - MONTES CLAROS - MG|SBNT - NATAL - RN|SBNF - NAVEGANTES - SC|SDNM - NOVA MUTUM - MT|SBPJ - PALMAS - TO|SBCJ - PARAUPEBAS - PA|SNPD - PATOS DE MINAS-MG|SBPK - PELOTAS - RS|SBPL - PETROLINA-PE|SNPX - PIRAPORA - MG|SBYS - PIRASSUNUNGA - SP|SBPA - PORTO ALEGRE - RS|SBPS - PORTO SEGURO - BA|SBPV - PORTO VELHO - RO|SBDN - PRESIDENTE PRUDENTE|SBRF - RECIFE - PE|SBRB - RIO BRANCO - AC|SBGL - RIO DE JANEIRO - RJ (GALEÃO)|SBSV - SALVADOR - BA|SBSC - SANTA CRUZ - RJ|SBSM - SANTA MARIA - RS|SBSN - SANTARÉM|SBST - SANTOS -SP|SBRJ - SANTOS DUMONT - RJ|SDSC - SÃO CARLOS - SP|SWFX - SÃO FELIX DO ARAGUAIA - MT|SNFX - SÃO FELIX DO XINGU - PA|SBUA - SÃO GABRIEL DA CACHOEIRA - AM|SBSR - SÃO JOSÉ DO RIO PRETO - SP|SBSJ - SÃO JOSÉ DOS CAMPOS - SP|SBSL - SÃO LUIZ - MA|SNMX - SÃO MATEUS|SBSP - SÃO PAULO - SP|SBES - SÃO PEDRO DA ALDEIA - RJ|SBSI - SINOP - MT|SDCO - SOROCABA - SP|SBTT - TABATINGA - AM|SBTA - TAUBATÉ - SP|SNTF - TEIXEIRA DE FREITAS - BA|SBTE - TERESINA - PI|SBTG - TRÊS LAGOAS - MS|SNAS - TRÊS MARIAS - MG|SBUR - UBERABA-MG|SBUL - URBELÂNDIA - MG|SBVG - VARGINHA - MG|SBVH - VILHENA - RO|SBVT - VITÓRIA - ES|SBVC - VITORIA DA CONQUISTA - BA".split('|');
+const PAR="PRÓPRIO|AFILHADA|AFILHADO|AMIGA|AMIGO|AVÓ|AVÔ|CUNHADA|CUNHADO|ENTEADA|ENTEADO|ESPOSA|FILHA|FILHO|GENRO|IRMÃ|IRMÃO|MADRASTA|MÃE|MARIDO|NETA|NETO|NORA|PADRASTRO|PAI|PRIMA|PRIMO|SOBRINHA|SOBRINHO|SOGRA|SOGRO|TIA|TIO|NENHUM".split('|');
+const POSTOS={FAB:['MAR AR','TEN BRIG','MAJ BRIG','BRIG','CEL','TC','MAJ','CAP','1T','2T','ASP','SO','1S','2S','3S','CB','SD'],MB:['AE','VA','CA','CMG','CF','CC','CT','1T','2T','GM','SO','1SG','2SG','3SG','CB','MN'],EB:['GEN EX','GEN DIV','GEN BDA','CEL','TC','MAJ','CAP','1º TEN','2º TEN','ASP','ST','1º SGT','2º SGT','3º SGT','CB','SD'],'FORÇAS AUXILIARES':['CEL','TC','MAJ','CAP','TEN','ASP','ST','SGT','CB','SD','NÃO SE APLICA']};
+const TIPOS=['CIVIL','MILITAR','DEPENDENTE DE MILITAR','FORÇAS AUXILIARES'];
+const C1='SERVIDOR CIVIL DO COMAER',C2='DEPENDENTE DE SERVIDOR CIVIL DO COMAER',C4='DEMAIS CIDADÃOS',CATS_CIVIL=[C1,C2,C4];
+const CORPS=['POLÍCIA MILITAR','CORPO DE BOMBEIROS MILITAR','POLÍCIA CIVIL','POLÍCIA FEDERAL','POLÍCIA RODOVIÁRIA FEDERAL','POLÍCIA FERROVIÁRIA FEDERAL','OUTROS AGENTES SEMELHANTES'];
+const ORDEM_FORCA={FAB:1,MB:2,EB:3,'FORÇAS AUXILIARES':4,CIVIL:5};
+function forcasDe(t){return t==='MILITAR'?['FAB','MB','EB']:['FAB','MB','EB','FORÇAS AUXILIARES']}
+function forcaDe(S){return S.tipo==='CIVIL'?'CIVIL':S.forca}
+function antiguidade(S){const k=(POSTOS[S.forca]||[]).indexOf(S.posto);return(k<0||S.posto==='NÃO SE APLICA')?99:k+1}
+const O=(l,n,f)=>({l:l,n:n,f:f||''});
+// f = documento exigido no check-in: saude | serv | comp | sol  (ICA 4-1/2022, item 3.3)
+const H=O('INTERNAÇÃO EM ESTABELECIMENTO HOSPITALAR OU ALTA',1,'saude'),V=O('A SERVIÇO',2,'serv'),M=O('CONSULTA OU TRATAMENTO MÉDICO EM OUTRA LOCALIDADE',3,'saude');
+const A1=O('ACOMPANHANTE DE ENFERMO (FAMILIAR, MÉDICO E/OU ENFERMEIRO)',1,'saude'),A3=O('ACOMPANHANTE EM CONSULTA OU TRATAMENTO MÉDICO EM OUTRA LOCALIDADE',3,'saude');
+const L5=['LUTO','NÚPCIAS','FÉRIAS','DISPENSA DO SERVIÇO'].map(function(x){return O(x,5,'comp')});
+// A prioridade 4 (casos especiais, Comandante do PCAN) é manual: edite a coluna PRIORIDADE na planilha.
+function base(S){const t=S.tipo,f=S.forca;
+ if(t==='CIVIL'){if(S.cat===C1)return[H,V,M,O('DEMAIS MOTIVOS',7)];if(S.cat===C2)return[H,M,O('ACOMPANHANDO O SERVIDOR',7),O('SEM O SERVIDOR',12)];if(S.cat===C4)return[O('DEMAIS MOTIVOS',13)];return[]}
+ if(t==='FORÇAS AUXILIARES')return S.cat?[O('A SERVIÇO DENTRO DA ÁREA DE JURISDIÇÃO (SOLICITAÇÃO DO CMT DA OM)',9,'sol'),O('DEMAIS MOTIVOS',11)]:[];
+ if(!f||!t)return[];
+ if(t==='MILITAR'){
+  if(f==='FAB'){if(S.sit==='ATIVA')return[H,V,M].concat(L5,[O('DEMAIS MOTIVOS',6)]);if(S.sit==='VETERANO')return[H,M,O('DEMAIS MOTIVOS',6)];return[]}
+  return[O('A SERVIÇO (SOLICITAÇÃO DO CMT DA OM)',8,'sol'),O('DEMAIS MOTIVOS',10)]}
+ if(f==='FAB')return[H,M,O('ACOMPANHANDO O MILITAR',6),O('SEM O MILITAR',7)];
+ return[O('ACOMPANHANDO O MILITAR',f==='FORÇAS AUXILIARES'?11:10),O('SEM O MILITAR (SEM PRIORIDADE ESPECÍFICA NA ICA)',13)]}
+function opcoes(S){const b=base(S);return b.indexOf(H)>=0?b.concat([A1,A3]):b}
+function prioridade(S){const c=opcoes(S).find(function(o){return o.l===S.motivo});return c?c.n:null}
+function exigencias(S){const o=opcoes(S).find(function(x){return x.l===S.motivo}),a=[];if(!o)return a;
+ if(o.f==='saude')a.push('Documento comprobatório emitido por Órgão de Saúde da Aeronáutica');
+ if(o.f==='serv')a.push('Ordem de serviço (documento comprobatório de viagem a serviço)');
+ if(o.f==='comp')a.push('Documentação que comprove o motivo escolhido ('+S.motivo.toLowerCase()+')');
+ if(o.f==='sol')a.push('Solicitação do Comandante da sua OM');
+ if(S.tipo==='DEPENDENTE DE MILITAR')a.push('Comprovação de que a dependência permanece em vigor');
+ return a}
+function cpfValido(c){c=String(c||'').replace(/\D/g,'');if(c.length!==11||/^(\d)\1+$/.test(c))return false;for(let t=9;t<11;t++){let s=0;for(let k=0;k<t;k++)s+=Number(c[k])*(t+1-k);if((s*10)%11%10!==Number(c[t]))return false}return true}
+const NOME_OK=/^[A-ZÀ-Ý'.\- ]{3,80}$/;
+// responsável: posto/graduação, nome de guerra, nome e sobrenome; até 60 caracteres
+const RESP_OK=/^[A-ZÀ-Ý0-9'.º°\- ]{3,60}$/;
+function erroCampos(S,n){
+ if(n===0){const nm=String(S.nome||'').trim(),rs=String(S.resp||'').trim();
+  if(!NOME_OK.test(nm)||nm.split(/\s+/).length<2)return 'Informe o nome completo do passageiro.';
+  if(!cpfValido(S.cpf))return 'CPF inválido.';
+  const p=Number(String(S.peso||'').replace(',','.'));if(!(p>=1&&p<=300))return 'Informe o peso do passageiro em kg.';
+  if(!RESP_OK.test(rs))return 'Informe o responsável pela inscrição (até 60 caracteres).'}
+ if(n===1){const t=S.tipo;
+  if(TIPOS.indexOf(t)<0)return 'Escolha o tipo de passageiro.';
+  if(t==='CIVIL'){if(CATS_CIVIL.indexOf(S.cat)<0)return 'Escolha a categoria.';if(S.cat===C2&&PAR.indexOf(S.par)<0)return 'Informe o grau de parentesco.'}
+  else{
+   if(t==='FORÇAS AUXILIARES'){if(CORPS.indexOf(S.cat)<0)return 'Escolha a corporação.'}
+   else if(forcasDe(t).indexOf(S.forca)<0)return 'Escolha a força.';
+   if((POSTOS[S.forca]||[]).indexOf(S.posto)<0)return 'Escolha o posto/graduação.';
+   if(t==='MILITAR'&&S.forca==='FAB'&&['ATIVA','VETERANO'].indexOf(S.sit)<0)return 'Informe se é ativa ou veterano.';
+   if(t==='DEPENDENTE DE MILITAR'&&PAR.indexOf(S.par)<0)return 'Informe o grau de parentesco.'}
+  if(prioridade(S)===null)return 'Escolha o motivo da viagem.'}
+ return ''}
+
+// ===== SERVIDOR =====
+function doGet(){
+  return HtmlService.createHtmlOutputFromFile('Index').setTitle('PCAN-BR – Inscrição').addMetaTag('viewport','width=device-width, initial-scale=1').setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+}
+function onOpen(){SpreadsheetApp.getUi().createMenu('Embarque').addItem('Configurar planilha','configurarPlanilha').addItem('Excluir inscrições marcadas','excluirMarcados').addItem('Reordenar inscrições (prioridade e antiguidade)','reordenarInscricoes').addItem('Ativar confirmação ao marcar (executar 1 vez)','instalarGatilhos').addToUi()}
+
+function configurarPlanilha(){
+  const ss=SpreadsheetApp.getActiveSpreadsheet();
+  const pega=n=>ss.getSheetByName(n)||ss.insertSheet(n);
+  const vo=pega(ABA_VOOS),r=pega(ABA_RESP);
+  const cab=(s,arr)=>{s.getRange(1,1,1,arr.length).setValues([arr]).setFontWeight('bold').setBackground('#185FA5').setFontColor('#ffffff');s.setFrozenRows(1)};
+  // Voos do dia: A = AGENDA (colar a linha copiada da agenda) | B = ATIVO | C = INSCRIÇÕES ATÉ (opcional)
+  cab(vo,['AGENDA (COLAR AQUI)','ATIVO','INSCRIÇÕES ATÉ (opcional)']);
+  vo.getRange('B2:B').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['SIM','NÃO'],true).build());
+  vo.getRange('C2:C').setNumberFormat('HH:mm');
+  // limpa colunas antigas (D em diante) que sobraram de versões anteriores
+  if(vo.getMaxColumns()>3)vo.getRange(1,4,vo.getMaxRows(),vo.getMaxColumns()-3).clear();
+  if(vo.getMaxColumns()>3)vo.deleteColumns(4,vo.getMaxColumns()-3);
+  // Respostas: A = EXCLUIR (caixa) | B..V = dados
+  // coluna ORDEM NA LISTA (I) foi criada depois: insere uma coluna se a planilha ainda está no layout antigo
+  if(String(r.getRange(1,8).getValue())==='MOTIVO'&&String(r.getRange(1,9).getValue())!=='ORDEM NA LISTA')r.insertColumnBefore(9);
+  cab(r,CAB_COMPLETO);
+  for(let lin=2;lin<=Math.max(r.getLastRow(),2);lin++)r.getRange(lin,9).setFormula('=IF(B'+lin+'="","",ROW()-1)');
+  // caixa EXCLUIR só nas linhas com inscrição: remove das linhas vazias e garante nas preenchidas
+  const ult=Math.max(r.getLastRow(),2);
+  const nomes=r.getRange(2,2,ult-1,1).getValues();
+  nomes.forEach((v,i)=>{const lin=i+2;if(v[0]===''){r.getRange(lin,1).clearDataValidations();r.getRange(lin,1).clearContent()}else r.getRange(lin,1).insertCheckboxes()});
+  r.getRange('C:C').setNumberFormat('@');                        // CPF como texto
+  r.getRange('K:K').setNumberFormat('dd/MM/yy HH:mm');           // DECOLAGEM
+  r.getRange('S:S').setNumberFormat('dd/MM/yy HH:mm:ss');        // DATA/HORA DA INSCRIÇÃO (reduzida)
+  r.getRange('T2:T').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['PENDENTE','CONFIRMADO','EMBARCADO','CANCELADO'],true).build());
+  r.getRange('V2:V').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['NÃO','SIM','N/A'],true).build());
+  ss.getSheets().forEach(s=>{if(s.getLastRow()===0&&s.getLastColumn()===0&&ss.getSheets().length>2)ss.deleteSheet(s)});
+  garantirGatilho_();
+  return r;
+}
+
+function limpar(d){
+  d=d||{};
+  const g=k=>String(d[k]==null?'':d[k]).trim().toUpperCase();   // tudo em caixa alta
+  const S={nome:g('nome').replace(/\s+/g,' '),cpf:g('cpf'),peso:g('peso'),resp:g('resp').replace(/\s+/g,' '),vooId:String(d.vooId==null?'':d.vooId).trim(),tipo:g('tipo'),motivo:g('motivo'),ciente:g('ciente')};
+  if(S.tipo==='CIVIL'){S.cat=g('cat');if(S.cat===C2)S.par=g('par')}
+  else if(S.tipo==='FORÇAS AUXILIARES'){S.cat=g('cat');S.forca='FORÇAS AUXILIARES';S.posto=g('posto')}
+  else{S.forca=g('forca');S.posto=g('posto');if(S.tipo==='MILITAR'&&S.forca==='FAB')S.sit=g('sit');if(S.tipo==='DEPENDENTE DE MILITAR')S.par=g('par')}
+  return S;
+}
+const seguro=x=>{x=String(x==null?'':x);return /^[=+\-@]/.test(x)?"'"+x:x};
+const chaveDec=x=>x&&typeof x.getTime==='function'?x.getTime():(x?new Date(x).getTime():0);
+const segundos=x=>x?Math.floor(new Date(x).getTime()/1000):0;
+
+// Escreve uma inscrição na linha: a coluna I (ORDEM NA LISTA) recebe uma fórmula, não um valor.
+function escreverLinha_(r,linha,nova){
+  r.getRange(linha,2,1,7).setValues([nova.slice(0,7)]);
+  r.getRange(linha,10,1,nova.length-8).setValues([nova.slice(8)]);
+  r.getRange(linha,9).setFormula('=IF(B'+linha+'="","",ROW()-1)');
+}
+// Ordem na aba: prioridade, ordem da força, antiguidade, horário da inscrição.
+function antesDe_(a,b){for(let i=0;i<a.length;i++){if(a[i]!==b[i])return a[i]<b[i]}return false}
+
+function enviarInscricao(d){
+  const lock=LockService.getScriptLock();
+  try{lock.waitLock(20000)}catch(e){return{ok:false,msg:'Sistema ocupado. Tente novamente em instantes.'}}
+  try{
+    const S=limpar(d);
+    const voo=voosDoDia().find(v=>v.k===S.vooId);
+    if(!voo)return{ok:false,msg:'Este voo não está mais disponível. Atualize a página e escolha outro.'};
+    const erro=erroCampos(S,0)||erroCampos(S,1);if(erro)return{ok:false,msg:erro};
+    if(S.ciente!=='SIM')return{ok:false,msg:'Confirme que está ciente das exigências do check-in.'};
+    const cpf=S.cpf.replace(/\D/g,'').replace(/(\d{3})(\d{3})(\d{3})(\d{2})/,'$1.$2.$3-$4');
+    const r=SpreadsheetApp.getActiveSpreadsheet().getSheetByName(ABA_RESP)||configurarPlanilha();
+    const n=r.getLastRow()-1,dec=new Date(voo.dec);
+    const ex=exigencias(S),fo=forcaDe(S);
+    const nova=[
+      seguro(S.nome), cpf, voo.destino.split(' - ')[0], prioridade(S), Number(S.peso.replace(',','.')),
+      seguro(S.resp), S.motivo, null, voo.aeronave, dec, S.tipo, fo, S.posto||'', S.par||'', S.sit||'',
+      ORDEM_FORCA[fo], antiguidade(S), new Date(), 'PENDENTE',
+      ex.join('; ')||'APENAS O DOCUMENTO OFICIAL COM FOTO', ex.length?'NÃO':'N/A'
+    ];
+    const existentes=n>0?r.getRange(2,2,n,21).getValues():[];
+    if(BLOQUEAR_DUPLICADO&&existentes.some(l=>String(l[1])===cpf&&l[2]===voo.destino.split(' - ')[0]&&chaveDec(l[9])===voo.dec&&l[8]===voo.aeronave&&l[18]!=='CANCELADO'))return{ok:false,msg:'Este CPF já possui uma solicitação para este voo.'};
+    // grava na posição certa pela prioridade (sem aba extra)
+    const chaveNova=[nova[3],nova[15],nova[16],chaveDec(nova[17])];
+    let pos=-1;
+    for(let i=0;i<existentes.length;i++){
+      const e=existentes[i];
+      const ch=[Number(e[3])||99,Number(e[15])||99,Number(e[16])||99,chaveDec(e[17])];
+      if(antesDe_(chaveNova,ch)){pos=i;break}
+    }
+    if(pos<0){
+      const linha=r.getLastRow()+1;
+      escreverLinha_(r,linha,nova);
+      r.getRange(linha,1).insertCheckboxes();
+    }else{
+      const linha=pos+2;
+      r.insertRowBefore(linha);
+      escreverLinha_(r,linha,nova);
+      r.getRange(linha,1).insertCheckboxes();
+    }
+    SpreadsheetApp.flush();
+    return{ok:true};
+  }finally{lock.releaseLock()}
+}
+
+// Verifica, ao digitar o CPF, se ele já tem solicitação neste voo (sem gravar nada)
+function cpfJaSolicitado(cpfRaw,vooId){
+  const voo=voosDoDia().find(v=>v.k===vooId);
+  if(!voo)return false;
+  const cpf=String(cpfRaw||'').replace(/\D/g,'').replace(/(\d{3})(\d{3})(\d{3})(\d{2})/,'$1.$2.$3-$4');
+  const r=SpreadsheetApp.getActiveSpreadsheet().getSheetByName(ABA_RESP);
+  if(!r||r.getLastRow()<2)return false;
+  const v=r.getRange(2,2,r.getLastRow()-1,21).getValues();
+  return v.some(l=>String(l[1])===cpf&&l[2]===voo.destino.split(' - ')[0]&&chaveDec(l[9])===voo.dec&&l[8]===voo.aeronave&&l[18]!=='CANCELADO');
+}
+
+// ===== EXCLUSÃO (caixa EXCLUIR na coluna A da aba Respostas) =====
+// Chave = CPF + data/hora da inscrição (sem protocolo).
+function excluirPorChave_(chaves){
+  const lock=LockService.getScriptLock();lock.waitLock(20000);
+  try{
+    const r=SpreadsheetApp.getActiveSpreadsheet().getSheetByName(ABA_RESP);if(!r||r.getLastRow()<2)return 0;
+    const n=r.getLastRow()-1;
+    const v=r.getRange(2,1,n,22).getValues(),set={};
+    chaves.forEach(k=>set[k]=1);
+    let c=0;
+    for(let i=n-1;i>=0;i--){if(set[String(v[i][2])+'|'+segundos(v[i][18])]){r.deleteRow(i+2);c++}}
+    SpreadsheetApp.flush();return c;
+  }finally{lock.releaseLock()}
+}
+function excluirMarcados(){
+  const ui=SpreadsheetApp.getUi();
+  const r=SpreadsheetApp.getActiveSpreadsheet().getSheetByName(ABA_RESP);
+  if(!r||r.getLastRow()<2){ui.alert('Nenhuma inscrição marcada.');return}
+  const v=r.getRange(2,1,r.getLastRow()-1,22).getValues(),itens=[];
+  v.forEach(l=>{if(l[0]===true&&l[2])itens.push({nome:l[1],chave:String(l[2])+'|'+segundos(l[18])})});
+  if(!itens.length){ui.alert('Nenhuma inscrição marcada na coluna EXCLUIR.');return}
+  const nomes=itens.slice(0,10).map(x=>'• '+x.nome).join('\n')+(itens.length>10?'\n… e mais '+(itens.length-10):'');
+  const resp=ui.alert('Excluir inscrições','Excluir '+itens.length+' inscrição(ões)?\n\n'+nomes+'\n\nEsta ação não pode ser desfeita.',ui.ButtonSet.YES_NO);
+  if(resp===ui.Button.YES)excluirPorChave_(itens.map(x=>x.chave));
+  else v.forEach((l,i)=>{if(l[0]===true)r.getRange(i+2,1).setValue(false)});
+}
+// Gatilho instalável: ao marcar a caixa EXCLUIR, pergunta e exclui na hora.
+function aoEditar(e){
+  const ui=SpreadsheetApp.getUi();
+  try{
+    const sh=e.range.getSheet();
+    if(sh.getName()!==ABA_RESP||e.range.getColumn()!==1||e.range.getRow()<2||e.range.getNumRows()!==1)return;
+    if(e.range.getValue()!==true)return;
+    const l=sh.getRange(e.range.getRow(),1,1,22).getValues()[0];
+    if(!l[2]){e.range.setValue(false);return}
+    const resp=ui.alert('Excluir inscrição','Excluir a inscrição de '+l[1]+' (CPF '+l[2]+')?\nEsta ação não pode ser desfeita.',ui.ButtonSet.YES_NO);
+    if(resp===ui.Button.YES){
+      excluirPorChave_([String(l[2])+'|'+segundos(l[18])]);
+      SpreadsheetApp.getActive().toast('Inscrição de '+l[1]+' excluída.','Excluído',5);
+    }else{
+      e.range.setValue(false);
+    }
+  }catch(err){
+    ui.alert('Não foi possível excluir: '+err.message);
+  }
+}
+// Cria o gatilho de confirmação, se ainda não existir (sem mensagem)
+function garantirGatilho_(){
+  if(!ScriptApp.getProjectTriggers().some(t=>t.getHandlerFunction()==='aoEditar'))ScriptApp.newTrigger('aoEditar').forSpreadsheet(SpreadsheetApp.getActiveSpreadsheet()).onEdit().create();
+}
+// Reordena todas as inscrições existentes: prioridade, ordem da força, antiguidade e horário.
+function reordenarInscricoes(){
+  const ui=SpreadsheetApp.getUi();
+  const r=SpreadsheetApp.getActiveSpreadsheet().getSheetByName(ABA_RESP);
+  if(!r||r.getLastRow()<3){ui.alert('Não há inscrições para reordenar.');return}
+  // colunas: E=5 PRIORIDADE, P=16 ORDEM DA FORÇA, Q=17 ANTIGUIDADE, R=18 DATA/HORA
+  r.getRange(2,1,r.getLastRow()-1,22).sort([{column:5,ascending:true},{column:17,ascending:true},{column:18,ascending:true},{column:19,ascending:true}]);
+  SpreadsheetApp.flush();
+  SpreadsheetApp.getActive().toast('Inscrições reordenadas.','Pronto',4);
+}
+function instalarGatilhos(){
+  garantirGatilho_();
+  SpreadsheetApp.getUi().alert('Confirmação ao marcar ativada.');
+}
