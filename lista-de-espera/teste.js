@@ -9,6 +9,7 @@ function planilha() {                         // aba Respostas em memória: g[li
   const sh = {
     g,
     getMaxColumns: () => 26,
+    getMaxRows: () => 1000, fundo: {}, borda: [],
     getLastColumn: () => g[0][22] ? 23 : 22,
     getLastRow() { let n = g.length; while (n > 1 && vazia(g[n - 1])) n--; return n; },
     insertRowBefore(l) { g.splice(l - 1, 0, nova()); },
@@ -23,6 +24,9 @@ function planilha() {                         // aba Respostas em memória: g[li
         setFormulas(v) { return rg.setValues(v); },
         setValue(x) { g[l - 1][c - 1] = x; return rg; },
         setNumberFormat() { return rg; },
+        setBackground(x) { for (let i = 0; i < nl; i++) delete sh.fundo[l + i]; return rg; },
+        setBackgrounds(m) { assert.strictEqual(m.length, nl); m.forEach((x, i) => { sh.fundo[l + i] = x[0]; }); return rg; },
+        setBorder(topo) { if (topo === false) sh.borda.length = 0; else sh.borda.push(l); return rg; },
         insertCheckboxes() { if (g[l - 1][c - 1] === '') g[l - 1][c - 1] = false; return rg; },
         sort(crit) {
           const k = x => x instanceof Date ? x.getTime() : x;
@@ -46,7 +50,7 @@ function sistema() {
   class D extends Date { constructor(...a) { a.length ? super(...a) : super(relogio += 1000); } }
   const env = {
     LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
-    SpreadsheetApp: { getActiveSpreadsheet: () => ({ getSheetByName: n => n === 'Embarcados' ? null : sh }), getActive: () => ({ toast() {} }), getUi: () => ({ alert() {} }), flush() {} },
+    SpreadsheetApp: { BorderStyle: {}, getActiveSpreadsheet: () => ({ getSheetByName: n => n === 'Embarcados' ? null : sh }), getActive: () => ({ toast() {} }), getUi: () => ({ alert() {} }), flush() {} },
     Date: D
   };
   const voos = ['C-99', 'KC-30'].map((a, i) => ({ k: a, aeronave: a, destino: 'SBGR - GUARULHOS - SP', dec: Date.UTC(2026, 11, 24, 18 - i) }));
@@ -133,6 +137,13 @@ teste('Responsável: nada é recusado por causa de posto ou quantidade de nomes;
   }
   assert.ok(linhas(s).every(r => r[6].length <= 40 && !/[\/,]/.test(r[6])), 'limpeza e tamanho');
   for (const resp of ['', '   ', '///']) assert.ok(!tentar(resp).ok, 'aceitou vazio');
+});
+
+teste('Cada voo com a sua cor e uma linha grossa na troca; a cor se mantém quando o primeiro voo esvazia', () => {
+  const s = sistema(); inscrever(s, 'A', mil('EB', 'CB')); inscrever(s, 'B', mil('EB', 'CEL', { vooId: 'KC-30' })); inscrever(s, 'C', mil('EB', 'CEL'));
+  assert.deepStrictEqual([s.sh.fundo[2], s.sh.fundo[3], s.sh.fundo[4], s.sh.borda], ['#d6e6ff', '#d9f2df', '#d9f2df', [3]]);
+  const b = linhas(s)[0]; s.api.excluirPorChave_([b[2] + '|' + s.api.segundos(b[18])]);
+  assert.deepStrictEqual([s.sh.fundo[2], s.sh.fundo[3], s.sh.fundo[4], s.sh.borda], ['#d9f2df', '#d9f2df', undefined, []]);
 });
 
 // Carga: 40 rodadas de 80 inscrições sorteadas. Confere a regra em cada par de linhas vizinhas.

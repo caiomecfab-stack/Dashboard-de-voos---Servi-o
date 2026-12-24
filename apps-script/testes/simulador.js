@@ -123,6 +123,7 @@ class Intervalo {
   getBackgrounds() { return this.mapa((r, c) => this.sh.fundo[this.sh.k(r, c)] || '#ffffff'); }
   getBackground() { return this.sh.fundo[this.sh.k(this.r, this.c)] || '#ffffff'; }
   getNotes() { return this.mapa((r, c) => this.sh.nota[this.sh.k(r, c)] || ''); }
+  setBorder() { return this; }
   getHorizontalAlignments() { return this.mapa(() => 'center'); }
   getRow() { return this.r; } getColumn() { return this.c; } getNumRows() { return this.nr; } getNumColumns() { return this.nc; }
   getLastRow() { return this.r + this.nr - 1; } getLastColumn() { return this.c + this.nc - 1; }

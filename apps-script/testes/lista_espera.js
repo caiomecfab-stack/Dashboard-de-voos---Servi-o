@@ -19,8 +19,8 @@ function montar(nLinhas, nomeRel) {
   const insert = qr.insertSheet.bind(qr); qr.insertSheet = n => { const a = insert(n); a.setFrozenRows = () => {}; return a; };
   sh.getRange(1, 1, 1, 22).setValues([['EMBARCAR', 'NOME', 'CPF', 'DESTINO', 'PRIORIDADE', 'PESO (KG)', 'RESP', 'MOTIVO', 'ORDEM', 'AERONAVE', 'DECOLAGEM', 'TIPO', 'FORÇA', 'POSTO', 'PAR', 'SIT', 'G', 'A', 'DATA', 'STATUS', 'X', 'Y']]);
   const tela = { perguntas: [], avisos: [], resposta: 'SIM', antes: null };
-  const ui = { ButtonSet: { YES_NO: 1, OK: 2 }, Button: { YES: 'SIM' }, alert(...a) { if (a[2] === 1) { tela.perguntas.push(a[1]); if (tela.antes) tela.antes(); return tela.resposta; } tela.avisos.push(a.join(' | ')); } };
-  const app = { getUi: () => ui, getActiveSpreadsheet: () => qr, getActive: () => qr, flush() {} };
+  const ui = { ButtonSet: { YES_NO: 1, OK: 2 }, Button: { YES: 'SIM' }, alert(...a) { if (a[2] === 1) { tela.perguntas.push(a[0] + ' / ' + a[1]); if (tela.antes) tela.antes(); return tela.resposta; } tela.avisos.push(a.join(' | ')); } };
+  const app = { BorderStyle: {}, getUi: () => ui, getActiveSpreadsheet: () => qr, getActive: () => qr, flush() {} };
   const painel = { EMBARQUE_nome: d => amb.ctx.EMBARQUE_nome(d), EMBARQUE_enviar: d => amb.ctx.EMBARQUE_enviar(d) };
   const script = new Function('SpreadsheetApp', 'LockService', 'Utilities', 'Session', 'PAINEL', 'Date', CODE + ';return{aoEditar,embarcados_}')(
     app, { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) }, amb.ctx.Utilities, { getScriptTimeZone: () => 'America/Sao_Paulo' }, painel, amb.ctx.Date);
@@ -41,7 +41,7 @@ function montar(nLinhas, nomeRel) {
 
 teste('Marcou e disse SIM: pergunta com nome e voo, escreve todos os campos, sai da lista e vai para Embarcados', () => {
   const s = montar(5), l = s.pessoa('JOAO SILVA'); s.marcar(l);
-  igual(s.tela.perguntas, ['Incluir CP JOAO SILVA no voo C-97 para SBGL, 16/12 às 12:00?']);
+  igual(s.tela.perguntas, ['VOO C-97 · SBGL · 16/12 às 12:00 / Incluir CP JOAO SILVA neste voo?']);
   igual([3, 6, 7, 8, 9, 12, 13].map(c => s.rel.sh.getRange(11, c).getValue()), ['CP JOAO SILVA', '000.000.000-01', 'SBGL', 10, 70, 'MARIA SILVA', 'DEMAIS MOTIVOS']);
   igual(s.lista(), []); igual([s.hist()[0][1], s.hist()[0][19]], ['JOAO SILVA', 'EMBARCADO']); if (!/linha 11/.test(s.hist()[0][22])) throw new Error(s.hist()[0][22]);
 });

@@ -135,8 +135,33 @@ function escreverLinha_(r,linha,nova){
   r.getRange(linha,2,1,7).setValues([nova.slice(0,7)]);
   r.getRange(linha,10,1,nova.length-8).setValues([nova.slice(8)]);
 }
+// ===== UMA COR PARA CADA VOO (aba Respostas) =====
+// A cor é fixa por aeronave. Um segundo voo da mesma aeronave ganha um tom mais forte. Linha grossa entre os voos.
+const CORES_VOO={'KC-30':['#d6e6ff','#a9c8ff'],'C-99':['#d9f2df','#a8e0b6'],'C-97':['#ffedcc','#ffd68a'],'C-98':['#eadcf8','#cfb0f0'],
+  'C-95':['#fbdbe6','#f5abc4'],'C-105':['#d2f1f1','#9fdede'],'KC-390':['#f3eac2','#e4d27d']};
+const COR_OUTRA=['#e8e8e8','#cfcfcf'];
+function pintar_(r){
+  const w=Math.max(22,r.getLastColumn()),max=r.getMaxRows()-1;
+  if(max<1)return;
+  r.getRange(2,1,max,w).setBackground(null).setBorder(false,false,false,false,false,false);
+  const n=r.getLastRow()-1;if(n<1)return;
+  const v=r.getRange(2,2,n,10).getValues(),cores=[],vezes={},tom={},inicios=[];
+  let anterior=null;
+  v.forEach((l,i)=>{
+    if(!l[0]){cores.push(Array(w).fill(null));return}
+    const aer=String(l[8]).toUpperCase().trim(),voo=aer+'|'+chaveDec(l[9]);
+    if(tom[voo]===undefined){tom[voo]=(vezes[aer]||0)%2;vezes[aer]=(vezes[aer]||0)+1}
+    cores.push(Array(w).fill((CORES_VOO[aer]||COR_OUTRA)[tom[voo]]));
+    if(anterior!==null&&anterior!==voo)inicios.push(i+2);
+    anterior=voo;
+  });
+  r.getRange(2,1,n,w).setBackgrounds(cores);
+  inicios.forEach(l=>r.getRange(l,1,1,w).setBorder(true,null,null,null,null,null,'#222222',SpreadsheetApp.BorderStyle.SOLID_THICK));
+}
+
 // ORDEM NA LISTA: começa em 1 em cada voo (mesma AERONAVE e DECOLAGEM). Grava o número, sem fórmula.
 function numerar_(r){
+  pintar_(r);                                             // toda mudança na lista passa por aqui
   const n=r.getLastRow()-1;if(n<1)return;
   const conta={};
   const v=r.getRange(2,2,n,10).getValues().map(l=>{   // colunas B (NOME) a K (DECOLAGEM)
@@ -267,7 +292,7 @@ function embarcar_(sh,l,ui){
   const dados=l.slice();dados[10]=chaveDec(l[10]);dados[18]=chaveDec(l[18]);   // datas vão como número
   const nome=PAINEL.EMBARQUE_nome(dados);
   const quando=l[10]?Utilities.formatDate(new Date(chaveDec(l[10])),Session.getScriptTimeZone(),"dd/MM 'às' HH:mm"):'(sem data)';
-  const resp=ui.alert('Embarcar','Incluir '+nome+' no voo '+l[9]+' para '+l[3]+', '+quando+'?',ui.ButtonSet.YES_NO);
+  const resp=ui.alert('VOO '+l[9]+' · '+l[3]+' · '+quando,'Incluir '+nome+' neste voo?',ui.ButtonSet.YES_NO);
   if(resp!==ui.Button.YES){desmarcar_(sh,chave);return}
   if(!linhaDaChave_(sh,chave))return;                      // já saiu da lista enquanto a pergunta estava aberta
   const r=PAINEL.EMBARQUE_enviar(dados);
