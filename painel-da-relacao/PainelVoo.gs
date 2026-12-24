@@ -250,14 +250,19 @@ function PV_gravar_(id, lin, eu, antes, fazer) {
   } finally { trava.releaseLock(); }
 }
 
-/** Se a célula SITUAÇÃO da linha estiver sem a lista suspensa, copia a lista de outra linha. Só a lista, nada mais. */
+/**
+ * Deixa a célula SITUAÇÃO com o mesmo visual das outras (lista suspensa colorida):
+ * copia a formatação e a lista de outra linha que já tem a lista. Não copia valor.
+ */
 function PV_reporLista_(R, lin) {
   try {
     const col = R.C.sit + 1, cel = R.sh.getRange(lin, col);
-    if (cel.getDataValidation()) return;
     for (let l = 11; l <= R.fim; l++) {
       const modelo = R.sh.getRange(l, col);
-      if (l !== lin && modelo.getDataValidation()) return modelo.copyTo(cel, SpreadsheetApp.CopyPasteType.PASTE_DATA_VALIDATION, false);
+      if (l === lin || !modelo.getDataValidation()) continue;
+      modelo.copyTo(cel, SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);
+      modelo.copyTo(cel, SpreadsheetApp.CopyPasteType.PASTE_DATA_VALIDATION, false);
+      return;
     }
   } catch (e) { console.warn('Lista da SITUAÇÃO: ' + e.message); }   // o dado é mais importante que a aparência
 }
@@ -287,6 +292,8 @@ function PV_salvar(id, lin, eu, antes, depois) {
       novos[k] = PV_valor_(k, depois[k]);
     });
     if (novos.nome === '') throw new Error('O nome não pode ficar vazio. Para retirar a pessoa, use Excluir.');
+    // situação confirmada sem mudar: só conserta o visual da célula
+    if (depois.sit !== undefined && novos.sit === undefined && R.C.sit >= 0) PV_reporLista_(R, lin);
     PV_escrever_(R, lin, novos, agora);
   });
 }

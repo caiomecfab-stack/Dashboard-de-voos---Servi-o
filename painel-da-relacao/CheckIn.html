@@ -187,7 +187,7 @@ function salvar(sit, semPeso) {
     f.kg.focus();
     return aviso('Falta o peso do passageiro. Digite o peso e aperte Enter.', true);
   }
-  if (!D.semSit && sit !== p.sit) d.sit = sit;
+  if (!D.semSit) d.sit = sit;
   var solta = function () { chama('PV_soltar', [ID, p.lin, EU]); };
   voltar();
   if (!Object.keys(d).length) { solta(); return aviso(p.nome + ': nada a mudar.'); }
