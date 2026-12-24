@@ -115,6 +115,50 @@ function PV_editar() {
     HtmlService.createHtmlOutputFromFile('EditarPax').setWidth(1000).setHeight(600), 'Editar passageiro');
 }
 
+/**
+ * EDIÇÃO COM UM CLIQUE: uma barra lateral fica olhando qual célula está selecionada.
+ * Clicou em um nome preenchido, ela abre a caixa. (O Google não deixa um clique abrir a caixa sozinho.)
+ */
+function PV_ligarClique() {
+  SpreadsheetApp.getUi().showSidebar(HtmlService.createHtmlOutput(PV_BARRA_).setTitle('Edição com um clique'));
+}
+
+const PV_BARRA_ = `<div style="font-family:Arial;font-size:13px;color:#14264a">
+<p id="s" style="font-weight:bold;font-size:15px">Ligando…</p>
+<p>Clique no <b>nome do passageiro</b> e a caixa de edição abre.</p>
+<p>Deixe esta barra aberta. Para digitar ou colar direto nas células, pause.</p>
+<button id="b" style="padding:10px 16px;font-weight:bold">Pausar</button></div>
+<script>
+var ultima = null, ligado = true;
+var s = document.getElementById('s'), b = document.getElementById('b');
+b.onclick = function () { ligado = !ligado; ultima = null; b.textContent = ligado ? 'Pausar' : 'Ligar'; s.textContent = ligado ? 'LIGADA' : 'PAUSADA'; };
+function olhar() {
+  if (!ligado) return setTimeout(olhar, 600);
+  google.script.run.withSuccessHandler(function (lin) {
+    s.textContent = ligado ? 'LIGADA' : 'PAUSADA';
+    var abrir = ligado && ultima !== null && lin && lin !== ultima;
+    ultima = lin;
+    if (abrir) google.script.run.withFailureHandler(erro).PV_editar();
+    setTimeout(olhar, 600);
+  }).withFailureHandler(function (e) { erro(e); setTimeout(olhar, 3000); }).PV_vigiar();
+}
+function erro(e) { s.textContent = 'Erro: ' + e.message; }
+olhar();
+</script>`;
+
+/** Linha do nome preenchido que está selecionado; 0 se a seleção é outra coisa. */
+function PV_vigiar() {
+  const sh = SpreadsheetApp.getActiveSheet(), sel = sh.getActiveRange(), lin = sel.getRow();
+  if (lin < 11 || sel.getNumRows() !== 1) return 0;
+  const larg = Math.min(26, sh.getMaxColumns());
+  let col = 0;
+  sh.getRange(1, 1, 10, larg).getDisplayValues().forEach(l => l.forEach((c, i) => { if (!col && PV_sa_(c) === 'NOME DO PASSAGEIRO') col = i + 1; }));
+  if (!col || sel.getColumn() !== col) return 0;
+  const linhas = sh.getRange(11, 1, lin - 10, larg).getDisplayValues();
+  if (linhas.some(l => l.some(c => /CHEFE DO PCAN/.test(PV_sa_(c))))) return 0;
+  return String(linhas[linhas.length - 1][col - 1]).trim() ? lin : 0;
+}
+
 /** Dados da linha selecionada. Linha vazia da lista vem em branco, para incluir alguém. */
 function PV_selecionado() {
   const R = PV_abrirRelacao_(''), sel = R.ss.getActiveSheet();
@@ -152,8 +196,10 @@ function PV_segurar(id, lin, eu) {
 }
 
 function PV_soltar(id, lin, eu) {
-  const ss = PV_abrirRelacao_(id).ss, c = CacheService.getScriptCache(), k = PV_chave_(ss, lin);
+  const R = PV_abrirRelacao_(id), c = CacheService.getScriptCache(), k = PV_chave_(R.ss, lin);
   if (c.get(k) === eu) c.remove(k);
+  // fechando a caixa dentro da planilha: sai do nome, para um novo clique abrir de novo
+  if (!id) R.sh.getRange(lin, 2).activate();
 }
 
 /** Valor como deve ir para a célula. Nunca deixa um texto virar fórmula. */

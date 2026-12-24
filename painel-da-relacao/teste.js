@@ -14,13 +14,14 @@ const sheet = { getMaxRows: () => 700, getMaxColumns: () => 26, getLastRow: () =
   getRange: (r, c, nl, nc) => ({
     getDisplayValues: () => L.slice(r - 1, r - 1 + nl).map(l => l.slice(c - 1, c - 1 + nc).map(String)),
     getValue: () => L[r - 1][c - 1],
+    activate: () => {},
     setValue: v => { if (v === 'DESTINO INVALIDO') throw new Error('validação'); escritas++; L[r - 1][c - 1] = typeof v === 'string' ? v.replace(/^'/, '') : v; }
   }) };
 const cache = {};
 const CacheService = { getScriptCache: () => ({ get: k => cache[k] || null, put: (k, v) => { cache[k] = v; }, remove: k => { delete cache[k]; }, getAll: ks => Object.fromEntries(ks.filter(k => cache[k]).map(k => [k, cache[k]])) }) };
 const LockService = { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) };
 const ss = { getId: () => 'REL', getUrl: () => 'https://exemplo/planilha', getActiveSheet: () => sheet, getSheets: () => [sheet], getName: () => 'RELA TESTE', getSpreadsheetTimeZone: () => 'America/Sao_Paulo' };
-const api = new Function('SpreadsheetApp', 'Utilities', 'HtmlService', 'CacheService', 'LockService', fs.readFileSync(D + 'PainelVoo.gs', 'utf8') + ';return{PV_selecionado,PV_ler,PV_segurar,PV_soltar,PV_salvar,PV_excluir}')({ getActiveSpreadsheet: () => ss, flush() {} }, { formatDate: () => '10:00:00' }, {}, CacheService, LockService);
+const api = new Function('SpreadsheetApp', 'Utilities', 'HtmlService', 'CacheService', 'LockService', fs.readFileSync(D + 'PainelVoo.gs', 'utf8') + ';return{PV_vigiar,PV_BARRA_,PV_selecionado,PV_ler,PV_segurar,PV_soltar,PV_salvar,PV_excluir}')({ getActiveSpreadsheet: () => ss, getActiveSheet: () => sheet, flush() {} }, { formatDate: () => '10:00:00' }, {}, CacheService, LockService);
 const d = api.PV_ler();
 // lista de relações (App da Web): só "RELA ... dd.mm.aa" de hoje em diante, em ordem
 const nomes = ['RELA C-99 BR-GR 26.12.26 AS 08H00', 'RELA C-97 BR-GL 24.12.26', 'RELA C-97 BR-GL 23.12.26', 'RELA C-95 BR-AN 02.01.27 AS 07H30', 'Cópia de RELA C-99 27.12.26', 'RELATORIO 30.12.26', 'PIA MODELO RELA C-XX 00.00.26'];
@@ -68,6 +69,19 @@ assert.deepStrictEqual([sel.lin, sel.antes.nome, sel.opcoes.dest], [12, 'TC ANA 
 linha = 16; assert.strictEqual(api.PV_selecionado().antes.nome, '', 'linha vazia: incluir');
 linha = 5; assert.throws(() => api.PV_selecionado(), /Clique primeiro/);
 sheet.getRange = faixa;
+// um clique: só dispara em nome preenchido da lista
+let col = 3, altura = 1; linha = 12;
+sheet.getActiveRange = () => ({ getRow: () => linha, getColumn: () => col, getNumRows: () => altura });
+ss.getActiveSheet = () => sheet;
+assert.strictEqual(api.PV_vigiar(), 12);
+col = 7; assert.strictEqual(api.PV_vigiar(), 0, 'outra coluna');
+col = 3; altura = 4; assert.strictEqual(api.PV_vigiar(), 0, 'várias linhas');
+altura = 1; linha = 16; assert.strictEqual(api.PV_vigiar(), 0, 'linha vazia');
+linha = 22; assert.strictEqual(api.PV_vigiar(), 0, 'rodapé');
+linha = 8; assert.strictEqual(api.PV_vigiar(), 0, 'cabeçalho');
+let ativada = null; sheet.getRange = (...a) => Object.assign(faixa(...a), { activate: () => { ativada = a.slice(0, 2); } });
+api.PV_soltar(null, 12, 'z'); assert.deepStrictEqual(ativada, [12, 2], 'ao fechar, sai do nome');
+sheet.getRange = faixa;
 (async () => {
   const b = await chromium.launch(), pg = await b.newPage({ viewport: { width: 1600, height: 820 }, deviceScaleFactor: 1.5 }), erros = [];
   pg.on('pageerror', e => erros.push(e.message)); pg.on('dialog', x => { erros.push('alert'); x.dismiss(); });
@@ -109,6 +123,16 @@ sheet.getRange = faixa;
   await pg.click('tr[data-lin="12"]'); await pg.waitForSelector('#ed', { state: 'visible' });
   await pg.click('#exc'); await pg.waitForSelector('#ed', { state: 'hidden' });
   assert.strictEqual(await pg.evaluate(() => window.apagou[1]), 12);
+  // a barrinha: não abre pelo que já estava selecionado; abre uma vez a cada novo clique
+  const bar = await b.newPage(); bar.on('pageerror', e => erros.push(e.message));
+  await bar.addInitScript(() => { window.sel = 12; window.abriu = 0; window.google = { script: { run: { withSuccessHandler(f) { this.f = f; return this; }, withFailureHandler() { return this; }, PV_vigiar() { const f = this.f; setTimeout(() => f(window.sel), 5); }, PV_editar() { window.abriu++; } } } }; });
+  await bar.route('http://barra/', r => r.fulfill({ contentType: 'text/html; charset=utf-8', body: api.PV_BARRA_ }));
+  await bar.goto('http://barra/'); await bar.waitForTimeout(1500);
+  assert.strictEqual(await bar.evaluate(() => window.abriu), 0);
+  await bar.evaluate(() => { window.sel = 11; }); await bar.waitForTimeout(1500);
+  assert.strictEqual(await bar.evaluate(() => window.abriu), 1);
+  await bar.click('#b'); await bar.evaluate(() => { window.sel = 13; }); await bar.waitForTimeout(1500);
+  assert.strictEqual(await bar.evaluate(() => window.abriu), 1, 'pausada não abre');
   // a caixa dentro da relação
   const cx = await b.newPage({ viewport: { width: 1000, height: 600 }, deviceScaleFactor: 1.5 });
   cx.on('pageerror', e => erros.push(e.message));
