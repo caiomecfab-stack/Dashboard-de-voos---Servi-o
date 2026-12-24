@@ -11,6 +11,7 @@ main{padding:14px 20px}#q{width:100%;border:3px solid #c5cede;border-radius:10px
 .tres{display:flex;gap:16px}.tres label{flex:1;font-size:15px;font-weight:bold;color:#5b6b88}
 .tres input{display:block;width:100%;margin-top:6px;border:3px solid #c5cede;border-radius:10px;height:90px;font-size:52px;font-weight:bold;text-align:center;color:#0b2a52}
 input:focus{outline:none;border-color:#1a73e8!important;box-shadow:0 0 0 5px #cfe0fb}
+#semp{display:block;width:100%;margin-top:10px;background:#fff;color:#b3261e;border:3px solid #b3261e;border-radius:10px;font-size:19px;font-weight:bold;padding:11px}
 #ok{display:block;width:100%;margin-top:20px;background:#137333;color:#fff;border:0;border-radius:12px;font-size:29px;font-weight:bold;padding:20px}
 .outros{display:flex;gap:12px;margin-top:12px}.outros button{flex:1;border:2px solid #c5cede;background:#fff;border-radius:8px;font-size:19px;font-weight:bold;padding:12px}
 button:disabled{opacity:.5}
@@ -24,12 +25,13 @@ button:disabled{opacity:.5}
 <div id="nome"></div><div id="dados"></div>
 <div class="tres"><label>PESO DO PASSAGEIRO (kg)<input name="kg" inputmode="numeric"></label><label>PESO DA BAGAGEM (kg)<input name="bag" inputmode="numeric"></label><label>Nº BAGAGEM<input name="vol" inputmode="numeric"></label></div>
 <button id="ok">✔ PRESENTE — salvar e chamar o próximo (Enter)</button>
+<button type="button" id="semp" hidden>Marcar presente SEM o peso do passageiro</button>
 <div class="outros"><button type="button" data-v="FALTOU">Faltou</button><button type="button" data-v="VOLTAR A FILA">Voltar à fila</button><button type="button" data-v="CANCELAR">Cancelar embarque</button><button type="button" id="volta">Voltar sem salvar (Esc)</button></div>
 </form>
 </main>
 <script>
 var EU = Math.random().toString(36).slice(2) + Date.now();
-var D = null, E = null, achados = [], sel = 0, pendentes = 0, renova = null;
+var D = null, E = null, escolheu = false, achados = [], sel = 0, pendentes = 0, renova = null;
 var ROTULO = { 'PRESENTE': 'PRESENTE', 'FALTOU': 'FALTOU', 'VOLTAR A FILA': 'VOLTA À FILA', 'CANCELAR': 'CANCELADO' };
 function el(i) { return document.getElementById(i); }
 function esc(t) { return String(t).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
@@ -58,13 +60,14 @@ function listar() {
     return termos.every(function (t) { return n.indexOf(t) >= 0; });
   });
   sel = 0;
+  escolheu = false;
   pintar();
 }
 function pintar() {
   var de = Math.max(0, sel - 5);
   el('lista').innerHTML = achados.slice(de, de + 6).map(function (p, i) {
     return '<div data-i="' + (de + i) + '"' + (de + i === sel ? ' class="on"' : '') + '><span>' + esc(p.nome) + '</span><small>' +
-      esc(p.dest) + ' · ' + (p.uso ? 'EM USO' : esc(p.sit === '-' ? 'aguardando' : p.sit)) + '</small></div>';
+      esc(p.dest) + ' · ' + esc(p.sit === '-' ? 'aguardando' : p.sit) + (p.uso ? ' · aberto em outra tela' : '') + '</small></div>';
   }).join('') || (D.pax.length ? (el('q').value ? '<div>Nenhum nome encontrado</div>' : '<div>Ninguém aguardando</div>') : '<div>A relação está vazia</div>');
 }
 function abrir(p) {
@@ -81,14 +84,19 @@ function abrir(p) {
   f.kg.focus();
   f.kg.select();
   var meu = E;
-  chama('PV_segurar', ['', p.lin, EU], function (livre) {
-    if (E !== meu || livre) return;
-    travar(true);
-    aviso('Este passageiro está EM USO por outra pessoa.', true);
-  });
+  el('semp').hidden = true;
+  travar(true);
+  chama('PV_segurar', ['', p.lin, EU, true], function (livre) {
+    if (E !== meu) return chama('PV_soltar', ['', p.lin, EU]);
+    travar(false);
+    if (!livre) aviso('Atenção: este passageiro foi aberto em outra tela há pouco. Confira antes de salvar.', true);
+  }, function (e) { if (E === meu) travar(false); aviso('Erro: ' + e.message, true); });
   renova = setInterval(function () { chama('PV_segurar', ['', p.lin, EU]); }, 30000);
 }
-function travar(v) { el('ok').disabled = v; [].forEach.call(document.querySelectorAll('[data-v]'), function (b) { b.disabled = v; }); }
+function travar(v) {
+  [el('ok'), el('semp')].concat([].slice.call(document.querySelectorAll('[data-v]'))).forEach(function (b) { b.disabled = v; });
+  if (!v && E && E.fila) { var x = E.fila; E.fila = null; salvar(x[0], x[1]); }
+}
 function voltar() {
   clearInterval(renova);
   E = null;
@@ -99,8 +107,10 @@ function voltar() {
   el('q').focus();
 }
 // salva em segundo plano: a busca volta na hora para o próximo
-function salvar(sit) {
-  if (!E || el('ok').disabled) return;
+function salvar(sit, semPeso) {
+  if (!E) return;
+  // ainda confirmando a linha: guarda o Enter e salva assim que liberar
+  if (el('ok').disabled) { E.fila = [sit, semPeso]; return; }
   var p = E.p, f = el('fm').elements, d = {}, ruim = false;
   ['kg', 'bag', 'vol'].forEach(function (k) {
     var v = f[k].value.trim();
@@ -108,6 +118,11 @@ function salvar(sit) {
     if (v !== E.ini[k]) d[k] = v;
   });
   if (ruim) return aviso('Peso e bagagem: use só número inteiro.', true);
+  if (sit === 'PRESENTE' && !semPeso && !(Number(f.kg.value) > 0)) {
+    el('semp').hidden = false;
+    f.kg.focus();
+    return aviso('Falta o peso do passageiro. Digite o peso e aperte Enter.', true);
+  }
   if (!D.semSit && sit !== p.sit) d.sit = sit;
   var solta = function () { chama('PV_soltar', ['', p.lin, EU]); };
   voltar();
@@ -125,12 +140,14 @@ function salvar(sit) {
 }
 el('q').oninput = listar;
 el('q').onkeydown = function (e) {
-  if (e.key === 'Enter') { e.preventDefault(); abrir(achados[sel]); }
-  if (e.key === 'ArrowDown') { e.preventDefault(); sel = Math.max(0, Math.min(achados.length - 1, sel + 1)); pintar(); }
-  if (e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(0, sel - 1); pintar(); }
+  // busca vazia: Enter não abre ninguém (só se escolher com as setas)
+  if (e.key === 'Enter') { e.preventDefault(); if (el('q').value.trim() || escolheu) abrir(achados[sel]); }
+  if (e.key === 'ArrowDown') { e.preventDefault(); escolheu = true; sel = Math.max(0, Math.min(achados.length - 1, sel + 1)); pintar(); }
+  if (e.key === 'ArrowUp') { e.preventDefault(); escolheu = true; sel = Math.max(0, sel - 1); pintar(); }
   if (e.key === 'Escape') fechar();
 };
 el('lista').onclick = function (e) { var d = e.target.closest('[data-i]'); if (d) abrir(achados[d.getAttribute('data-i')]); };
+el('semp').onclick = function () { salvar('PRESENTE', true); };
 el('fm').onsubmit = function (e) { e.preventDefault(); salvar('PRESENTE'); };
 el('fm').onkeydown = function (e) {
   if (e.key === 'Escape') { sair(); }

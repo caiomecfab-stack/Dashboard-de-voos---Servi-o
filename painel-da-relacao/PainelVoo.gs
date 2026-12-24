@@ -199,15 +199,18 @@ function PV_selecionado() {
 // ======================= EDIÇÃO =======================
 function PV_chave_(ss, lin) { return 'PVUSO_' + ss.getId() + '_' + lin; }
 
-/** Marca o passageiro como EM USO por 90 s (a tela renova). false = outra pessoa está com ele. */
-function PV_segurar(id, lin, eu) {
+/**
+ * Marca o passageiro como EM USO por 90 s (a tela renova). false = outra tela está com ele.
+ * assumir = true: fica com ele mesmo assim (quem abre por último salva), para uma tela fechada nunca travar ninguém.
+ */
+function PV_segurar(id, lin, eu, assumir) {
   const trava = LockService.getScriptLock();
   trava.waitLock(10000);
   try {
     const ss = PV_abrirRelacao_(id).ss, c = CacheService.getScriptCache(), k = PV_chave_(ss, lin), dono = c.get(k);
-    if (dono && dono !== eu) return false;
-    c.put(k, eu, 90);
-    return true;
+    const outro = !!dono && dono !== eu;
+    if (!outro || assumir) c.put(k, eu, 90);
+    return !outro;
   } finally { trava.releaseLock(); }
 }
 

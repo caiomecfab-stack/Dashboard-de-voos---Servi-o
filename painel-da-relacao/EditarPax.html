@@ -23,14 +23,13 @@ const fechar=()=>{if(!E)return google.script.host.close();clearInterval(renova);
 function marca(v){$('#fm').elements.sit.value=v;document.querySelectorAll('#sits button').forEach(b=>b.classList.toggle('on',b.dataset.v===v))}
 $('#sits').onclick=e=>{const b=e.target.closest('[data-v]');if(b)marca(b.dataset.v)};
 ocupado(true);
-chama('PV_selecionado',[],r=>chama('PV_segurar',['',r.lin,EU],livre=>{
- if(!livre){$('#eh').textContent=r.antes.nome;$('#er').textContent='Este passageiro está EM USO por outra pessoa.';return ocupado(false)}
+chama('PV_selecionado',[],r=>chama('PV_segurar',['',r.lin,EU,true],livre=>{
  E=r;const f=$('#fm').elements,a=r.antes,novo=!a.nome;
  ['nome','cpf','dest','pri','resp','mot'].forEach(k=>f[k].value=a[k]);['kg','bag','vol'].forEach(k=>f[k].value=a[k]===''?'':Math.round(num(a[k])));
  marca(a.sit);E.ini={};['kg','bag','vol','sit'].forEach(k=>E.ini[k]=f[k].value);
  Object.keys(r.opcoes).forEach(k=>$('#l-'+k).innerHTML=r.opcoes[k].map(v=>`<option value="${esc(v)}">`).join(''));
  $('#eh').textContent=novo?'Novo passageiro · linha '+r.lin:a.nome;
- $('#er').textContent=r.semSit?'Esta relação não tem a coluna SITUAÇÃO.':'';
+ $('#er').textContent=(livre?'':'Atenção: aberto em outra tela há pouco. Confira antes de salvar. ')+(r.semSit?'Esta relação não tem a coluna SITUAÇÃO.':'');
  ocupado(false);$('#exc').hidden=novo;f.nome.focus();
  renova=setInterval(()=>chama('PV_segurar',['',E.lin,EU],()=>{}),30000)}));
 const resposta=r=>{if(!r.ok){ocupado(false);$('#er').textContent=r.motivo;return}fechar()};
