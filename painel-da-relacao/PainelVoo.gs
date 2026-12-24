@@ -1,7 +1,7 @@
 /**
  * PAINEL DO VOO — mostra a relação aberta no layout de painel. SOMENTE LEITURA:
  * este arquivo não escreve nada na planilha.
- * Vai no script da própria relação (Extensões > Apps Script), junto do PainelVoo.html.
+ * Vai no script da própria relação (Extensões > Apps Script), junto do Painel.html.
  * Os nomes começam com PV_ para não bater com os códigos que já existem.
  */
 /** Rodar UMA vez nesta planilha: cria o menu "Painel do voo" ao lado dos que já existem. */
@@ -17,7 +17,7 @@ function PV_menu() {
 }
 
 function PV_abrir() {
-  const html = HtmlService.createHtmlOutputFromFile('PainelVoo').setWidth(1600).setHeight(900);
+  const html = HtmlService.createHtmlOutputFromFile('Painel').setWidth(1600).setHeight(900);
   SpreadsheetApp.getUi().showModelessDialog(html, 'Painel do voo (somente consulta)');
 }
 

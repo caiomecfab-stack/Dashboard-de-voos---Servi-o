@@ -23,7 +23,7 @@ assert.ok(!/setValue|setValues|clearContent|insertRow|deleteRow|setBackground|ap
   const b = await chromium.launch(), pg = await b.newPage({ viewport: { width: 1600, height: 820 }, deviceScaleFactor: 1.5 }), erros = [];
   pg.on('pageerror', e => erros.push(e.message)); pg.on('dialog', x => { erros.push('alert'); x.dismiss(); });
   await pg.addInitScript(dados => { window.google = { script: { run: { withSuccessHandler(f) { this.f = f; return this; }, withFailureHandler() { return this; }, PV_ler() { setTimeout(() => this.f(dados), 10); } } } }; }, d);
-  await pg.goto('file://' + D + 'PainelVoo.html'); await pg.waitForSelector('.t tbody tr');
+  await pg.goto('file://' + D + 'Painel.html'); await pg.waitForSelector('.t tbody tr');
   const n = () => pg.$$eval('.t tbody tr', x => x.length);
   assert.ok((await pg.textContent('#tot')).includes('PESO DE PAX131'));
   assert.deepStrictEqual(await pg.$$eval('.t3d b', x => x.filter(e => e.scrollWidth > e.parentElement.clientWidth - 8).length), 0);
