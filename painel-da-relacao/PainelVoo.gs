@@ -14,6 +14,10 @@ function doGet() {
 /** Endereço do painel, para abrir um voo em outra aba. */
 function PV_url() { return ScriptApp.getService().getUrl(); }
 
+/** Voos que o balcão escolheu atender (guardados na conta de quem usa o painel). */
+function PV_escolhidos() { return JSON.parse(PropertiesService.getUserProperties().getProperty('PV_VOOS') || '[]'); }
+function PV_escolher(ids) { PropertiesService.getUserProperties().setProperty('PV_VOOS', JSON.stringify((ids || []).slice(0, 30).map(String))); }
+
 /** Relações "RELA ... dd.mm.aa" de hoje em diante. Dentro de uma planilha devolve null (usa a aberta). */
 function PV_listar() {
   if (SpreadsheetApp.getActiveSpreadsheet()) return null;
@@ -98,7 +102,7 @@ function PV_ler(id, eu) {
   const uso = pax.length ? CacheService.getScriptCache().getAll(pax.map(p => PV_chave_(ss, p.lin))) : {};
   pax.forEach(p => { const dono = uso[PV_chave_(ss, p.lin)]; p.uso = !!dono && dono !== eu; });
   return {
-    titulo: ss.getName(), modelo: aoLado(/^MODELO ?:/), rota: aoLado(/^ROTA ?:/), data: aoLado(/^DATA DO VOO/),
+    titulo: ss.getName(), url: ss.getUrl(), modelo: aoLado(/^MODELO ?:/), rota: aoLado(/^ROTA ?:/), data: aoLado(/^DATA DO VOO/),
     semSit: C.sit < 0, chamada: aoLado(/^CHAMADA ?:/), decolagem: aoLado(/^DECOLAGEM ?:/), pax: pax,
     lido: Utilities.formatDate(new Date(), ss.getSpreadsheetTimeZone(), 'HH:mm:ss')
   };

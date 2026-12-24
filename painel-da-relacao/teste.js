@@ -19,7 +19,7 @@ const sheet = { getMaxRows: () => 700, getMaxColumns: () => 26, getLastRow: () =
 const cache = {};
 const CacheService = { getScriptCache: () => ({ get: k => cache[k] || null, put: (k, v) => { cache[k] = v; }, remove: k => { delete cache[k]; }, getAll: ks => Object.fromEntries(ks.filter(k => cache[k]).map(k => [k, cache[k]])) }) };
 const LockService = { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) };
-const ss = { getId: () => 'REL', getActiveSheet: () => sheet, getSheets: () => [sheet], getName: () => 'RELA TESTE', getSpreadsheetTimeZone: () => 'America/Sao_Paulo' };
+const ss = { getId: () => 'REL', getUrl: () => 'https://exemplo/planilha', getActiveSheet: () => sheet, getSheets: () => [sheet], getName: () => 'RELA TESTE', getSpreadsheetTimeZone: () => 'America/Sao_Paulo' };
 const api = new Function('SpreadsheetApp', 'Utilities', 'HtmlService', 'CacheService', 'LockService', fs.readFileSync(D + 'PainelVoo.gs', 'utf8') + ';return{PV_ler,PV_segurar,PV_soltar,PV_salvar,PV_excluir}')({ getActiveSpreadsheet: () => ss, flush() {} }, { formatDate: () => '10:00:00' }, {}, CacheService, LockService);
 const d = api.PV_ler();
 // lista de relações (App da Web): só "RELA ... dd.mm.aa" de hoje em diante, em ordem
@@ -61,10 +61,18 @@ original.forEach((l, i) => { L[i] = l; });
 (async () => {
   const b = await chromium.launch(), pg = await b.newPage({ viewport: { width: 1600, height: 820 }, deviceScaleFactor: 1.5 }), erros = [];
   pg.on('pageerror', e => erros.push(e.message)); pg.on('dialog', x => { erros.push('alert'); x.dismiss(); });
-  await pg.addInitScript(dados => { window.google = { script: { run: { withSuccessHandler(f) { this.f = f; return this; }, withFailureHandler() { return this; }, PV_url() { const f = this.f; setTimeout(() => f('https://exemplo/exec'), 10); }, PV_listar() { const f = this.f; setTimeout(() => f([{ id: 'a', nome: 'RELA C-99 BR-GR 26.12.26 AS 08H00' }, { id: 'b', nome: 'RELA C-97 BR-GL 28.12.26' }]), 10); }, PV_ler() { const f = this.f; setTimeout(() => f(JSON.parse(JSON.stringify(dados))), 10); }, PV_segurar() { const f = this.f; setTimeout(() => f(true), 10); }, PV_soltar() { const f = this.f; setTimeout(() => f(), 10); }, PV_salvar(...x) { window.gravou = x; const f = this.f; setTimeout(() => f({ ok: true }), 10); }, PV_excluir(...x) { window.apagou = x; const f = this.f; setTimeout(() => f({ ok: true }), 10); } } } }; }, d);
-  await pg.goto('file://' + D + 'Painel.html'); await pg.waitForSelector('.t tbody tr');
+  await pg.addInitScript(dados => { window.google = { script: { run: { withSuccessHandler(f) { this.f = f; return this; }, withFailureHandler() { return this; }, PV_escolhidos() { const f = this.f; setTimeout(() => f([]), 10); }, PV_escolher(x) { window.escolheu = x; }, PV_url() { const f = this.f; setTimeout(() => f('https://exemplo/exec'), 10); }, PV_listar() { const f = this.f; setTimeout(() => f([{ id: 'a', nome: 'RELA C-99 BR-GR 26.12.26 AS 08H00' }, { id: 'b', nome: 'RELA C-97 BR-GL 28.12.26' }]), 10); }, PV_ler() { const f = this.f; setTimeout(() => f(JSON.parse(JSON.stringify(dados))), 10); }, PV_segurar() { const f = this.f; setTimeout(() => f(true), 10); }, PV_soltar() { const f = this.f; setTimeout(() => f(), 10); }, PV_salvar(...x) { window.gravou = x; const f = this.f; setTimeout(() => f({ ok: true }), 10); }, PV_excluir(...x) { window.apagou = x; const f = this.f; setTimeout(() => f({ ok: true }), 10); } } } }; }, d);
+  await pg.goto('file://' + D + 'Painel.html'); await pg.waitForSelector('#esc', { state: 'visible' });
+  await pg.click('#okv'); assert.ok(await pg.isVisible('#esc'), 'sem voo marcado não fecha');
+  for (const c of await pg.$$('#lv input')) await c.check();
+  await pg.click('#okv'); await pg.waitForSelector('.t tbody tr');
+  assert.deepStrictEqual(await pg.evaluate(() => window.escolheu), ['a', 'b']);
+  assert.strictEqual(await pg.$$eval('#voos button', x => x.length), 2);
+  assert.strictEqual(await pg.getAttribute('#imp', 'href'), 'https://exemplo/planilha');
+  // posto e nomes começam todos na mesma margem, com ou sem posto
+  assert.strictEqual(new Set(await pg.$$eval('.nm', x => x.map(td => { const r = document.createRange(); r.selectNodeContents(td); return Math.round(r.getClientRects()[0].left); }))).size, 1);
   const n = () => pg.$$eval('.t tbody tr', x => x.length);
-  assert.ok((await pg.textContent('#tot')).includes('131passageiros+18bagagem=149TOTAL'));
+  assert.ok((await pg.textContent('#tot')).includes('TOTAL DE PESO149kg'));
   assert.strictEqual(await pg.evaluate(() => document.documentElement.scrollWidth <= 1600), true);
   assert.ok(!/\d[.,]\d+ ?kg/.test(await pg.textContent('body > .pn')), 'peso é sempre inteiro');
   if (process.argv[2]) await pg.screenshot({ path: process.argv[2] });
