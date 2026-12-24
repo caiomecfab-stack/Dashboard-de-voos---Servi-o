@@ -194,6 +194,8 @@ function enviarInscricao(d){
     else{linha=pos+2;r.insertRowBefore(linha)}
     escreverLinha_(r,linha,nova);
     r.getRange(linha,1).insertCheckboxes();
+    // caixa EMBARCAR (coluna W), quando instalada pelo projeto do painel: a linha nova nasce desmarcada
+    if(r.getMaxColumns()>=23&&r.getRange(1,23).getValue()==='EMBARCAR')r.getRange(linha,23).insertCheckboxes().setValue(false);
     numerar_(r);
     SpreadsheetApp.flush();
     return{ok:true};
@@ -278,7 +280,7 @@ function reordenarInscricoes(){
       const k=chave_(l);return[k[3],k[4]];
     }));
     // colunas: K=11 DECOLAGEM, J=10 AERONAVE, E=5 PRIORIDADE, Q=17 GRUPO, R=18 ANTIGUIDADE, S=19 DATA/HORA
-    r.getRange(2,1,n,22).sort([11,10,5,17,18,19].map(c=>({column:c,ascending:true})));
+    r.getRange(2,1,n,Math.max(22,r.getLastColumn())).sort([11,10,5,17,18,19].map(c=>({column:c,ascending:true})));   // a largura toda: a caixa EMBARCAR acompanha a linha
     numerar_(r);
     SpreadsheetApp.flush();
     SpreadsheetApp.getActive().toast('Inscrições reordenadas.','Pronto',4);

@@ -8,6 +8,8 @@ function planilha() {                         // aba Respostas em memória: g[li
   const vazia = r => r.every((x, i) => i === 0 || x === '');
   const sh = {
     g,
+    getMaxColumns: () => 26,
+    getLastColumn: () => g[0][22] ? 23 : 22,
     getLastRow() { let n = g.length; while (n > 1 && vazia(g[n - 1])) n--; return n; },
     insertRowBefore(l) { g.splice(l - 1, 0, nova()); },
     deleteRow(l) { g.splice(l - 1, 1); },
@@ -130,6 +132,14 @@ teste('Responsável: posto + nome e sobrenome passa; nome longo demais é recusa
     const r = tentar(resp); assert.ok(r.ok, resp + ': ' + r.msg);
   }
   for (const resp of ['MARIA APARECIDA DA SILVA', 'CAP JOÃO CARLOS SILVA', 'CAP', 'DA SILVA SOUZA LIMA']) assert.ok(!tentar(resp).ok, 'aceitou ' + resp);
+});
+
+teste('Com a coluna EMBARCAR: linha nova nasce desmarcada e a caixa acompanha a pessoa ao reordenar', () => {
+  const s = sistema(); s.sh.g[0][22] = 'EMBARCAR';
+  inscrever(s, 'CABO', mil('EB', 'CB')); inscrever(s, 'CORONEL', mil('EB', 'CEL'));
+  assert.deepStrictEqual(linhas(s).map(r => r[22]), [false, false]);
+  linhas(s)[1][22] = true; linhas(s)[1][4] = 4; s.api.reordenarInscricoes();
+  assert.deepStrictEqual(linhas(s).map(r => [r[1].split(' ')[0], r[22]]), [['CABO', true], ['CORONEL', false]]);
 });
 
 // Carga: 40 rodadas de 80 inscrições sorteadas. Confere a regra em cada par de linhas vizinhas.
