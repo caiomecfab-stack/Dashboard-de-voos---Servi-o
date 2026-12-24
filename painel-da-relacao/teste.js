@@ -6,7 +6,7 @@ const p = (r, c, v) => { L[r][c] = v; };
 p(3, 2, 'MODELO:  '); p(3, 3, 'C - 97'); p(3, 10, 'DATA DO VOO:'); p(3, 11, '26 12 2026'); p(4, 10, 'CHAMADA:'); p(4, 11, '06:00'); p(5, 5, '   ROTA:'); p(5, 6, 'SBBR- SBGR'); p(5, 10, 'DECOLAGEM:'); p(5, 11, '08:00');
 [[0, 'N°'], [2, 'NOME DO PASSAGEIRO'], [5, 'CPF:'], [6, 'DEST'], [7, 'PRIORIDADE'], [8, 'PESO'], [10, 'N°\nBAGAGEM'], [11, 'RESPONSAVEL PELA INSCRIÇÃO'], [12, 'MOTIVO']].forEach(([c, v]) => p(7, c, v));
 p(8, 8, 'PAX'); p(8, 9, 'BAG'); p(8, 14, 'SITUAÇÃO');
-[['CB JOSE TESTE', 'SBGR', '10', '70', '8', '1', 'PRESENTE'], ['TC ANA TESTE', 'SBGL', '4', '61', '10', '2', 'PRESENTE'], ['<img src=x onerror=alert(1)>', 'SBGR', '2', '80', '', '', '-'], ['RITA TESTE', 'SBGL', '13', '', '', '', 'FALTOU']]
+[['CB JOSE TESTE', 'SBGR', '10', '70', '8', '1', 'PRESENTE'], ['TC ANA TESTE', 'SBGL', '4', '60,5', '10', '2', 'PRESENTE'], ['<img src=x onerror=alert(1)>', 'SBGR', '2', '80', '', '', '-'], ['RITA TESTE', 'SBGL', '13', '', '', '', 'FALTOU']]
   .forEach((x, i) => { const r = 10 + i; p(r, 2, x[0]); p(r, 6, x[1]); p(r, 7, x[2]); p(r, 8, x[3]); p(r, 9, x[4]); p(r, 10, x[5]); p(r, 14, x[6]); });
 p(20, 0, 'CHEFE DO PCAN:'); p(21, 2, 'DEPOIS DO RODAPÉ');
 let escritas = 0;
@@ -75,5 +75,13 @@ original.forEach((l, i) => { L[i] = l; });
   await pg.addInitScript(() => { window.google.script.url = { getLocation: f => f({ parameter: { id: 'b' } }) }; });
   await pg.reload(); await pg.waitForSelector('.t tbody tr');
   assert.strictEqual(await pg.inputValue('#rel'), 'b', 'o link com ?id abre aquela relação');
+  await pg.waitForSelector('tr[data-lin="12"]'); await pg.click('tr[data-lin="12"]'); await pg.waitForSelector('#ed', { state: 'visible' });
+  if (process.argv[3]) await pg.screenshot({ path: process.argv[3] });
+  await pg.fill('[name=bag]', '15'); await pg.click('#sal'); await pg.waitForSelector('#ed', { state: 'hidden' });
+  assert.deepStrictEqual(await pg.evaluate(() => [window.gravou[1], window.gravou[3].kg, window.gravou[4]]), [12, '60,5', { bag: '15' }], 'só manda o que mudou');
+  await pg.click('tr[data-lin="12"]'); await pg.waitForSelector('#ed', { state: 'visible' });
+  pg.removeAllListeners('dialog'); pg.on('dialog', x => x.accept());
+  await pg.click('#exc'); await pg.waitForSelector('#ed', { state: 'hidden' });
+  assert.strictEqual(await pg.evaluate(() => window.apagou[1]), 12);
   assert.deepStrictEqual(erros, []); await b.close(); console.log('painel da relação: ok');
 })();
