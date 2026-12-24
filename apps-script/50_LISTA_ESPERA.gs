@@ -50,7 +50,13 @@ function LE_instalar() {
   if (!sh) throw new Error('A planilha "' + ss.getName() + '" não tem a aba "' + LE_ABA + '". Confira o link.');
   if (sh.getMaxColumns() < LE_COL) sh.insertColumnsAfter(sh.getMaxColumns(), LE_COL - sh.getMaxColumns());
   const titulo = String(sh.getRange(1, LE_COL).getDisplayValue()).trim();
-  if (titulo && titulo !== LE_TITULO) throw new Error('A coluna W já está em uso ("' + titulo + '"). Nada foi alterado.');
+  if (titulo !== LE_TITULO && sh.getRange(1, 1, 1, sh.getMaxColumns()).getDisplayValues()[0].indexOf(LE_TITULO) >= 0)
+    throw new Error('A coluna EMBARCAR foi movida. Arraste-a de volta para a coluna W e execute de novo.');
+  if (titulo && titulo !== LE_TITULO) {          // coluna sua em W (ex.: OBSERVAÇÕES): ela anda para a direita, com o conteúdo
+    sh.insertColumnBefore(LE_COL);
+    sh.getRange(2, LE_COL, sh.getMaxRows() - 1, 1).clearDataValidations();   // a coluna nova não herda a lista da vizinha
+    console.log('A coluna "' + titulo + '" passou de W para X.');
+  }
   sh.getRange(1, LE_COL).setValue(LE_TITULO).setFontWeight('bold').setBackground('#188038').setFontColor('#ffffff');
   const n = sh.getLastRow() - 1;
   if (n > 0) sh.getRange(2, 2, n, 1).getValues().forEach((l, i) => { if (l[0]) sh.getRange(i + 2, LE_COL).insertCheckboxes(); });

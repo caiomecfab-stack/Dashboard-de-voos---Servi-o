@@ -95,5 +95,14 @@ teste('LE_instalar acha a planilha sozinho; com duas, pede o link; sem nenhuma, 
   s.amb.ctx.DriveApp.searchFiles = lista([s.qr, outra]); erro(/Achei 2/);
   s.amb.ctx.DriveApp.searchFiles = lista([]); erro(/Não achei a planilha/);
 });
+teste('Coluna W ocupada por OBSERVAÇÕES: vai para X com o conteúdo, e EMBARCAR entra em W', () => {
+  const s = montar(5); const l = s.pessoa('JOAO SILVA'); s.sh.getRange(1, 23).setValue('OBSERVAÇÕES'); s.sh.getRange(l, 23).setValue('anotação');
+  s.sh.insertColumnBefore = c => { const W = s.sh.getMaxColumns(); for (let r = 1; r <= s.sh.getLastRow(); r++) for (let k = W; k >= c; k--) { s.sh.set(r, k + 1, s.sh.get(r, k)); s.sh.set(r, k, ''); } };
+  const proto = Object.getPrototypeOf(s.sh.getRange(1, 1)); proto.clearDataValidations = function () { return this; };
+  s.amb.ctx.ScriptApp = { getProjectTriggers: () => [{ getHandlerFunction: () => 'LE_aoEditar', getTriggerSourceId: () => s.qr.getId() }] };
+  s.amb.props.LE_PLANILHA_ID = s.qr.getId(); s.amb.ctx.LE_instalar(); s.amb.ctx.LE_instalar();
+  igual([s.q(1, 23), s.q(1, 24), s.q(l, 24), s.q(1, 25)], ['EMBARCAR', 'OBSERVAÇÕES', 'anotação', '']);
+  s.marcar(l); igual(s.nomes()[0], 'CP JOAO SILVA'); igual(s.q(l, 24), 'anotação');
+});
 console.log('\n' + ok + ' teste(s) ok, ' + falhas + ' falha(s).');
 process.exit(falhas ? 1 : 0);
