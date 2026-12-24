@@ -49,12 +49,13 @@ body.azul .l1 .cx b,body.azul .voo3 h1{color:#fff}body.azul .l1 small,body.azul 
 
 body{min-width:1540px}.t tbody tr{cursor:default}.loc{flex-wrap:nowrap;overflow-x:auto}.av{padding:8px 20px;font-weight:700;color:#56647c;display:flex;gap:14px;align-items:center}.av button{border:1px solid #9dbcec;background:#fff;color:#2b5fb0;border-radius:8px;padding:6px 14px;font-weight:800}
 .t3d{padding:0 6px;min-width:0}.t3d b{font-size:29px}
+#rel{font:700 15px inherit;font-family:inherit;padding:0 12px;border:1px solid #9dbcec;border-radius:10px;color:#14305a;background:#fff;max-width:430px;height:40px}
 </style></head><body class="azul">
 <div class="pn"><div class="l1">
 <div class="cx voo3"><small>RELAÇÃO DE PASSAGEIROS · PIONEIROS DO CAN</small><h1 id="modelo">…</h1><p id="rota"></p></div>
 <div class="cx hora"><div><small>DATA</small><b id="data">…</b></div><div><small>CHAMADA</small><b id="cham">…</b></div><div><small>DECOLAGEM</small><b id="dec">…</b></div></div>
 <div class="tots" id="tot"></div></div><div class="loc" id="loc"></div></div>
-<div class="bar"><input id="q" placeholder="🔍 Nome ou CPF"><div class="seg" id="seg"></div></div>
+<div class="bar"><select id="rel" hidden></select><input id="q" placeholder="🔍 Nome ou CPF"><div class="seg" id="seg"></div></div>
 <div class="av"><button id="at">↻ Atualizar</button><span id="st">Lendo a relação…</span></div>
 <div class="w"><table class="t" id="tb"></table></div><div id="mn"></div>
 <script>
@@ -77,8 +78,8 @@ function tela(){if(!D)return;const pr=pres(P),L=lista(),lp=pres(L);
  $('#loc').innerHTML=[[null,'TODAS AS LOCALIDADES',P]].concat(ds.map(d=>[d,local(d),P.filter(p=>p.dest===d)])).map(([d,n,G])=>{const g=pres(G);return `<button class="cx lc3 ${(d===null?!F.dest.size:F.dest.has(d))?'on':''}" ${d===null?'data-todas':`data-loc="${esc(d)}"`}><span class="num">${G.length}</span><span class="nm3">${esc(n)}</span>${[['PRESENTES',g.length],['AGUARDANDO',G.filter(p=>p.sit==='-').length],['PESO',soma(g,'kg')+soma(g,'bag')+' kg'],['BAGAGENS',soma(g,'vol')]].map(x=>`<span class="m"><small>${x[0]}</small><b>${x[1]}</b></span>`).join('')}</button>`}).join('');
  $('#seg').innerHTML=[['','Todos'],['PRESENTE','Presentes'],['-','Aguardando'],['FALTOU','Faltou'],['VOLTAR A FILA','Voltar à fila']].map(([v,n])=>`<button data-s1="${v}" class="${(v?F.sit.has(v):!F.sit.size)?'on':''}">${n} ${v?P.filter(p=>p.sit===v).length:P.length}</button>`).join('');
  $('#tb').innerHTML=`<colgroup>${COLS.map(c=>`<col${c[1]?` style="width:${c[1]}px"`:''}>`).join('')}</colgroup><thead><tr>${COLS.map(c=>`<th class="${c[2]} ${c[3]&&F[c[3]].size?'f':''}"${c[3]?` data-h="${c[3]}"`:''}>${c[0]}${c[3]?' ▾':''}</th>`).join('')}</tr></thead><tbody>${L.map((p,i)=>{const po=posto(p.nome),nm=po?p.nome.slice(po.length).trim():p.nome;return `<tr><td class="c">${i+1}</td><td class="nm"><span class="po">${po}</span>${esc(nm)}</td><td class="c">${esc(p.cpf)}</td><td class="c"><b>${esc(p.dest)}</b></td><td class="c"><b>${esc(p.pri)}</b></td><td class="n">${esc(p.kg)}</td><td class="n">${esc(p.bag)}</td><td class="c">${esc(p.vol)}</td><td>${esc(p.resp)}</td><td>${esc(p.mot)}</td><td class="c"><span class="s ${COR[p.sit]||'vf'}">${esc(rot(p.sit))}</span></td></tr>`}).join('')}</tbody><tfoot><tr><td></td><td colspan="4">SOMA DOS PRESENTES NA TELA: ${lp.length}</td><td class="n">${soma(lp,'kg')}</td><td class="n">${soma(lp,'bag')}</td><td class="c">${soma(lp,'vol')}</td><td colspan="3">TOTAL: ${soma(lp,'kg')+soma(lp,'bag')} kg</td></tr></tfoot>`}
-let lendo=false;
-function ler(){if(lendo)return;lendo=true;google.script.run.withSuccessHandler(d=>{lendo=false;D=d;P=d.pax;P.forEach(p=>{p.kg=inteiro(p.kg);p.bag=inteiro(p.bag)});$('#st').textContent='Atualizado às '+d.lido+' · somente consulta: para mudar algo, use a planilha';tela()}).withFailureHandler(e=>{lendo=false;$('#st').textContent='Não consegui ler a relação: '+e.message}).PV_ler()}
+let lendo=false,ID='';
+function ler(){if(lendo)return;lendo=true;const pedido=ID;google.script.run.withSuccessHandler(d=>{lendo=false;if(pedido!==ID)return ler();D=d;P=d.pax;P.forEach(p=>{p.kg=inteiro(p.kg);p.bag=inteiro(p.bag)});$('#st').textContent='Atualizado às '+d.lido+' · somente consulta: para mudar algo, use a planilha';tela()}).withFailureHandler(e=>{lendo=false;$('#st').textContent='Não consegui ler a relação: '+e.message}).PV_ler(ID)}
 document.addEventListener('click',e=>{const t=e.target,mn=$('#mn'),h=t.closest('[data-h]');
  if(h){const k=h.dataset.h;mn.innerHTML=[...new Set(P.map(p=>p[k]))].sort((a,b)=>a.localeCompare(b,'pt',{numeric:true})).map(v=>`<label><input type="checkbox" data-k="${k}" data-v="${esc(v)}" ${F[k].has(v)?'checked':''}> ${esc(rot(v)||'(vazio)')} (${P.filter(p=>p[k]===v).length})</label>`).join('');const r=h.getBoundingClientRect();mn.style.display='block';mn.style.left=Math.min(r.left,innerWidth-mn.offsetWidth-10)+scrollX+'px';mn.style.top=r.bottom+scrollY+'px';return}
  if(!t.closest('#mn'))mn.style.display='none';
@@ -89,5 +90,10 @@ document.addEventListener('click',e=>{const t=e.target,mn=$('#mn'),h=t.closest('
 document.addEventListener('change',e=>{const t=e.target;if(t.dataset.k){F[t.dataset.k][t.checked?'add':'delete'](t.dataset.v);tela()}});
 $('#q').oninput=tela;
 const caber=()=>document.body.style.zoom=Math.min(1,Math.max(.6,window.innerWidth/1560));window.onresize=caber;caber();
-ler();setInterval(ler,30000);
+function comecar(){google.script.run.withSuccessHandler(L=>{const s=$('#rel');
+ if(L){if(!L.length){$('#st').textContent='Nenhuma relação de hoje em diante foi encontrada.';return}
+  s.innerHTML=L.map(r=>`<option value="${esc(r.id)}">${esc(r.nome)}</option>`).join('');s.hidden=false;ID=L[0].id;
+  s.onchange=()=>{ID=s.value;Object.values(F).forEach(f=>f.clear());$('#q').value='';D=null;P=[];['#tot','#loc','#tb','#seg'].forEach(x=>$(x).innerHTML='');['#modelo','#data','#cham','#dec'].forEach(x=>$(x).textContent='…');$('#rota').textContent='';$('#st').textContent='Lendo a relação…';ler()}}
+ ler();setInterval(ler,30000)}).withFailureHandler(e=>{$('#st').textContent='Não consegui listar as relações: '+e.message}).PV_listar()}
+comecar();
 </script></body></html>

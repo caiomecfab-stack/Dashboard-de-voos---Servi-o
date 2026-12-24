@@ -16,13 +16,21 @@ const sheet = new Proxy({ getMaxRows: () => 700, getMaxColumns: () => 26, getLas
 const ss = { getActiveSheet: () => sheet, getSheets: () => [sheet], getName: () => 'RELA TESTE', getSpreadsheetTimeZone: () => 'America/Sao_Paulo' };
 const api = new Function('SpreadsheetApp', 'Utilities', 'HtmlService', fs.readFileSync(D + 'PainelVoo.gs', 'utf8') + ';return{PV_ler}')({ getActiveSpreadsheet: () => ss }, { formatDate: () => '10:00:00' }, {});
 const d = api.PV_ler();
+// lista de relações (App da Web): só "RELA ... dd.mm.aa" de hoje em diante, em ordem
+const nomes = ['RELA C-99 BR-GR 26.12.26 AS 08H00', 'RELA C-97 BR-GL 24.12.26', 'RELA C-97 BR-GL 23.12.26', 'RELA C-95 BR-AN 02.01.27 AS 07H30', 'Cópia de RELA C-99 27.12.26', 'RELATORIO 30.12.26', 'PIA MODELO RELA C-XX 00.00.26'];
+let i = 0;
+const web = new Function('SpreadsheetApp', 'Utilities', 'HtmlService', 'Session', 'DriveApp', fs.readFileSync(D + 'PainelVoo.gs', 'utf8') + ';return{PV_listar,PV_ler}')(
+  { getActiveSpreadsheet: () => null, openById: id => id === 'outro' ? { getName: () => 'Folha de pagamento' } : ss }, { formatDate: () => '20261224' }, {}, { getScriptTimeZone: () => 'America/Sao_Paulo' },
+  { searchFiles: () => ({ hasNext: () => i < nomes.length, next: () => { const n = nomes[i++]; return { getName: () => n, getId: () => 'id' + i }; } }) });
+assert.deepStrictEqual(web.PV_listar().map(r => r.nome), [nomes[1], nomes[0], nomes[3]]);
+assert.throws(() => web.PV_ler('outro'));
 assert.deepStrictEqual([d.modelo, d.rota, d.data, d.chamada, d.decolagem, d.pax.length], ['C - 97', 'SBBR- SBGR', '26 12 2026', '06:00', '08:00', 4]);
 assert.strictEqual(escritas, 0);
 assert.ok(!/setValue|setValues|clearContent|insertRow|deleteRow|setBackground|appendRow/.test(fs.readFileSync(D + 'PainelVoo.gs', 'utf8')), 'o painel não pode escrever');
 (async () => {
   const b = await chromium.launch(), pg = await b.newPage({ viewport: { width: 1600, height: 820 }, deviceScaleFactor: 1.5 }), erros = [];
   pg.on('pageerror', e => erros.push(e.message)); pg.on('dialog', x => { erros.push('alert'); x.dismiss(); });
-  await pg.addInitScript(dados => { window.google = { script: { run: { withSuccessHandler(f) { this.f = f; return this; }, withFailureHandler() { return this; }, PV_ler() { setTimeout(() => this.f(dados), 10); } } } }; }, d);
+  await pg.addInitScript(dados => { window.google = { script: { run: { withSuccessHandler(f) { this.f = f; return this; }, withFailureHandler() { return this; }, PV_listar() { const f = this.f; setTimeout(() => f([{ id: 'a', nome: 'RELA C-99 BR-GR 26.12.26 AS 08H00' }, { id: 'b', nome: 'RELA C-97 BR-GL 28.12.26' }]), 10); }, PV_ler() { const f = this.f; setTimeout(() => f(JSON.parse(JSON.stringify(dados))), 10); } } } }; }, d);
   await pg.goto('file://' + D + 'Painel.html'); await pg.waitForSelector('.t tbody tr');
   const n = () => pg.$$eval('.t tbody tr', x => x.length);
   assert.ok((await pg.textContent('#tot')).includes('PESO DE PAX131'));
@@ -32,5 +40,6 @@ assert.ok(!/setValue|setValues|clearContent|insertRow|deleteRow|setBackground|ap
   await pg.click('[data-loc=SBGL]'); assert.strictEqual(await n(), 2);
   await pg.click('[data-todas]'); await pg.click('[data-s1=PRESENTE]');
   assert.deepStrictEqual(await pg.$$eval('.po', x => x.map(e => e.textContent)), ['TC', 'CB']);
+  await pg.selectOption('#rel', 'b'); await pg.waitForSelector('.t tbody tr'); assert.strictEqual(await n(), 4);
   assert.deepStrictEqual(erros, []); await b.close(); console.log('painel da relação: ok');
 })();
