@@ -108,6 +108,34 @@ function PV_ler(id, eu) {
   };
 }
 
+// ======================= CAIXA "EDITAR PASSAGEIRO" (dentro da relação) =======================
+/** Menu ou botão da planilha: abre a caixa só com o passageiro da linha selecionada. */
+function PV_editar() {
+  SpreadsheetApp.getUi().showModalDialog(
+    HtmlService.createHtmlOutputFromFile('EditarPax').setWidth(1000).setHeight(600), 'Editar passageiro');
+}
+
+/** Dados da linha selecionada. Linha vazia da lista vem em branco, para incluir alguém. */
+function PV_selecionado() {
+  const R = PV_abrirRelacao_(''), sel = R.ss.getActiveSheet();
+  const lin = sel.getActiveRange().getRow();
+  if (sel.getName() !== R.sh.getName() || lin < 11 || lin > R.fim)
+    throw new Error('Clique primeiro no nome do passageiro (ou em uma linha vazia da lista).');
+  const opcoes = {};
+  ['dest', 'pri', 'resp', 'mot'].forEach(k => {
+    if (R.C[k] < 0) return;
+    let lista = R.v.slice(10, R.fim).map(l => String(l[R.C[k]]).trim());
+    const regra = R.sh.getRange(lin, R.C[k] + 1).getDataValidation();
+    if (regra) {
+      const tipo = String(regra.getCriteriaType()), v = regra.getCriteriaValues();
+      if (tipo === 'VALUE_IN_LIST') lista = v[0].concat(lista);
+      if (tipo === 'VALUE_IN_RANGE') lista = [].concat.apply([], v[0].getDisplayValues()).concat(lista);
+    }
+    opcoes[k] = lista.filter((x, i, a) => x && a.indexOf(x) === i);
+  });
+  return { lin: lin, antes: PV_pax_(R.v[lin - 1], R.C), opcoes: opcoes, semSit: R.C.sit < 0 };
+}
+
 // ======================= EDIÇÃO =======================
 function PV_chave_(ss, lin) { return 'PVUSO_' + ss.getId() + '_' + lin; }
 

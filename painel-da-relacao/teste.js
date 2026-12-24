@@ -20,7 +20,7 @@ const cache = {};
 const CacheService = { getScriptCache: () => ({ get: k => cache[k] || null, put: (k, v) => { cache[k] = v; }, remove: k => { delete cache[k]; }, getAll: ks => Object.fromEntries(ks.filter(k => cache[k]).map(k => [k, cache[k]])) }) };
 const LockService = { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) };
 const ss = { getId: () => 'REL', getUrl: () => 'https://exemplo/planilha', getActiveSheet: () => sheet, getSheets: () => [sheet], getName: () => 'RELA TESTE', getSpreadsheetTimeZone: () => 'America/Sao_Paulo' };
-const api = new Function('SpreadsheetApp', 'Utilities', 'HtmlService', 'CacheService', 'LockService', fs.readFileSync(D + 'PainelVoo.gs', 'utf8') + ';return{PV_ler,PV_segurar,PV_soltar,PV_salvar,PV_excluir}')({ getActiveSpreadsheet: () => ss, flush() {} }, { formatDate: () => '10:00:00' }, {}, CacheService, LockService);
+const api = new Function('SpreadsheetApp', 'Utilities', 'HtmlService', 'CacheService', 'LockService', fs.readFileSync(D + 'PainelVoo.gs', 'utf8') + ';return{PV_selecionado,PV_ler,PV_segurar,PV_soltar,PV_salvar,PV_excluir}')({ getActiveSpreadsheet: () => ss, flush() {} }, { formatDate: () => '10:00:00' }, {}, CacheService, LockService);
 const d = api.PV_ler();
 // lista de relações (App da Web): só "RELA ... dd.mm.aa" de hoje em diante, em ordem
 const nomes = ['RELA C-99 BR-GR 26.12.26 AS 08H00', 'RELA C-97 BR-GL 24.12.26', 'RELA C-97 BR-GL 23.12.26', 'RELA C-95 BR-AN 02.01.27 AS 07H30', 'Cópia de RELA C-99 27.12.26', 'RELATORIO 30.12.26', 'PIA MODELO RELA C-XX 00.00.26'];
@@ -58,6 +58,16 @@ assert.strictEqual(JSON.stringify(L.filter((_, i) => i !== 10)), outras, 'não t
 api.PV_soltar(null, 11, 'A');
 assert.strictEqual(api.PV_segurar(null, 11, 'B'), true);
 original.forEach((l, i) => { L[i] = l; });
+// caixa "Editar passageiro": pega a linha selecionada na planilha
+let linha = 12;
+sheet.getName = () => 'RELA'; sheet.getActiveRange = () => ({ getRow: () => linha });
+const faixa = sheet.getRange;
+sheet.getRange = (...a) => Object.assign(faixa(...a), { getDataValidation: () => a[1] === 7 ? { getCriteriaType: () => 'VALUE_IN_LIST', getCriteriaValues: () => [['SBGR', 'SBCO']] } : null });
+const sel = api.PV_selecionado();
+assert.deepStrictEqual([sel.lin, sel.antes.nome, sel.opcoes.dest], [12, 'TC ANA TESTE', ['SBGR', 'SBCO', 'SBGL']]);
+linha = 16; assert.strictEqual(api.PV_selecionado().antes.nome, '', 'linha vazia: incluir');
+linha = 5; assert.throws(() => api.PV_selecionado(), /Clique primeiro/);
+sheet.getRange = faixa;
 (async () => {
   const b = await chromium.launch(), pg = await b.newPage({ viewport: { width: 1600, height: 820 }, deviceScaleFactor: 1.5 }), erros = [];
   pg.on('pageerror', e => erros.push(e.message)); pg.on('dialog', x => { erros.push('alert'); x.dismiss(); });
@@ -99,5 +109,13 @@ original.forEach((l, i) => { L[i] = l; });
   await pg.click('tr[data-lin="12"]'); await pg.waitForSelector('#ed', { state: 'visible' });
   await pg.click('#exc'); await pg.waitForSelector('#ed', { state: 'hidden' });
   assert.strictEqual(await pg.evaluate(() => window.apagou[1]), 12);
+  // a caixa dentro da relação
+  const cx = await b.newPage({ viewport: { width: 1000, height: 600 }, deviceScaleFactor: 1.5 });
+  cx.on('pageerror', e => erros.push(e.message));
+  await cx.addInitScript(r => { window.google = { script: { host: { close: () => { window.fechou = true; } }, run: { withSuccessHandler(f) { this.f = f; return this; }, withFailureHandler() { return this; }, PV_selecionado() { const f = this.f; setTimeout(() => f(r), 10); }, PV_segurar() { const f = this.f; setTimeout(() => f(true), 10); }, PV_soltar() { const f = this.f; setTimeout(() => f(), 10); }, PV_salvar(...x) { window.gravou = x; const f = this.f; setTimeout(() => f({ ok: true }), 10); } } } }; }, sel);
+  await cx.goto('file://' + D + 'EditarPax.html'); await cx.waitForSelector('#sal:not([disabled])');
+  if (process.argv[4]) await cx.screenshot({ path: process.argv[4] });
+  await cx.click('#sits [data-v=FALTOU]'); await cx.click('#sal'); await cx.waitForFunction(() => window.fechou);
+  assert.deepStrictEqual(await cx.evaluate(() => [window.gravou[0], window.gravou[1], window.gravou[4]]), ['', 12, { sit: 'FALTOU' }]);
   assert.deepStrictEqual(erros, []); await b.close(); console.log('painel da relação: ok');
 })();
