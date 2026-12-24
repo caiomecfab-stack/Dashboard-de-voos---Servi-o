@@ -52,7 +52,7 @@ body{min-width:1540px}.t tbody tr{cursor:pointer}.loc{flex-wrap:nowrap;overflow-
 #rel{font:700 15px inherit;font-family:inherit;padding:0 12px;border:1px solid #9dbcec;border-radius:10px;color:#14305a;background:#fff;max-width:430px;height:40px}
 #ed{position:fixed;inset:0;background:#0b1f3a99;display:none;place-items:center;z-index:50}#ed form{background:#fff;border-radius:18px;padding:22px 26px;width:min(1000px,94vw);max-height:92vh;overflow:auto;box-shadow:0 30px 70px #0007}#ed h2{margin:0 0 14px;color:#14305a}
 #ed .gr{display:grid;grid-template-columns:repeat(6,1fr);gap:12px}#ed label{display:block;font-size:12px;font-weight:800;color:#6a7f9f}#ed input,#ed select{width:100%;box-sizing:border-box;margin-top:4px;padding:10px 12px;font-size:17px;border:1px solid #c5d4ea;border-radius:9px;color:#14305a}
-#ed .s2{grid-column:span 2}#ed .s3{grid-column:span 3}#ed .s4{grid-column:span 4}#ed .bt{display:flex;gap:10px;margin-top:20px;align-items:center}#ed button{border-radius:10px;padding:11px 22px;font-size:15px;font-weight:800;border:1px solid #c5d4ea;background:#fff;color:#14305a;cursor:pointer}#ed button.ok{background:#1d416f;color:#fff;border-color:#1d416f}#ed button.ex{color:#b3261e;border-color:#f0b7b2;margin-right:auto}#ed button:disabled{opacity:.5}#er{color:#b3261e;font-weight:700;margin-top:12px}.s.uso{background:#ece7fb;color:#4f36a8}
+#ed .s2{grid-column:span 2}#ed .s3{grid-column:span 3}#ed .s4{grid-column:span 4}#ed .eb{display:flex;gap:10px;margin-top:20px;align-items:center}#ed button{border-radius:10px;padding:11px 22px;font-size:15px;font-weight:800;border:1px solid #c5d4ea;background:#fff;color:#14305a;cursor:pointer}#ed button.ok{background:#1d416f;color:#fff;border-color:#1d416f}#ed button.ex{color:#b3261e;border-color:#f0b7b2;margin-right:auto}#ed button:disabled{opacity:.5}#er{color:#b3261e;font-weight:700;margin-top:12px}.s.uso{background:#ece7fb;color:#4f36a8}
 </style></head><body class="azul">
 <div class="pn"><div class="l1">
 <div class="cx voo3"><small>RELAÇÃO DE PASSAGEIROS · PIONEIROS DO CAN</small><h1 id="modelo">…</h1><p id="rota"></p></div>
@@ -66,7 +66,7 @@ body{min-width:1540px}.t tbody tr{cursor:pointer}.loc{flex-wrap:nowrap;overflow-
 <label class="s2">DESTINO<input name="dest" list="l-dest"></label><label class="s2">PRIORIDADE<input name="pri" list="l-pri"></label><label class="s2">SITUAÇÃO<select name="sit"></select></label>
 <label class="s2">PESO DO PAX (kg)<input name="kg" type="number" min="0" step="1"></label><label class="s2">PESO DA BAGAGEM (kg)<input name="bag" type="number" min="0" step="1"></label><label class="s2">N° DE BAGAGENS<input name="vol" type="number" min="0" step="1"></label>
 <label class="s3">RESPONSÁVEL PELA INSCRIÇÃO<input name="resp" list="l-resp"></label><label class="s3">MOTIVO<input name="mot" list="l-mot"></label></div>
-<div id="er"></div><div class="bt"><button type="button" class="ex" id="exc">Excluir passageiro</button><button type="button" id="fec">Fechar sem salvar</button><button class="ok" id="sal">Salvar</button></div>
+<div id="er"></div><div class="eb"><button type="button" class="ex" id="exc">Excluir passageiro</button><button type="button" id="fec">Fechar sem salvar</button><button class="ok" id="sal">Salvar</button></div>
 <datalist id="l-dest"></datalist><datalist id="l-pri"></datalist><datalist id="l-resp"></datalist><datalist id="l-mot"></datalist></form></div>
 <script>
 const $=s=>document.querySelector(s),esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
