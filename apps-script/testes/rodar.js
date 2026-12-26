@@ -519,6 +519,32 @@ const mudar = (P, k, id, campos) => { const o = achar(P, k, id); Object.assign(o
     igual(r.map(x => x.nome), ['BR SERGIO', 'CL LARISSA', 'TC FELIPE', 'MJ MAIA', 'CP CASTRO', '3S BRUNO DIAS']);
   });
 
+  await teste('Impressão na antiguidade: só os presentes + 1 linha em branco; linha de totais e rodapé ficam como estão', () => {
+    const amb = novoAmbiente();
+    gravar(amb, 'ADM', [['TB', 2, '1'], ['CEL', 5, ''], ['TC', 6, ''], ['3S', 15, '']]
+      .map(([sig, ord, gen], i) => ({ c: 'postos', id: 'pp' + i, novo: true, s: { forca: 'FAB', sig, ord, gen } })));
+    amb.props.RELA_spans = '[]';
+    const R = novaRelacao(amb, 'RELA C-97 BR-GL 17.12.26 AS 12H00', 20);   // lista 11..30, rodapé em 31
+    R.sh.set(10, 9, 'PAX'); R.sh.set(10, 10, 'BAG'); R.sh.set(10, 15, 'SITUAÇÃO');
+    const dados = [['3S BRUNO DIAS', 80, 'PRESENTE'], ['SR PAULO', 70, ''], ['CL ROBERTO LIMA', 90, 'PRESENTE'], ['TB AUGUSTO', 85, 'PRESENTE'], ['TC ANA', 60, '']];
+    dados.forEach(([n, p, s], i) => { R.sh.set(11 + i, 3, n); R.sh.set(11 + i, 9, p); if (s) R.sh.set(11 + i, 15, s); });
+    R.sh.set(30, 9, 385); R.sh.f[R.sh.k(30, 9)] = '=SUM(I11:I29)';        // linha cinza de totais (última da lista)
+    R.sh.fundo[R.sh.k(30, 3)] = '#cccccc';
+    amb.ctx.PLAN_gerarAbaImpressao_(R.arq, R.sh);
+    const T2 = R.arq.getSheetByName('🖨 IMPRESSÃO (antiguidade)');
+    verdade(!!T2, 'aba de impressão criada');
+    igual([11, 12, 13].map(r => T2.get(r, 3)), ['TB AUGUSTO', 'CL ROBERTO LIMA', '3S BRUNO DIAS'], 'presentes na antiguidade');
+    igual([11, 12, 13].map(r => T2.get(r, 2)), [1, 2, 3], 'Nº');
+    igual(T2.get(14, 3), '', '1 linha em branco');
+    igual(T2.get(15, 9), 385, 'linha de totais logo depois da linha em branco (mantida)');
+    igual(T2.f[T2.k(15, 9)] || '', '=SUM(I11:I29)', 'fórmula dos totais mantida');
+    igual(T2.fundo[T2.k(15, 3)], '#cccccc', 'cor da linha de totais mantida');
+    igual(T2.get(16, 2), 'CHEFE DO PCAN:', 'rodapé logo depois dos totais');
+    igual(R.sh.get(31, 2), 'CHEFE DO PCAN:', 'relação original não perdeu linhas');
+    igual(R.sh.get(11, 3), '3S BRUNO DIAS', 'relação original na mesma ordem');
+    verdade(/Ir para a impressão \(presentes/.test(R.sh.get(3, 19)), 'link em S3');
+  });
+
   console.log('\n' + ok + ' teste(s) ok, ' + falhas + ' falha(s).');
   process.exit(falhas ? 1 : 0);
 })();
