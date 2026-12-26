@@ -31,6 +31,7 @@ Agora:
 | `30_PAINEL_PLANILHA.gs` | projeto **PCAN-BR Painel** (painel ⇄ relação, com linha fixa) |
 | `40_RELA_AGENDA.gs` | projeto **PCAN-BR Painel** (automação da Agenda, com *CRIAR* e *EXCLUIR*) |
 | `90_MIGRACAO.gs` | projeto **PCAN-BR Painel** (traz as anotações do projeto antigo) |
+| `50_LISTA_ESPERA.gs` | projeto **PCAN-BR Painel** (lista de espera do QR Code → relação). A planilha do QR Code usa este projeto como biblioteca `PAINEL`, versão em desenvolvimento (HEAD). Não usa gatilho |
 | `EXPORTAR_NO_PROJETO_ANTIGO.gs` | projeto **antigo da Agenda** (só para a migração) |
 | `testes/` | não vai para o Google. São os testes: `node apps-script/testes/rodar.js` |
 
