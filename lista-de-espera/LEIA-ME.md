@@ -1,6 +1,6 @@
 # LISTA DE ESPERA
 
-**Aguardando o código.** Ainda não se sabe se a LISTA DE ESPERA é o próprio BALCÃO (`balcao/`) ou outro script.
+O código da LISTA DE ESPERA está sendo feito na conversa **"PCAN · LISTA DE ESPERA"**, no branch `claude/focused-shannon-l63856` deste repositório. Ainda não foi juntado ao `main`.
 
 Quando o código chegar, guarde aqui (cópia de guarda) e anote no `MAPA.md` na raiz:
 - onde ele roda (dentro das relações ou em projeto separado);
