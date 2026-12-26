@@ -4,6 +4,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm');
 const { novoAmbiente, novaRelacao, RealDate } = require('./simulador');
 let ok = 0, falhas = 0;
 function teste(nome, fn) { try { fn(); ok++; console.log('  ✔ ' + nome); } catch (e) { falhas++; console.log('  ✘ ' + nome + '\n      ' + e.stack.split('\n').slice(0, 5).join('\n      ')); } }
+function verdade(x, m) { if (!x) throw new Error(m || 'falso'); }
 function igual(a, b, m) { const x = JSON.stringify(a), y = JSON.stringify(b); if (x !== y) throw new Error((m || 'diferente') + ': ' + x + ' ≠ ' + y); }
 
 const NOME = 'RELA C-97 BR-GL 16.12.26 AS 12H00';
@@ -103,6 +104,130 @@ teste('A trava é liberada e o painel é avisado de que a relação mudou', () =
 });
 teste('Quem já embarcou continua contando para o CPF repetido', () => {
   const s = montar(5); s.marcar(s.pessoa('JOAO SILVA')); igual(s.script.embarcados_()[0][1], '000.000.000-01');
+});
+
+// ======================= LINHAS OCULTAS, LINHA DE TOTAL E CPF COM MÁSCARA =======================
+const MASCARA = '000"."000"."000"-"00';
+// Relação como a do PCAN: visíveis 11..(10+vis), bloco oculto, linha de total (soma do PAX até o fim do bloco), CHEFE DO PCAN.
+function montarReal(vis, ocul, op) {
+  op = op || {};
+  const total = op.semTotal ? 0 : 1, s = montar(vis + ocul + total), sh = s.rel.sh;
+  const ult = 10 + vis + ocul;                                   // última linha antes da de total
+  if (ocul) sh.hideRows(11 + vis, ocul);
+  if (op.mascara !== false) sh.getRange(11, 6, vis + ocul, 1).setNumberFormat(MASCARA);
+  if (op.textoCpf) sh.getRange(11, 6, vis + ocul, 1).setNumberFormat('@');
+  if (total) { sh.set(ult + 1, 9, 0); sh.f[sh.k(ult + 1, 9)] = '=SUM(I11:I' + ult + ')'; sh.fundo[sh.k(ult + 1, 3)] = '#cccccc'; }
+  for (let i = 0; i < (op.cheias || 0); i++) { sh.set(11 + i, 3, 'PAX ' + (i + 1)); sh.set(11 + i, 6, 10000000000 + i); }
+  return s;
+}
+const linhaDe = (sh, nome) => { for (let r = 11; r <= sh.getMaxRows(); r++) if (sh.get(r, 3) === nome) return r; return 0; };
+const quantas = (sh, nome) => { let n = 0; for (let r = 11; r <= sh.getMaxRows(); r++) if (sh.get(r, 3) === nome) n++; return n; };
+const ocultas = sh => Object.keys(sh.linOculta).map(Number).sort((a, b) => a - b);
+const linhaTotal = sh => { for (let r = 11; r <= sh.getMaxRows(); r++) if (sh.f[sh.k(r, 9)]) return r; return 0; };
+
+teste('Visíveis com vaga: vai para a primeira linha VISÍVEL vazia, nunca para a oculta', () => {
+  const s = montarReal(10, 9, { cheias: 4 }); s.marcar(s.pessoa('JOAO SILVA'));
+  igual(linhaDe(s.rel.sh, 'CP JOAO SILVA'), 15); igual(ocultas(s.rel.sh), [21, 22, 23, 24, 25, 26, 27, 28, 29]);
+});
+teste('O caso de hoje: visíveis todas cheias e bloco oculto vazio → linha nova ACIMA do bloco oculto, visível', () => {
+  const s = montarReal(10, 9, { cheias: 10 }), sh = s.rel.sh; s.marcar(s.pessoa('JOAO SILVA'));
+  const l = linhaDe(sh, 'CP JOAO SILVA');
+  igual(l, 21, 'logo depois da última visível'); igual(sh.isRowHiddenByUser(l), false, 'a linha nova aparece');
+  igual(ocultas(sh), [22, 23, 24, 25, 26, 27, 28, 29, 30], 'o bloco oculto continua oculto (desceu 1)');
+  for (let r = 22; r <= 30; r++) igual(sh.get(r, 3), '', 'ninguém escrito nas ocultas');
+  igual(sh.f[sh.k(31, 9)], '=SUM(I11:I30)', 'o total passa a contar a linha nova');
+  igual(sh.get(32, 2), 'CHEFE DO PCAN:', 'rodapé desceu'); igual(s.lista(), [], 'saiu da lista de espera');
+  for (let i = 1; i <= 10; i++) igual(sh.get(10 + i, 3), 'PAX ' + i, 'ninguém perdido');
+});
+teste('A linha nova copia o formato da linha de cima (cor e máscara do CPF)', () => {
+  const s = montarReal(10, 9, { cheias: 10 }), sh = s.rel.sh; sh.fundo[sh.k(20, 3)] = '#eeeeee';
+  s.marcar(s.pessoa('JOAO SILVA')); igual(sh.fmt[sh.k(21, 6)], MASCARA);
+});
+teste('Linha de total nunca é usada como "vazia" (relação sem bloco oculto)', () => {
+  const s = montarReal(10, 0, { cheias: 9 }), sh = s.rel.sh; s.marcar(s.pessoa('JOAO SILVA'));
+  igual(linhaDe(sh, 'CP JOAO SILVA'), 20); igual(sh.get(21, 3), ''); igual(sh.f[sh.k(21, 9)], '=SUM(I11:I20)');
+});
+teste('Sem bloco oculto e lista cheia: linha nova dentro da lista, o total continua contando todos', () => {
+  const s = montarReal(10, 0, { cheias: 10 }), sh = s.rel.sh; s.marcar(s.pessoa('JOAO SILVA'));
+  const l = linhaDe(sh, 'CP JOAO SILVA'); verdade(l >= 11 && l <= 21, 'dentro da lista: ' + l);
+  igual(sh.f[sh.k(22, 9)], '=SUM(I11:I21)'); igual(sh.get(23, 2), 'CHEFE DO PCAN:');
+});
+teste('Linha oculta no meio da lista também não é usada', () => {
+  const s = montarReal(10, 9, { cheias: 2 }), sh = s.rel.sh; sh.hideRows(13, 1);
+  s.marcar(s.pessoa('JOAO SILVA')); igual(linhaDe(sh, 'CP JOAO SILVA'), 14);
+});
+teste('CPF que já está numa linha oculta: não escreve de novo', () => {
+  const s = montarReal(10, 9, { cheias: 3 }), sh = s.rel.sh; sh.set(25, 3, 'CP JOAO S.'); sh.set(25, 6, 12345678901);
+  s.marcar(s.pessoa('JOAO SILVA', { cpf: '123.456.789-01' })); igual(quantas(sh, 'CP JOAO SILVA'), 0); igual(s.lista(), []);
+});
+teste('Todas as linhas da lista ocultas: não escreve e avisa', () => {
+  const s = montarReal(0, 9), sh = s.rel.sh, l = s.pessoa('JOAO SILVA'); s.marcar(l);
+  igual(quantas(sh, 'CP JOAO SILVA'), 0); igual(s.lista(), ['JOAO SILVA']); verdade(/linha visível/.test(s.tela.avisos.join()), s.tela.avisos.join());
+});
+teste('Cinco seguidas com a lista cheia: todas visíveis, em ordem, acima do bloco oculto; total conta todas', () => {
+  const s = montarReal(10, 9, { cheias: 10 }), sh = s.rel.sh;
+  const nomes = ['A', 'B', 'C', 'D', 'E']; nomes.forEach(n => s.pessoa(n)); nomes.forEach(() => s.marcar(2));
+  igual(nomes.map(n => linhaDe(sh, 'CP ' + n)), [21, 22, 23, 24, 25]);
+  nomes.forEach(n => igual(sh.isRowHiddenByUser(linhaDe(sh, 'CP ' + n)), false));
+  igual(ocultas(sh), [26, 27, 28, 29, 30, 31, 32, 33, 34]); igual(sh.f[sh.k(35, 9)], '=SUM(I11:I34)');
+});
+teste('CPF: relação com máscara → grava NÚMERO e aparece 000.000.000-00', () => {
+  const s = montarReal(10, 9); s.marcar(s.pessoa('JOAO SILVA', { cpf: '123.456.789-01' }));
+  const sh = s.rel.sh; igual(sh.get(11, 6), 12345678901); igual(sh.getRange(11, 6).getDisplayValue(), '123.456.789-01');
+});
+teste('CPF que começa com 0 e chegou da lista de espera só com números (perdeu o zero): aparece 012.345.678-90', () => {
+  const s = montarReal(10, 9); s.marcar(s.pessoa('JOAO SILVA', { cpf: 1234567890 }));
+  igual(s.rel.sh.getRange(11, 6).getDisplayValue(), '012.345.678-90');
+});
+teste('CPF só com números (string com 11 dígitos): aparece formatado', () => {
+  const s = montarReal(10, 9); s.marcar(s.pessoa('JOAO SILVA', { cpf: '12345678901' }));
+  igual(s.rel.sh.getRange(11, 6).getDisplayValue(), '123.456.789-01');
+});
+teste('CPF: relação com coluna em TEXTO → grava 000.000.000-00 como texto', () => {
+  const s = montarReal(10, 9, { textoCpf: true }); s.marcar(s.pessoa('JOAO SILVA', { cpf: 1234567890 }));
+  igual(s.rel.sh.get(11, 6), '012.345.678-90'); igual(s.rel.sh.fmt[s.rel.sh.k(11, 6)], '@');
+});
+teste('CPF: célula sem formato, mas as outras linhas com máscara → usa a mesma máscara', () => {
+  const s = montarReal(10, 9), sh = s.rel.sh; delete sh.fmt[sh.k(11, 6)];
+  s.marcar(s.pessoa('JOAO SILVA', { cpf: '123.456.789-01' })); igual(sh.fmt[sh.k(11, 6)], MASCARA); igual(sh.getRange(11, 6).getDisplayValue(), '123.456.789-01');
+});
+teste('CPF: relação sem formato nenhum → texto 000.000.000-00', () => {
+  const s = montarReal(10, 9, { mascara: false }); s.marcar(s.pessoa('JOAO SILVA', { cpf: '12345678901' }));
+  igual(s.rel.sh.get(11, 6), '123.456.789-01');
+});
+teste('CPF já na relação com máscara (número) e na lista de espera só com números: reconhece, não duplica', () => {
+  const s = montarReal(10, 9), sh = s.rel.sh; sh.set(11, 3, 'CP JOAO S.'); sh.set(11, 6, 1234567890);
+  s.marcar(s.pessoa('JOAO SILVA', { cpf: '01234567890' })); igual(quantas(sh, 'CP JOAO SILVA'), 0);
+});
+teste('Documento que não é CPF (outra quantidade de dígitos): vai como veio, sem inventar zeros', () => {
+  const s = montarReal(10, 9); s.marcar(s.pessoa('JOHN DOE', { cpf: 'AB123456' }));
+  igual(s.rel.sh.get(11, 6), 'AB123456');
+});
+teste('Embarcados: CPF guardado só com números vira 000.000.000-00', () => {
+  const s = montarReal(10, 9); s.marcar(s.pessoa('JOAO SILVA', { cpf: 1234567890 })); igual(s.hist()[0][2], '012.345.678-90');
+});
+teste('Estresse: 400 relações sorteadas (visíveis, ocultas, cheias, total ou não, ocultas no meio)', () => {
+  let seed = 7; const rnd = n => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n; };
+  for (let t = 0; t < 400; t++) {
+    const vis = 1 + rnd(15), ocul = rnd(10), cheias = rnd(vis + 1), semTotal = rnd(4) === 0;
+    const s = montarReal(vis, ocul, { cheias, semTotal }), sh = s.rel.sh;
+    if (vis > 3 && rnd(3) === 0) sh.hideRows(11 + rnd(vis), 1);            // às vezes uma oculta no meio
+    const antes = []; for (let r = 11; r <= sh.getMaxRows(); r++) if (sh.get(r, 3)) antes.push(sh.get(r, 3));
+    const ocAntes = ocultas(sh).length, cpf = String(10000000000 + t + 500);
+    s.marcar(s.pessoa('PESSOA ' + t, { cpf }));
+    const l = linhaDe(sh, 'CP PESSOA ' + t), ctx = ' [caso ' + t + ': vis ' + vis + ', ocul ' + ocul + ', cheias ' + cheias + (semTotal ? ', sem total' : '') + ']';
+    if (!l) { verdade(s.tela.avisos.length > 0, 'não escreveu e não avisou' + ctx); continue; }
+    igual(quantas(sh, 'CP PESSOA ' + t), 1, 'escrito uma vez' + ctx);
+    igual(sh.isRowHiddenByUser(l), false, 'linha escrita visível' + ctx);
+    igual(sh.f[sh.k(l, 9)] || '', '', 'não escreveu na linha de total' + ctx);
+    let rod = 0; for (let r = 11; r <= sh.getMaxRows(); r++) if (sh.get(r, 2) === 'CHEFE DO PCAN:') rod = r;
+    verdade(l < rod, 'acima do CHEFE DO PCAN' + ctx);
+    const lt = linhaTotal(sh);
+    if (lt) { verdade(l < lt, 'acima da linha de total' + ctx); const m = sh.f[sh.k(lt, 9)].match(/I(\d+):I(\d+)/); verdade(l >= +m[1] && l <= +m[2], 'o total conta a linha nova ' + sh.f[sh.k(lt, 9)] + ' l=' + l + ctx); }
+    igual(ocultas(sh).length, ocAntes, 'quantidade de ocultas igual' + ctx);
+    antes.forEach(n => igual(quantas(sh, n), 1, 'não perdeu ' + n + ctx));
+    igual(sh.getRange(l, 6).getDisplayValue(), cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4'), 'CPF formatado' + ctx);
+  }
 });
 console.log('\n' + ok + ' teste(s) ok, ' + falhas + ' falha(s).');
 process.exit(falhas ? 1 : 0);

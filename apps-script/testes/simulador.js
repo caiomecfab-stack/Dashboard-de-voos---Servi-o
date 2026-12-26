@@ -32,8 +32,13 @@ function fmtData(d, p) {
   }
   return out;
 }
-function exibir(v) {
+function exibir(v, fmt) {
   if (v === null || v === undefined) return '';
+  // máscara numérica do tipo 000"."000"."000"-"00 (como a do CPF nas relações)
+  if (typeof v === 'number' && fmt && fmt !== '@' && (fmt.replace(/"[^"]*"|\\./g, '').match(/0/g) || []).length >= 9) {
+    const zeros = fmt.replace(/"[^"]*"|\\./g, '').match(/0/g).length, d = String(Math.round(v)).padStart(zeros, '0');
+    let i = 0; return fmt.replace(/"([^"]*)"|\\(.)|0|./g, (m, q, e) => q !== undefined ? q : e !== undefined ? e : m === '0' ? d[i++] : m);
+  }
   if (v instanceof RealDate) return fmtData(v, 'dd/MM/yyyy');
   return String(v);
 }
@@ -44,7 +49,7 @@ class Planilha {   // uma aba
   constructor(ss, nome, linhas, colunas, gid) {
     this.ss = ss; this.nome = nome; this.gid = gid == null ? ID_SEQ++ : gid;
     this.maxR = linhas || 1000; this.maxC = colunas || 26;
-    this.v = {}; this.f = {}; this.nota = {}; this.cor = {}; this.fundo = {}; this.oculta = {};
+    this.v = {}; this.f = {}; this.nota = {}; this.cor = {}; this.fundo = {}; this.oculta = {}; this.fmt = {}; this.linOculta = {};
   }
   k(r, c) { return r + ',' + c; }
   get(r, c) { const x = this.v[this.k(r, c)]; return x === undefined ? '' : x; }
@@ -80,6 +85,12 @@ class Planilha {   // uma aba
       return novo;
     };
     this.v = mover(this.v); this.f = mover(this.f); this.nota = mover(this.nota); this.cor = mover(this.cor); this.fundo = mover(this.fundo);
+    this.fmt = mover(this.fmt);
+    const lo = {}; Object.keys(this.linOculta).forEach(k => { const r = +k;
+      if (n > 0) lo[r > apos ? r + n : r] = 1; else { const fim = apos - n; if (r > apos && r <= fim) return; lo[r > fim ? r + n : r] = 1; } });
+    this.linOculta = lo;
+    // como o Sheets: referências de linha das fórmulas acompanham (um intervalo que contém a inserção cresce)
+    if (n > 0) Object.keys(this.f).forEach(k => { this.f[k] = String(this.f[k]).replace(/([A-Z]+)(\d+)/g, (m, c, r) => c + (+r > apos ? +r + n : +r)); });
     this.maxR += n; this.ss.mexeu();
   }
   insertRowsAfter(r, n) { this.deslocarLinhas(r, n); return this; }
@@ -88,10 +99,14 @@ class Planilha {   // uma aba
   /** cópia da aba no mesmo arquivo (Sheet.copyTo) */
   copyTo(ss) {
     const a = new Planilha(ss, 'Cópia de ' + this.nome, this.maxR, this.maxC);
-    ['v', 'f', 'nota', 'cor', 'fundo', 'oculta'].forEach(k => { a[k] = Object.assign({}, this[k]); });
+    ['v', 'f', 'nota', 'cor', 'fundo', 'oculta', 'fmt', 'linOculta'].forEach(k => { a[k] = Object.assign({}, this[k]); });
     ss.abas.push(a); ss.mexeu(); return a;
   }
-  getFilter() { return null; } showRows() { return this; } setTabColor() { return this; } hideSheet() { return this; }
+  getFilter() { return null; }
+  showRows(r, n) { for (let i = 0; i < (n || 1); i++) delete this.linOculta[r + i]; return this; }
+  hideRows(r, n) { for (let i = 0; i < (n || 1); i++) this.linOculta[r + i] = 1; return this; }
+  isRowHiddenByUser(r) { return !!this.linOculta[r]; }
+  isRowHiddenByFilter() { return false; } setTabColor() { return this; } hideSheet() { return this; }
   insertColumnsAfter(c, n) { this.maxC += n; return this; }
   hideColumns(c) { this.oculta[c] = 1; }
   setColumnWidth() { return this; }
@@ -111,10 +126,12 @@ class Intervalo {
   constructor(sh, r, c, nr, nc) { this.sh = sh; this.r = r; this.c = c; this.nr = nr; this.nc = nc; }
   mapa(fn) { const o = []; for (let i = 0; i < this.nr; i++) { const l = []; for (let j = 0; j < this.nc; j++) l.push(fn(this.r + i, this.c + j)); o.push(l); } return o; }
   getValues() { return this.mapa((r, c) => this.sh.get(r, c)); }
-  getDisplayValues() { return this.mapa((r, c) => exibir(this.sh.get(r, c))); }
+  getDisplayValues() { return this.mapa((r, c) => exibir(this.sh.get(r, c), this.sh.fmt[this.sh.k(r, c)])); }
   getFormulas() { return this.mapa((r, c) => this.sh.f[this.sh.k(r, c)] || ''); }
   getValue() { return this.sh.get(this.r, this.c); }
-  getDisplayValue() { return exibir(this.sh.get(this.r, this.c)); }
+  getDisplayValue() { return exibir(this.sh.get(this.r, this.c), this.sh.fmt[this.sh.k(this.r, this.c)]); }
+  getNumberFormat() { return this.sh.fmt[this.sh.k(this.r, this.c)] || '0.###############'; }
+  getNumberFormats() { return this.mapa((r, c) => this.sh.fmt[this.sh.k(r, c)] || '0.###############'); }
   getFormula() { return this.sh.f[this.sh.k(this.r, this.c)] || ''; }
   setValues(m) { m.forEach((l, i) => l.forEach((x, j) => this.sh.set(this.r + i, this.c + j, x))); return this; }
   setValue(x) { for (let i = 0; i < this.nr; i++) for (let j = 0; j < this.nc; j++) this.sh.set(this.r + i, this.c + j, x); return this; }
@@ -124,7 +141,8 @@ class Intervalo {
   getNote() { return this.sh.nota[this.sh.k(this.r, this.c)] || ''; }
   setNote(n) { this.sh.nota[this.sh.k(this.r, this.c)] = n; return this; }
   setFontColor(x) { this.sh.cor[this.sh.k(this.r, this.c)] = x; return this; }
-  setFontWeight() { return this; } setNumberFormat() { return this; } setHorizontalAlignment() { return this; }
+  setFontWeight() { return this; }
+  setNumberFormat(x) { for (let i = 0; i < this.nr; i++) for (let j = 0; j < this.nc; j++) this.sh.fmt[this.sh.k(this.r + i, this.c + j)] = x; return this; } setHorizontalAlignment() { return this; }
   setBackground(x) { for (let i = 0; i < this.nr; i++) for (let j = 0; j < this.nc; j++) this.sh.fundo[this.sh.k(this.r + i, this.c + j)] = x; this.sh.ss.mexeu(); return this; }
   setBackgrounds(m) { m.forEach((l, i) => l.forEach((x, j) => { this.sh.fundo[this.sh.k(this.r + i, this.c + j)] = x; })); return this; }
   getBackgrounds() { return this.mapa((r, c) => this.sh.fundo[this.sh.k(r, c)] || '#ffffff'); }
@@ -144,7 +162,8 @@ class Intervalo {
     for (let i = 0; i < this.nr; i++) for (let j = 0; j < this.nc; j++) {
       const r1 = this.r + i, c1 = this.c + j, r2 = dest.r + i, c2 = dest.c + j;
       if (tipo === 3) dest.sh.set(r2, c2, this.sh.get(r1, c1));
-      if (tipo === 1) { const f = this.sh.fundo[this.sh.k(r1, c1)]; if (f) dest.sh.fundo[dest.sh.k(r2, c2)] = f; else delete dest.sh.fundo[dest.sh.k(r2, c2)]; }
+      if (tipo === 1) { const f = this.sh.fundo[this.sh.k(r1, c1)]; if (f) dest.sh.fundo[dest.sh.k(r2, c2)] = f; else delete dest.sh.fundo[dest.sh.k(r2, c2)];
+        const nf = this.sh.fmt[this.sh.k(r1, c1)]; if (nf) dest.sh.fmt[dest.sh.k(r2, c2)] = nf; else delete dest.sh.fmt[dest.sh.k(r2, c2)]; }
     }
     return this;
   }

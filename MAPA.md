@@ -19,7 +19,7 @@
 | **MODELO** | "FAZER CÓPIA MODELO RELA": toda RELAÇÃO nova é cópia dele | Google Drive | — |
 | **AGENDA** | Google Agenda "INSCRIÇÃO CAN-BR". `*CRIAR*` / `*EXCLUIR*` na descrição do evento cria ou apaga a RELAÇÃO | Google Agenda | (a automação está no SERVIDOR, `apps-script/40_RELA_AGENDA.gs`) |
 | **BALCÃO** | Tela feita em outra conversa (antes chamada "Painel do voo"): mostra a RELAÇÃO e permite editar/excluir passageiro | Outro projeto do Apps Script (App da Web) | `balcao/` (cópia de guarda) |
-| **LISTA DE ESPERA** | Lista de espera / check-in web, feita na conversa "PCAN · LISTA DE ESPERA" | Apps Script (a confirmar) | branch `claude/focused-shannon-l63856`; pasta `lista-de-espera/` |
+| **LISTA DE ESPERA** | Lista de espera do QR Code (planilha "CONTROLE DE EMBARQUE", caixa EMBARCAR) | Apps Script da planilha (`Code.gs`, `Voos.gs`, `Index`) + `apps-script/50_LISTA_ESPERA.gs` no SERVIDOR | pasta `lista-de-espera/` (juntada a este branch em 26/12) |
 | **AUTORIDADES** | "Nomes e CPF's de autoridades": CPF automático e quem é autoridade na antiguidade | Google Drive | — |
 
 **Não usar mais a palavra "painel" sozinha.** Diga DASHBOARD (o site), SERVIDOR (o Apps Script) ou BALCÃO (a tela da outra conversa).
@@ -52,7 +52,7 @@ AUTORIDADES ──► SERVIDOR : CPF automático e autoridade no topo da impress
 | **DASHBOARD** | Mudança no `index.html` → pull request → merge no `main`. O GitHub Pages publica sozinho; os computadores recarregam sozinhos (versão em `PCAN_VER`). |
 | **SERVIDOR** | Copiar do `main` os arquivos alterados de `apps-script/` para o projeto do Apps Script (Ctrl+A, Delete, Ctrl+V, 💾 Salvar) → **Implantar → Gerenciar implantações → ✏️ → Nova versão → Implantar**. Detalhes: `apps-script/LEIA-ME.md`. |
 | **BALCÃO** | O código que vale é o do projeto dele no Apps Script. A pasta `balcao/` é só cópia de guarda: ao mudar lá, mande o código novo para atualizar aqui. |
-| **LISTA DE ESPERA** | Ainda sem código guardado. |
+| **LISTA DE ESPERA** | Planilha do QR Code: colar `lista-de-espera/Code.gs` no Apps Script dela. SERVIDOR: colar `apps-script/50_LISTA_ESPERA.gs`. A página `Index` não muda. |
 
 Testes do SERVIDOR (simulador, sem Google): `node apps-script/testes/rodar.js`.
 

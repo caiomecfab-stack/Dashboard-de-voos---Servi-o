@@ -131,7 +131,11 @@ const chaveDec=x=>x&&typeof x.getTime==='function'?x.getTime():(x?new Date(x).ge
 const segundos=x=>x?Math.floor(new Date(x).getTime()/1000):0;
 
 // Escreve uma inscrição na linha. A coluna I (ORDEM NA LISTA) é preenchida depois, por numerar_.
+// CPF sempre no padrão 000.000.000-00, como TEXTO (assim o Sheets não apaga o zero da frente nem tira os pontos)
+function cpfF_(c){let d=String(c==null?'':c).replace(/\D/g,'');if(d.length>=9&&d.length<=11)d=('00'+d).slice(-11);return d.length===11?d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/,'$1.$2.$3-$4'):String(c==null?'':c).trim()}
 function escreverLinha_(r,linha,nova){
+  nova=nova.slice();nova[1]=cpfF_(nova[1]);
+  r.getRange(linha,3).setNumberFormat('@');
   r.getRange(linha,2,1,7).setValues([nova.slice(0,7)]);
   r.getRange(linha,10,1,nova.length-8).setValues([nova.slice(8)]);
 }
@@ -189,7 +193,7 @@ function enviarInscricao(d){
     if(!voo)return{ok:false,msg:'Este voo não está mais disponível. Atualize a página e escolha outro.'};
     const erro=erroCampos(S,0)||erroCampos(S,1);if(erro)return{ok:false,msg:erro};
     if(S.ciente!=='SIM')return{ok:false,msg:'Confirme que está ciente das exigências do check-in.'};
-    const cpf=S.cpf.replace(/\D/g,'').replace(/(\d{3})(\d{3})(\d{3})(\d{2})/,'$1.$2.$3-$4');
+    const cpf=cpfF_(S.cpf);
     const r=SpreadsheetApp.getActiveSpreadsheet().getSheetByName(ABA_RESP)||configurarPlanilha();
     const n=r.getLastRow()-1,dec=new Date(voo.dec);
     const ex=exigencias(S),fo=forcaDe(S);
@@ -200,7 +204,7 @@ function enviarInscricao(d){
       ex.join('; ')||'APENAS O DOCUMENTO OFICIAL COM FOTO', ex.length?'NÃO':'N/A'
     ];
     const existentes=n>0?r.getRange(2,2,n,21).getValues():[];
-    if(BLOQUEAR_DUPLICADO&&existentes.concat(embarcados_()).some(l=>String(l[1])===cpf&&l[2]===voo.destino.split(' - ')[0]&&chaveDec(l[9])===voo.dec&&l[8]===voo.aeronave&&l[18]!=='CANCELADO'))return{ok:false,msg:'Este CPF já possui uma solicitação para este voo.'};
+    if(BLOQUEAR_DUPLICADO&&existentes.concat(embarcados_()).some(l=>cpfF_(l[1])===cpf&&l[2]===voo.destino.split(' - ')[0]&&chaveDec(l[9])===voo.dec&&l[8]===voo.aeronave&&l[18]!=='CANCELADO'))return{ok:false,msg:'Este CPF já possui uma solicitação para este voo.'};
     // grava na posição certa: dentro do voo, por prioridade e antiguidade (sem aba extra)
     const chaveNova=chave_(nova);
     let pos=-1,ultima=1;
@@ -224,10 +228,10 @@ function enviarInscricao(d){
 function cpfJaSolicitado(cpfRaw,vooId){
   const voo=voosDoDia().find(v=>v.k===vooId);
   if(!voo)return false;
-  const cpf=String(cpfRaw||'').replace(/\D/g,'').replace(/(\d{3})(\d{3})(\d{3})(\d{2})/,'$1.$2.$3-$4');
+  const cpf=cpfF_(cpfRaw);
   const r=SpreadsheetApp.getActiveSpreadsheet().getSheetByName(ABA_RESP);
   const v=(r&&r.getLastRow()>=2?r.getRange(2,2,r.getLastRow()-1,21).getValues():[]).concat(embarcados_());
-  return v.some(l=>String(l[1])===cpf&&l[2]===voo.destino.split(' - ')[0]&&chaveDec(l[9])===voo.dec&&l[8]===voo.aeronave&&l[18]!=='CANCELADO');
+  return v.some(l=>cpfF_(l[1])===cpf&&l[2]===voo.destino.split(' - ')[0]&&chaveDec(l[9])===voo.dec&&l[8]===voo.aeronave&&l[18]!=='CANCELADO');
 }
 
 // ===== EXCLUSÃO (menu Embarque > Excluir inscrição selecionada) =====
@@ -315,7 +319,7 @@ function moverParaEmbarcados_(r,chave,destino){
       h.setFrozenRows(1);
     }
     const v=r.getRange(lin,1,1,largura).getValues()[0];
-    v[0]=new Date();v[19]='EMBARCADO';v.push(destino);
+    v[0]=new Date();v[2]=cpfF_(v[2]);v[19]='EMBARCADO';v.push(destino);
     const nova=h.getLastRow()+1;
     h.getRange(nova,3).setNumberFormat('@');                  // CPF como texto
     h.getRange(nova,1,1,v.length).setValues([v]);

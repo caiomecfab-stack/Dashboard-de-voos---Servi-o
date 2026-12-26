@@ -49,7 +49,7 @@ function LE_pessoa_(l) {
   const sigla = LE_SIGLA[posto] !== undefined ? LE_SIGLA[posto] : posto;
   const nome = String(l[1]).toUpperCase().replace(/\s+/g, ' ').trim();
   return {
-    nome: (sigla + ' ' + nome).trim(), cpf: PAINEL_cpfF_(l[2]), dest: String(l[3]).toUpperCase().trim(),
+    nome: (sigla + ' ' + nome).trim(), cpf: LE_cpfF_(l[2]), dest: String(l[3]).toUpperCase().trim(),
     pri: l[4], peso: l[5], resp: String(l[6]).toUpperCase().trim(), mot: String(l[7]).toUpperCase().trim(),
     aeronave: String(l[9]), dec: l[10] === '' || l[10] == null ? null : new Date(Number(l[10])), status: String(l[19]).toUpperCase().trim()
   };
@@ -92,28 +92,33 @@ function LE_enviar_(p) {
   if (!COMUM_relacaoLiberada_(ss, sh)) return { ok: false, msg: 'A automação está desligada na relação "' + ss.getName() + '" (caixinha R1).' };
 
   const C = PAINEL_colunas_(sh), ini = CFG_().LINHA_INICIO_PASSAGEIROS;
-  let rod = RELA_linhaRodape_(sh);
+  const rod = RELA_linhaRodape_(sh);
   if (rod - ini < 2) return { ok: false, msg: 'Não achei a lista de passageiros em "' + ss.getName() + '".' };
   const W = PAINEL_maxCol_(C);
-  const ler = () => sh.getRange(ini, 1, rod - ini, W).getDisplayValues();
+  const L = sh.getRange(ini, 1, rod - ini, W).getDisplayValues();
   const txt = (l, c) => c ? String(l[c - 1]).trim() : '';
-  const digitos = s => String(s).replace(/\D/g, '');
+  const cpfD = LE_cpfDigitos_(p.cpf);
 
-  let L = ler();
-  const ja = L.findIndex(l => (digitos(p.cpf) && digitos(txt(l, C.cpf)) === digitos(p.cpf)) ||
+  const ja = L.findIndex(l => (cpfD && LE_cpfDigitos_(txt(l, C.cpf)) === cpfD) ||
     (!txt(l, C.cpf) && COMUM_chaveCompleta_(txt(l, C.nome)) === COMUM_chaveCompleta_(p.nome)));
   if (ja >= 0) return { ok: true, msg: 'Já estava na relação "' + ss.getName() + '", linha ' + (ini + ja) + '.' };
 
-  let i = L.findIndex(l => !txt(l, C.nome) && !txt(l, C.resp) && !txt(l, C.mot) && !txt(l, C.cpf));
-  let lin = i >= 0 ? ini + i : 0;
-  if (!lin) {                                                  // lista cheia: linha nova DENTRO da lista (os totais do rodapé acompanham)
-    const ultima = rod - 1;
-    sh.insertRowsAfter(ultima - 1, 1);
-    rod++;
-    const modelo = sh.getRange(ultima - 1, 1, 1, sh.getMaxColumns()), nova = sh.getRange(ultima, 1, 1, sh.getMaxColumns());
+  // Onde a lista de verdade acaba: sem as linhas de total e sem o bloco oculto que vem antes delas.
+  const A = LE_areaDaLista_(sh, C, ini, rod, L);
+  if (!A.visiveis.length) return { ok: false, msg: 'Não achei linha visível na lista de passageiros de "' + ss.getName() + '".' };
+  // linha vazia: só entre as VISÍVEIS (nunca oculta, nunca a de total)
+  let lin = A.visiveis.find(r => { const l = L[r - ini]; return !txt(l, C.nome) && !txt(l, C.resp) && !txt(l, C.mot) && !txt(l, C.cpf); }) || 0;
+  if (!lin) {
+    // lista cheia: linha nova logo ACIMA do bloco oculto (ou, sem bloco, acima da última linha, como antes).
+    // Fica dentro do intervalo das fórmulas de total, que vão até o fim do bloco oculto.
+    const ultimaVisivel = A.visiveis[A.visiveis.length - 1];
+    const depoisDe = A.blocoOculto ? ultimaVisivel : (A.visiveis.length > 1 ? A.visiveis[A.visiveis.length - 2] : ultimaVisivel);
+    sh.insertRowsAfter(depoisDe, 1);
+    lin = depoisDe + 1;
+    try { sh.showRows(lin, 1); } catch (e) {}
+    const modelo = sh.getRange(ultimaVisivel > depoisDe ? ultimaVisivel + 1 : ultimaVisivel, 1, 1, sh.getMaxColumns()), nova = sh.getRange(lin, 1, 1, sh.getMaxColumns());
     modelo.copyTo(nova, SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);
     modelo.copyTo(nova, SpreadsheetApp.CopyPasteType.PASTE_DATA_VALIDATION, false);
-    lin = ultima;
     try { RELA_coresLinhasNovas_(sh, lin, lin); } catch (e) { console.warn('EMBARCAR/cores: ' + e.message); }
   }
   try { RELA_juntarLinhas_(sh, lin, lin); } catch (e) { console.warn('EMBARCAR/juntar: ' + e.message); }
@@ -125,7 +130,7 @@ function LE_enviar_(p) {
     if (!C[k]) return;
     const cel = sh.getRange(lin, C[k]);
     if (String(cel.getDisplayValue()).trim()) return;
-    if (k === 'cpf') cel.setNumberFormat('@');
+    if (k === 'cpf') return LE_gravarCpf_(sh, cel, C.cpf, ini, A.visiveis, v);
     cel.setValue(v);
   });
   SpreadsheetApp.flush();
@@ -133,4 +138,56 @@ function LE_enviar_(p) {
   try { RELA_numeracaoQueFalta_(sh, lin, lin); } catch (e) { console.warn('EMBARCAR/número: ' + e.message); }
   try { PLAN_marcarAlterada_(ss.getId()); } catch (e) {}       // o painel lê esta relação na próxima rodada
   return { ok: true, msg: 'Incluído na relação "' + ss.getName() + '", linha ' + lin + '.' };
+}
+
+/** Só os dígitos do CPF, com os zeros da frente que o Sheets apaga quando o CPF vira número (9 ou 10 dígitos -> 11). */
+function LE_cpfDigitos_(c) {
+  const d = String(c == null ? '' : c).replace(/\D/g, '');
+  return d.length >= 9 && d.length <= 11 ? ('00' + d).slice(-11) : d;
+}
+/** CPF no padrão da relação: 000.000.000-00. Se não for CPF (outra quantidade de dígitos), vai como veio. */
+function LE_cpfF_(c) {
+  const d = LE_cpfDigitos_(c);
+  return d.length === 11 ? d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4') : String(c == null ? '' : c).trim();
+}
+/** Máscara numérica de CPF (ex.: 000"."000"."000"-"00): conta os zeros fora das aspas. */
+function LE_ehMascaraCpf_(f) {
+  f = String(f || '');
+  return f !== '@' && (f.replace(/"[^"]*"|\\./g, '').match(/0/g) || []).length >= 11;
+}
+/**
+ * Grava o CPF igual aos outros da relação:
+ *  - célula (ou as outras linhas da lista) com a máscara do CPF -> número, e a máscara mostra 000.000.000-00;
+ *  - senão -> texto já formatado 000.000.000-00.
+ */
+function LE_gravarCpf_(sh, cel, col, ini, visiveis, cpf) {
+  const d = LE_cpfDigitos_(cpf);
+  if (d.length !== 11) { cel.setNumberFormat('@'); cel.setValue(String(cpf == null ? '' : cpf).trim()); return; }
+  let fmt = cel.getNumberFormat();
+  if (!LE_ehMascaraCpf_(fmt) && fmt !== '@') {               // célula sem formato próprio: copia o das outras linhas
+    const fs = sh.getRange(ini, col, visiveis[visiveis.length - 1] - ini + 1, 1).getNumberFormats().map(l => l[0]);
+    fmt = fs.find(LE_ehMascaraCpf_) || '@';
+  }
+  if (LE_ehMascaraCpf_(fmt)) { cel.setNumberFormat(fmt); cel.setValue(Number(d)); }
+  else { cel.setNumberFormat('@'); cel.setValue(LE_cpfF_(d)); }
+}
+/**
+ * As linhas de passageiros que a equipe enxerga.
+ *  - tira as linhas de total do fim (sem nome, com soma/valor em PESO PAX, BAG ou Nº BAGAGEM);
+ *  - tira o bloco oculto logo antes delas (área das fórmulas, que a equipe não edita);
+ *  - tira também qualquer outra linha oculta no meio da lista.
+ * Devolve { visiveis: [números das linhas], blocoOculto: true/false }.
+ */
+function LE_areaDaLista_(sh, C, ini, rod, L) {
+  const forms = sh.getRange(ini, 1, rod - ini, PAINEL_maxCol_(C)).getFormulas();
+  const colsTot = [C.wp, C.wb, C.bg].filter(Boolean);
+  const ehTotal = i => !String(L[i][C.nome - 1]).trim() && colsTot.some(c => forms[i][c - 1] || String(L[i][c - 1]).trim());
+  let fim = rod - ini;                                          // índice (0..) da primeira linha depois da lista
+  while (fim > 0 && ehTotal(fim - 1)) fim--;
+  const oculta = r => { try { return sh.isRowHiddenByUser(r) || sh.isRowHiddenByFilter(r); } catch (e) { return false; } };
+  const oc = []; for (let i = 0; i < fim; i++) oc.push(oculta(ini + i));
+  let f = fim, blocoOculto = false;
+  while (f > 0 && oc[f - 1]) { f--; blocoOculto = true; }        // bloco oculto encostado nos totais / no rodapé
+  const visiveis = []; for (let i = 0; i < f; i++) if (!oc[i]) visiveis.push(ini + i);
+  return { visiveis: visiveis, blocoOculto: blocoOculto };
 }

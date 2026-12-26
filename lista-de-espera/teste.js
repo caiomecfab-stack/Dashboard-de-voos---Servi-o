@@ -23,7 +23,7 @@ function planilha() {                         // aba Respostas em memória: g[li
         setFormula(f) { g[l - 1][c - 1] = f; return rg; },
         setFormulas(v) { return rg.setValues(v); },
         setValue(x) { g[l - 1][c - 1] = x; return rg; },
-        setNumberFormat() { return rg; },
+        setNumberFormat(x) { sh.fmt = sh.fmt || {}; for (let i = 0; i < nl; i++) for (let j = 0; j < nc; j++) sh.fmt[(l + i) + ',' + (c + j)] = x; return rg; },
         setBackground(x) { for (let i = 0; i < nl; i++) delete sh.fundo[l + i]; return rg; },
         setBackgrounds(m) { assert.strictEqual(m.length, nl); m.forEach((x, i) => { sh.fundo[l + i] = x[0]; }); return rg; },
         setBorder(topo) { if (topo === false) sh.borda.length = 0; else sh.borda.push(l); return rg; },
@@ -176,6 +176,21 @@ teste('3.200 inscrições sorteadas, em 2 voos: a ordem da regra nunca é quebra
     const antes = JSON.stringify(nomes(s)); s.api.reordenarInscricoes();
     assert.strictEqual(JSON.stringify(nomes(s)), antes, 'reordenar mudou uma lista que já estava certa');
   }
+});
+
+// CPF válido que começa com 0 (o caso que perdia o zero e os pontos)
+function cpfComZero() { const b = '012345678'.split('').map(Number); for (let t = 9; t < 11; t++) { let s2 = 0; for (let k = 0; k < t; k++) s2 += b[k] * (t + 1 - k); b.push((s2 * 10) % 11 % 10); } return b.join(''); }
+teste('CPF na aba Respostas: sempre 000.000.000-00, gravado como TEXTO (não perde o zero da frente)', () => {
+  const s = sistema(), c = cpfComZero(); inscrever(s, 'UM', mil('EB', 'CAP', { cpf: c }));
+  const lin = linhas(s).findIndex(r => r[1].startsWith('UM')) + 2;
+  assert.strictEqual(linhas(s)[lin - 2][2], c.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4'));
+  assert.strictEqual(s.sh.fmt[lin + ',3'], '@');
+});
+teste('CPF que já ficou só com números (sem o zero) na planilha ainda conta como repetido', () => {
+  const s = sistema(), c = cpfComZero(); inscrever(s, 'UM', mil('EB', 'CAP', { cpf: c }));
+  linhas(s).find(r => r[1].startsWith('UM'))[2] = Number(c);     // como o Sheets deixava: número, sem o 0
+  const r = s.api.enviarInscricao({ nome: 'UM TESTE', cpf: c, peso: '70', resp: 'RESPONSAVEL TESTE', vooId: 'C-99', ciente: 'SIM', tipo: 'MILITAR', forca: 'EB', posto: 'CAP', motivo: 'DEMAIS MOTIVOS' });
+  assert.ok(!r.ok, 'deveria recusar o CPF repetido');
 });
 console.log('\n' + ok + ' teste(s) ok, ' + falhas + ' falha(s).');
 process.exit(falhas ? 1 : 0);
