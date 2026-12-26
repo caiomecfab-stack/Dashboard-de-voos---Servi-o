@@ -85,6 +85,13 @@ class Planilha {   // uma aba
   insertRowsAfter(r, n) { this.deslocarLinhas(r, n); return this; }
   deleteRows(r, n) { this.deslocarLinhas(r - 1, -n); return this; }
   insertColumnAfter() { this.maxC++; return this; }
+  /** cópia da aba no mesmo arquivo (Sheet.copyTo) */
+  copyTo(ss) {
+    const a = new Planilha(ss, 'Cópia de ' + this.nome, this.maxR, this.maxC);
+    ['v', 'f', 'nota', 'cor', 'fundo', 'oculta'].forEach(k => { a[k] = Object.assign({}, this[k]); });
+    ss.abas.push(a); ss.mexeu(); return a;
+  }
+  getFilter() { return null; } showRows() { return this; } setTabColor() { return this; } hideSheet() { return this; }
   insertColumnsAfter(c, n) { this.maxC += n; return this; }
   hideColumns(c) { this.oculta[c] = 1; }
   setColumnWidth() { return this; }
@@ -131,7 +138,17 @@ class Intervalo {
   isPartOfMerge() { return false; } getMergedRanges() { return []; } merge() { return this; } breakApart() { return this; }
   getDataValidation() { return null; } getDataValidations() { return this.mapa(() => null); }
   insertCheckboxes() { return this; }
-  copyTo() { return this; }
+  copyTo(dest, tipo) {   // PASTE_VALUES (3): valores; PASTE_FORMAT (1): cor de fundo
+    if (!dest || !dest.sh) return this;
+    for (let i = 0; i < this.nr; i++) for (let j = 0; j < this.nc; j++) {
+      const r1 = this.r + i, c1 = this.c + j, r2 = dest.r + i, c2 = dest.c + j;
+      if (tipo === 3) dest.sh.set(r2, c2, this.sh.get(r1, c1));
+      if (tipo === 1) { const f = this.sh.fundo[this.sh.k(r1, c1)]; if (f) dest.sh.fundo[dest.sh.k(r2, c2)] = f; else delete dest.sh.fundo[dest.sh.k(r2, c2)]; }
+    }
+    return this;
+  }
+  clearDataValidations() { return this; }
+  setRichTextValue(rt) { this.sh.set(this.r, this.c, rt.texto); this.sh.link = this.sh.link || {}; this.sh.link[this.sh.k(this.r, this.c)] = rt.url; return this; }
   createTextFinder(t) {
     const it = this; const o = { inteira: false, re: false, caixa: false };
     const api = {
@@ -161,6 +178,7 @@ class Arquivo {   // planilha inteira (Spreadsheet + File do Drive)
   getUrl() { return 'https://docs.google.com/spreadsheets/d/' + this.id; }
   getSheets() { return this.abas; }
   getSheetByName(n) { return this.abas.find(a => a.nome === n) || null; }
+  deleteSheet(a) { this.abas = this.abas.filter(x => x !== a); this.mexeu(); }
   insertSheet(n) { const a = new Planilha(this, n, 1000, 26); this.abas.push(a); return a; }
   isTrashed() { return this.lixo; } setTrashed(b) { this.lixo = b; }
   getLastUpdated() { return new FDate(this.atual); }
@@ -200,7 +218,8 @@ function novoAmbiente() {
       open: f => arquivos[f.getId()],
       create: n => { const a = new Arquivo(n); a.abas.push(new Planilha(a, 'Página1', 1000, 26, 0)); arquivos[a.id] = a; return a; },
       flush: () => {}, DataValidationCriteria: { CHECKBOX: 'CHECKBOX', VALUE_IN_LIST: 'LIST', VALUE_IN_RANGE: 'RANGE' },
-      CopyPasteType: { PASTE_FORMAT: 1, PASTE_DATA_VALIDATION: 2 }
+      CopyPasteType: { PASTE_FORMAT: 1, PASTE_DATA_VALIDATION: 2, PASTE_VALUES: 3 },
+      newRichTextValue: () => { const o = { texto: '', url: '', setText(t) { o.texto = t; return o; }, setLinkUrl(u) { o.url = u; return o; }, build() { return o; } }; return o; }
     },
     DriveApp: {
       getFileById: id => { if (!arquivos[id]) throw new Error('not found'); return arquivos[id]; },

@@ -390,10 +390,16 @@ function PLAN_gerarAbaImpressao_(ss, sh) {
   try { cache.put(trava, '1', 120); } catch (e) {}
   const hora = Utilities.formatDate(new Date(), CFG_().FUSO, 'HH:mm');
   try {
-    const cfg = CFG_(), ini = cfg.LINHA_INICIO_PASSAGEIROS, rod = RELA_linhaRodape_(sh), n = rod - ini;
-    if (n < 1) throw new Error('lista de passageiros não encontrada');
+    const cfg = CFG_(), ini = cfg.LINHA_INICIO_PASSAGEIROS, rod = RELA_linhaRodape_(sh);
+    if (rod - ini < 1) throw new Error('lista de passageiros não encontrada');
     const C = PAINEL_colunas_(sh), W = sh.getMaxColumns();
-    const vals = sh.getRange(ini, 1, n, W).getDisplayValues();
+    const tudo = sh.getRange(ini, 1, rod - ini, W).getDisplayValues(), forms = sh.getRange(ini, 1, rod - ini, W).getFormulas();
+    // linha(s) de totais logo acima de "CHEFE DO PCAN" (sem nome, com soma em PESO PAX / BAG / Nº BAGAGEM): ficam como estão
+    const colsTot = [C.wp, C.wb, C.bg].filter(Boolean);
+    const ehTotal = i => !String(tudo[i][C.nome - 1]).trim() && colsTot.some(c => forms[i][c - 1] || String(tudo[i][c - 1]).trim());
+    let n = rod - ini; while (n > 0 && ehTotal(n - 1)) n--;           // n = linhas de passageiros (sem os totais)
+    if (n < 1) throw new Error('lista de passageiros não encontrada');
+    const vals = tudo.slice(0, n);
     const todos = vals.map((r, i) => ({ i: i, nome: String(r[C.nome - 1]).trim(), pri: C.pri ? String(r[C.pri - 1]).trim() : '',
                                         sit: C.sit ? String(r[C.sit - 1]).trim().toUpperCase() : '' })).filter(l => l.nome);
     const soPresentes = todos.some(l => /^PRESENTE/.test(l.sit));
@@ -426,6 +432,10 @@ function PLAN_gerarAbaImpressao_(ss, sh) {
       const cinza = Object.keys(conta).sort((x, y) => conta[y] - conta[x])[0] || '#cccccc';
       rg.setBackgrounds(bgs.map((l, i) => l.map(() => i % 2 === 0 ? cinza : '#ffffff')));
     } catch (e) { console.warn('Cores da impressão: ' + e.message); }
+    // tira as linhas que sobraram em branco: fica só 1 linha vazia antes dos totais / "CHEFE DO PCAN"
+    // (totais e rodapé não são mexidos; as fórmulas deles se ajustam sozinhas às linhas que restam)
+    const sobra = n - sel.length - 1;
+    if (sobra > 0) tmp.deleteRows(ini + sel.length + 1, sobra);
     PropertiesService.getScriptProperties().setProperty('IMPR_' + ss.getId(), String(Date.now()));
 
     sh.getRange(PLAN_CEL_LINK).setRichTextValue(SpreadsheetApp.newRichTextValue()
