@@ -19,7 +19,7 @@
 | **MODELO** | "FAZER CÓPIA MODELO RELA": toda RELAÇÃO nova é cópia dele | Google Drive | — |
 | **AGENDA** | Google Agenda "INSCRIÇÃO CAN-BR". `*CRIAR*` / `*EXCLUIR*` na descrição do evento cria ou apaga a RELAÇÃO | Google Agenda | (a automação está no SERVIDOR, `apps-script/40_RELA_AGENDA.gs`) |
 | **BALCÃO** | Tela feita em outra conversa (antes chamada "Painel do voo"): mostra a RELAÇÃO e permite editar/excluir passageiro | Outro projeto do Apps Script (App da Web) | `balcao/` (cópia de guarda) |
-| **LISTA DE ESPERA** | A definir: pode ser o próprio BALCÃO ou outro script | — | `lista-de-espera/` (aguardando o código) |
+| **LISTA DE ESPERA** | Lista de espera / check-in web, feita na conversa "PCAN · LISTA DE ESPERA" | Apps Script (a confirmar) | branch `claude/focused-shannon-l63856`; pasta `lista-de-espera/` |
 | **AUTORIDADES** | "Nomes e CPF's de autoridades": CPF automático e quem é autoridade na antiguidade | Google Drive | — |
 
 **Não usar mais a palavra "painel" sozinha.** Diga DASHBOARD (o site), SERVIDOR (o Apps Script) ou BALCÃO (a tela da outra conversa).
@@ -104,13 +104,14 @@ Testes do SERVIDOR (simulador, sem Google): `node apps-script/testes/rodar.js`.
 
 ## 6. Conversas
 
-Dê o mesmo começo de nome a todas: **"PCAN · ..."**.
+Todas começam com **"PCAN · ..."** (renomeadas em 26/12/2026).
 
-| Conversa | Assunto | Período |
-|---|---|---|
-| **PCAN · SERVIDOR** (esta conversa) | Junção dos scripts no SERVIDOR, sincronização DASHBOARD ⇄ RELAÇÃO, acabamento, nome repetido, impressão na antiguidade, vídeo de treinamento, organização | desde 16/12/2026 |
-| **PCAN · BALCÃO / LISTA DE ESPERA** | BALCÃO ("Painel do voo") e lista de espera | outra(s) conversa(s) |
-| (anterior a 16/12) | Primeira versão da automação da AGENDA (`*CRIAR*` / `*EXCLUIR*`) e do DASHBOARD | outra(s) conversa(s) |
+| Conversa (nome no app do Claude) | Assunto | Branch neste repositório | Período |
+|---|---|---|---|
+| **PCAN · SERVIDOR (relação, agenda, impressão)** | Junção dos scripts no SERVIDOR, sincronização DASHBOARD ⇄ RELAÇÃO, acabamento, nome repetido, impressão na antiguidade, vídeo de treinamento, organização | `claude/tender-mendel-09xuwv` (tudo já no `main`) | desde 16/12/2026 |
+| **PCAN · LISTA DE ESPERA** | Lista de espera / check-in web | `claude/focused-shannon-l63856` (código dessa conversa) | desde 24/12/2026 |
+| **PCAN · GMAIL (automação)** | Automação do Gmail do PCAN-BR | — | 15–16/12/2026 |
+| (conversa no claude.ai, anterior a 16/12) | Primeira versão da automação da AGENDA (`*CRIAR*` / `*EXCLUIR*`) | — | antes de 16/12/2026 |
 
 Regra: **um assunto por conversa**. Código novo feito em outra conversa → guardar neste repositório (pasta da peça) e anotar aqui.
 
