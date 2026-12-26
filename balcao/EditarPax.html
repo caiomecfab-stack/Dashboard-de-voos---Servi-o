@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html><head><base target="_top"><meta charset="utf-8"><style>*{box-sizing:border-box}body{margin:0;padding:6px 14px;font-family:Inter,"Segoe UI",Arial,sans-serif;color:#14264a;background:#fff}button{font:inherit;cursor:pointer}[hidden]{display:none!important}#ed h2{margin:4px 0 12px}
+#ed .gr{display:grid;grid-template-columns:repeat(6,1fr);gap:12px}#ed label{display:block;font-size:12px;font-weight:800;color:#6a7f9f}#ed input{width:100%;margin-top:4px;padding:10px 12px;font-size:17px;border:1px solid #c5d4ea;border-radius:9px;color:#14264a}
+#ed .s2{grid-column:span 2}#ed .s3{grid-column:span 3}#ed .s4{grid-column:span 4}.stt{font-size:12px;font-weight:800;color:#6a7f9f;margin-top:16px}
+#sits{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-top:4px}#sits button{padding:14px 6px;font-size:15px;font-weight:800;border:2px solid #c5d4ea;border-radius:10px;background:#fff;color:#14264a}
+#sits [data-v="PRESENTE"].on{background:#1c7a46;border-color:#1c7a46;color:#fff}#sits [data-v="FALTOU"].on,#sits [data-v="CANCELAR"].on{background:#b3261e;border-color:#b3261e;color:#fff}#sits [data-v="VOLTAR A FILA"].on{background:#56647c;border-color:#56647c;color:#fff}#sits [data-v="-"].on{background:#eab53f;border-color:#eab53f}
+.eb{display:flex;gap:10px;margin-top:20px}.eb button,#okv{border-radius:10px;padding:11px 22px;font-size:15px;font-weight:800;border:1px solid #c5d4ea;background:#fff;color:#14264a}#sal,#okv{background:#0b2a52!important;border-color:#0b2a52!important;color:#fff!important}.eb .ex{color:#b3261e;border-color:#f0b7b2;margin-right:auto}button:disabled{opacity:.5}#er{color:#b3261e;font-weight:700;margin-top:12px}
+</style></head><body><div id="ed"><form id="fm" autocomplete="off"><h2 id="eh"></h2><div class="gr">
+<label class="s4">NOME (com posto)<input name="nome"></label><label class="s2">CPF<input name="cpf"></label>
+<label class="s3">DESTINO<input name="dest" list="l-dest"></label><label class="s3">PRIORIDADE<input name="pri" list="l-pri"></label>
+<label class="s2">PESO DO PAX (kg)<input name="kg" type="number" min="0" step="1"></label><label class="s2">PESO DA BAGAGEM (kg)<input name="bag" type="number" min="0" step="1"></label><label class="s2">N° DE BAGAGENS<input name="vol" type="number" min="0" step="1"></label>
+<label class="s3">RESPONSÁVEL PELA INSCRIÇÃO<input name="resp" list="l-resp"></label><label class="s3">MOTIVO<input name="mot" list="l-mot"></label></div>
+<div class="stt">SITUAÇÃO DO PASSAGEIRO</div><input type="hidden" name="sit"><div id="sits">
+<button type="button" data-v="PRESENTE">✔ Presente</button><button type="button" data-v="-">Aguardando</button><button type="button" data-v="FALTOU">✖ Faltou</button><button type="button" data-v="VOLTAR A FILA">↩ Voltar à fila</button><button type="button" data-v="CANCELAR">⊘ Cancelar</button></div><div id="er"></div><div class="eb"><button type="button" class="ex" id="exc">Excluir passageiro</button><button type="button" id="fec">Fechar sem salvar</button><button class="ok" id="sal">Salvar</button></div>
+<datalist id="l-dest"></datalist><datalist id="l-pri"></datalist><datalist id="l-resp"></datalist><datalist id="l-mot"></datalist></form></div>
+<script>
+const $=s=>document.querySelector(s),esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const EU=Math.random().toString(36).slice(2)+Date.now(),num=x=>Number(String(x).replace(',','.').replace(/[^\d.]/g,''))||0;
+let E=null,renova=null;
+const chama=(fn,args,ok,falha)=>google.script.run.withSuccessHandler(ok).withFailureHandler(falha||(e=>{$('#er').textContent=e.message;ocupado(false)}))[fn](...args);
+const ocupado=v=>['#sal','#exc','#fec'].forEach(x=>$(x).disabled=v||(!E&&x!=='#fec'));
+const fechar=()=>{if(!E)return google.script.host.close();clearInterval(renova);chama('PV_soltar',['',E.lin,EU],()=>google.script.host.close(),()=>google.script.host.close())};
+function marca(v){$('#fm').elements.sit.value=v;document.querySelectorAll('#sits button').forEach(b=>b.classList.toggle('on',b.dataset.v===v))}
+$('#sits').onclick=e=>{const b=e.target.closest('[data-v]');if(b)marca(b.dataset.v)};
+ocupado(true);
+chama('PV_selecionado',[],r=>chama('PV_segurar',['',r.lin,EU],livre=>{
+ if(!livre){$('#eh').textContent=r.antes.nome;$('#er').textContent='Este passageiro está EM USO por outra pessoa.';return ocupado(false)}
+ E=r;const f=$('#fm').elements,a=r.antes,novo=!a.nome;
+ ['nome','cpf','dest','pri','resp','mot'].forEach(k=>f[k].value=a[k]);['kg','bag','vol'].forEach(k=>f[k].value=a[k]===''?'':Math.round(num(a[k])));
+ marca(a.sit);E.ini={};['kg','bag','vol','sit'].forEach(k=>E.ini[k]=f[k].value);
+ Object.keys(r.opcoes).forEach(k=>$('#l-'+k).innerHTML=r.opcoes[k].map(v=>`<option value="${esc(v)}">`).join(''));
+ $('#eh').textContent=novo?'Novo passageiro · linha '+r.lin:a.nome;
+ $('#er').textContent=r.semSit?'Esta relação não tem a coluna SITUAÇÃO.':'';
+ ocupado(false);$('#exc').hidden=novo;f.nome.focus();
+ renova=setInterval(()=>chama('PV_segurar',['',E.lin,EU],()=>{}),30000)}));
+const resposta=r=>{if(!r.ok){ocupado(false);$('#er').textContent=r.motivo;return}fechar()};
+$('#fm').onsubmit=e=>{e.preventDefault();if(!E)return;const f=$('#fm').elements,d={};
+ ['nome','cpf','dest','pri','resp','mot'].forEach(k=>{if(f[k].value!==E.antes[k])d[k]=f[k].value});['kg','bag','vol','sit'].forEach(k=>{if(f[k].value!==E.ini[k])d[k]=f[k].value});
+ if(!Object.keys(d).length)return fechar();
+ if(!f.nome.value.trim()){$('#er').textContent='Escreva o nome do passageiro.';return}
+ ocupado(true);$('#er').textContent='';chama('PV_salvar',['',E.lin,EU,E.antes,d],resposta)};
+$('#exc').onclick=()=>{if(!E||!confirm('Excluir '+E.antes.nome+' desta relação?\n\nOs dados dessa linha serão apagados.'))return;ocupado(true);chama('PV_excluir',['',E.lin,EU,E.antes],resposta)};
+$('#fec').onclick=fechar;
+document.addEventListener('keydown',e=>{if(e.key==='Escape')fechar()});
+</script></body></html>

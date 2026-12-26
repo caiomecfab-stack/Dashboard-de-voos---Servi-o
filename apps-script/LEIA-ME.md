@@ -1,5 +1,7 @@
 # PCAN-BR: agenda + painel em um projeto só
 
+> Visão geral do sistema, nomes oficiais (DASHBOARD, SERVIDOR, BALCÃO…), decisões e pendências: veja o [`MAPA.md`](../MAPA.md) na raiz. Este arquivo é o guia de instalação do **SERVIDOR**.
+
 ## O que mudou e por quê
 
 O problema de antes: dois scripts diferentes (o da Agenda e o do Painel) escreviam nas mesmas relações, cada um com a sua própria trava. A cada check-in, o script do painel **reescrevia e reordenava a lista inteira**. Por isso nomes que estavam sendo digitados eram apagados, renomeados ou mudavam de linha.
