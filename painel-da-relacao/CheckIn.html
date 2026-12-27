@@ -7,7 +7,7 @@ main{padding:14px 20px}#q{width:100%;border:3px solid #c5cede;border-radius:10px
 #st{min-height:22px;margin-top:8px;font-size:16px;font-weight:bold;color:#137333}#st.mal{color:#b3261e}
 #voos button{display:block;width:100%;text-align:left;margin-top:10px;padding:18px 20px;font-size:24px;font-weight:bold;border:3px solid #c5cede;border-radius:10px;background:#fff}
 #filtros{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 6px}#filtros button{border:2px solid #c5cede;background:#fff;border-radius:16px;padding:4px 12px;font-size:15px;font-weight:bold}#filtros button.on{background:#0b2a52;border-color:#0b2a52;color:#fff}
-#lista{max-height:calc(100vh - 275px);min-height:150px;overflow-y:auto}
+#lista{max-height:calc(100vh - 320px);min-height:150px;overflow-y:auto}
 #lista div{padding:9px 14px;font-size:22px;font-weight:bold;border-bottom:1px solid #e3e8f2;display:flex;justify-content:space-between;cursor:pointer}
 #lista div.on{background:#dbe8fd}#lista small{font-size:14px;color:#5b6b88;align-self:center;white-space:nowrap;margin-left:12px}
 #lista b{display:inline-block;min-width:130px;text-align:center;border-radius:12px;padding:3px 10px;margin-left:8px;color:#fff;background:#5b6b88}
@@ -36,6 +36,9 @@ button:disabled{opacity:.5}
 #linfo{display:flex;gap:12px;align-items:center;justify-content:space-between;min-height:30px;margin-top:4px;font-size:18px;font-weight:bold}
 #linfo.mal{color:#b3261e}#prox{border:2px solid #0b2a52;background:#fff;border-radius:8px;font-size:16px;font-weight:bold;padding:3px 10px;white-space:nowrap}
 @media (max-height:749px){main{padding-top:8px}#nome{font-size:36px}#dados{margin-bottom:6px;font-size:18px}.tres input{height:58px;font-size:38px}.tres.txt{margin-top:8px}.tres.txt input{height:40px}#lac{margin-top:8px}#lac input{height:40px;font-size:24px}#ok{margin-top:6px;padding:10px;font-size:24px}#semp{margin-top:6px;padding:7px}.outros{margin-top:8px}.outros button{padding:8px}}
+#abas{display:flex;flex-wrap:wrap;gap:4px;background:#e3e8f2;padding:6px 20px 0}
+#abas span{display:flex;border-radius:8px 8px 0 0;background:#c5cede}#abas span.on{background:#fff}
+#abas button{background:none;border:0;font-size:16px;font-weight:bold;padding:8px 12px}#abas button+button{padding:8px 10px;color:#5b6b88}
 /* ficha do passageiro grande, quando a tela tem altura para ela */
 @media (min-height:750px){
 #fm{max-width:1400px;margin:0 auto}
@@ -48,6 +51,7 @@ button:disabled{opacity:.5}
 }
 </style></head><body>
 <div id="top"><span id="voo">CHECK-IN</span><span><span id="cont"></span> &nbsp; <button id="fec" type="button">Fechar</button></span></div>
+<div id="abas" hidden></div>
 <main>
 <div id="voos" hidden></div>
 <button type="button" id="mais">+ Incluir passageiro</button>
@@ -147,6 +151,7 @@ function abrir(p) {
   el('dados').innerHTML = 'DESTINO <b>' + esc(p.dest || '—') + '</b> · PRIORIDADE <b>' + esc(p.pri || '—') + '</b> · ' + esc(p.sit === '-' ? 'aguardando' : p.sit);
   el('lista').hidden = el('q').hidden = el('mais').hidden = el('filtros').hidden = true;
   el('fm').hidden = false;
+  desenharAbas();
   travar(false);
   f.kg.focus();
   f.kg.select();
@@ -171,6 +176,7 @@ function voltar() {
   el('fm').hidden = true;
   el('lista').hidden = el('q').hidden = el('mais').hidden = el('filtros').hidden = false;
   el('q').value = '';
+  desenharAbas();
   listar();
   el('q').focus();
 }
@@ -195,6 +201,7 @@ function novoPassageiro() {
   lacres();
   el('lista').hidden = el('q').hidden = el('mais').hidden = el('filtros').hidden = true;
   el('fm').hidden = false;
+  desenharAbas();
   el('ok').disabled = el('semp').disabled = false;
   (f.nome.value ? f.kg : f.nome).focus();
 }
@@ -261,13 +268,14 @@ function salvar(sit, semPeso, confirmado, lacreOk) {
   }
   if (!lacreOk && !D.semLacre && sit === 'PRESENTE' && f.lacre.value.trim() && repetido()) return confirmarLacre(function () { salvar(sit, semPeso, confirmado, true); });
   if (!D.semSit) d.sit = sit;
-  var solta = function () { chama('PV_soltar', [ID, p.lin, EU]); };
+  var de = ID, onde = ABAS.length > 1 ? ' [' + curto(ABAS.filter(function (a) { return a.id === ID; })[0].nome) + ']' : '';
+  var solta = function () { chama('PV_soltar', [de, p.lin, EU]); };
   voltar();
   if (!Object.keys(d).length) { solta(); return aviso(p.nome + ': nada a mudar.'); }
   pendentes++;
   aviso('Salvando ' + p.nome + '…');
-  var falhou = function (motivo) { pendentes--; aviso('NÃO SALVOU ' + p.nome + ': ' + motivo, true); solta(); carregar(); };
-  chama('PV_salvar', [ID, p.lin, EU, p, d], function (r) {
+  var falhou = function (motivo) { pendentes--; aviso('NÃO SALVOU ' + p.nome + onde + ': ' + motivo, true); solta(); carregar(); };
+  chama('PV_salvar', [de, p.lin, EU, p, d], function (r) {
     if (!r.ok) return falhou(r.motivo);
     pendentes--;
     aviso('✔ ' + p.nome + ' — ' + ROTULO[sit] + ' salvo' + (D.semSit ? ' (esta relação não tem coluna SITUAÇÃO)' : ''));
@@ -352,6 +360,45 @@ el('fm').elements.lacre.onblur = function () {
 el('fm').addEventListener('keydown', function (e) {
   if (e.key === '+' && !el('prox').hidden && !el('linfo').hidden) { e.preventDefault(); el('prox').onclick(); }
 });
+// vários voos abertos, um por aba (ficam guardados neste computador)
+var ABAS = [];
+function curto(n) { return String(n).replace(/^\s*RELA\S*\s+/i, '').replace(/(\d\d\.\d\d)\.\d\d/, '$1'); }
+function guardarAbas() { try { localStorage.setItem('pcan_abas', JSON.stringify(ABAS)); } catch (e) {} }
+function desenharAbas() {
+  el('abas').hidden = !NA_WEB || !ABAS.length || !!E;
+  el('abas').innerHTML = ABAS.map(function (v, i) {
+    return '<span' + (v.id === ID ? ' class="on"' : '') + '><button type="button" data-a="' + i + '">' + esc(curto(v.nome)) +
+      '</button><button type="button" data-x="' + i + '" title="Fechar esta aba">×</button></span>';
+  }).join('');
+}
+function abrirVoo(v) {
+  var aba = ABAS.filter(function (a) { return a.id === v.id; })[0];
+  if (!aba) ABAS.push(aba = { id: v.id, nome: v.nome });
+  ID = aba.id;
+  D = null;
+  FILTRO = aba.filtro || '';
+  guardarAbas();
+  desenharAbas();
+  el('voos').hidden = true;
+  el('q').hidden = el('lista').hidden = el('fec').hidden = el('mais').hidden = false;
+  el('filtros').hidden = true;
+  el('lista').innerHTML = '';
+  el('q').value = '';
+  el('cont').textContent = '';
+  el('voo').textContent = 'CHECK-IN · ' + curto(aba.nome);
+  aviso('Carregando a lista…');
+  carregar(function () { aviso(''); });
+  el('q').focus();
+}
+el('abas').onclick = function (e) {
+  var b = e.target.closest('button');
+  if (!b) return;
+  if (b.hasAttribute('data-a')) return abrirVoo(ABAS[b.getAttribute('data-a')]);
+  var fora = ABAS.splice(Number(b.getAttribute('data-x')), 1)[0];
+  guardarAbas();
+  if (fora.id !== ID) return desenharAbas();
+  if (ABAS.length) abrirVoo(ABAS[0]); else escolherVoo();
+};
 el('q').oninput = listar;
 el('q').onkeydown = function (e) {
   // busca vazia: Enter não abre ninguém (só se escolher com as setas)
@@ -382,6 +429,7 @@ function escolherVoo() {
   el('cont').textContent = '';
   el('q').hidden = el('lista').hidden = el('fec').hidden = el('mais').hidden = el('filtros').hidden = true;
   el('voos').hidden = false;
+  desenharAbas();
   aviso('Carregando os voos…');
   chama('PV_listar', [], mostrarVoos);
 }
@@ -393,21 +441,13 @@ function mostrarVoos(r) {
 }
 el('voos').onclick = function (e) {
   var b = e.target.closest('[data-r]');
-  if (!b) return;
-  ID = RELAS[b.getAttribute('data-r')].id;
-  FILTRO = '';
-  el('voos').hidden = true;
-  el('q').hidden = el('lista').hidden = el('fec').hidden = el('mais').hidden = false;
-  el('lista').innerHTML = '';
-  el('q').value = '';
-  aviso('Carregando a lista…');
-  carregar(function () { aviso(''); });
-  el('q').focus();
+  if (b) abrirVoo(RELAS[b.getAttribute('data-r')]);
 };
 el('filtros').onclick = function (e) {
   var b = e.target.closest('[data-f]');
   if (!b) return;
   FILTRO = b.getAttribute('data-f');
+  ABAS.forEach(function (a) { if (a.id === ID) a.filtro = FILTRO; });
   el('q').value = '';
   filtros();
   listar();
@@ -420,8 +460,13 @@ function entrar() {
     try { localStorage.setItem('pcan_senha', SENHA); } catch (e) {}
     if (r === null) { el('q').focus(); return carregar(function () { aviso(''); }); }
     NA_WEB = true;
-    el('fec').textContent = 'Trocar de voo';
-    escolherVoo();
+    el('fec').textContent = '+ Abrir outro voo';
+    var salvas = [];
+    try { salvas = JSON.parse(localStorage.getItem('pcan_abas') || '[]'); } catch (e) {}
+    // só volta a aba de voo que ainda está na lista
+    RELAS = r;
+    ABAS = salvas.filter(function (a) { return r.some(function (v) { return v.id === a.id; }); });
+    if (ABAS.length) abrirVoo(ABAS[0]); else escolherVoo();
   }, function (e) {
     var t = String(e.message), i = t.indexOf('SENHA:');
     if (i < 0) return aviso('Erro: ' + t, true);
