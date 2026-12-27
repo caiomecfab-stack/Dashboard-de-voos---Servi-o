@@ -69,8 +69,16 @@ function PV_abrirRelacao_(id) {
   const C = {
     nome: col(/^NOME DO PASSAGEIRO$/), cpf: col(/^CPF ?:?$/), dest: col(/^DEST(INO)? ?:?$/), pri: col(/^PRIORIDADE$/),
     kg: col(/^PAX$/), bag: col(/^BAG$/), vol: col(/^N ?[°ºO]?\.? ?(DE )?BAGAGE(M|NS)$/),
-    resp: col(/^RESPONS/), mot: col(/^MOTIVO$/), sit: col(/^SITUACAO\b/)
+    resp: col(/^RESPONS/), mot: col(/^MOTIVO$/), sit: col(/^SITUACAO\b/), lacre: col(/^LACRE$/)
   };
+  // cores dos lacres: tabela DESTINO | COR na própria relação
+  const cores = {};
+  for (let i = 0; i < Math.min(40, v.length); i++) {
+    const c = v[i].findIndex((t, j) => PV_sa_(t) === 'DESTINO' && PV_sa_(v[i][j + 1]) === 'COR');
+    if (c < 0) continue;
+    v.slice(i + 1, i + 32).forEach(l => { const d = String(l[c]).trim().toUpperCase(), cor = String(l[c + 1]).trim().toUpperCase(); if (d && cor) cores[d] = cor; });
+    break;
+  }
   const aoLado = re => {
     for (const l of topo) for (let c = 0; c < l.length; c++) if (re.test(PV_sa_(l[c])))
       for (let d = c + 1; d <= c + 4 && d < l.length; d++) if (String(l[d]).trim()) return String(l[d]).trim();
@@ -92,10 +100,10 @@ function PV_abrirRelacao_(id) {
   const escondida = lin => oculta('isRowHiddenByUser', lin);
   const visivel = lin => !escondida(lin) && !oculta('isRowHiddenByFilter', lin);
   const txt = (l, c) => c < 0 ? '' : String(l[c]).trim();
-  return { ss: ss, sh: sh, v: v, C: C, fim: fim, aoLado: aoLado, escondida: escondida, visivel: visivel };
+  return { ss: ss, sh: sh, v: v, C: C, fim: fim, aoLado: aoLado, escondida: escondida, visivel: visivel, cores: cores };
 }
 
-const PV_CAMPOS = ['nome', 'cpf', 'dest', 'pri', 'kg', 'bag', 'vol', 'resp', 'mot', 'sit'];
+const PV_CAMPOS = ['nome', 'cpf', 'dest', 'pri', 'kg', 'bag', 'vol', 'resp', 'mot', 'sit', 'lacre'];
 
 function PV_pax_(l, C) {
   const p = {};
@@ -116,7 +124,7 @@ function PV_ler(id, eu) {
   pax.forEach(p => { const dono = uso[PV_chave_(ss, p.lin)]; p.uso = !!dono && dono !== eu; });
   return {
     titulo: ss.getName(), url: ss.getUrl(), modelo: aoLado(/^MODELO ?:/), rota: aoLado(/^ROTA ?:/), data: aoLado(/^DATA DO VOO/),
-    semSit: C.sit < 0, chamada: aoLado(/^CHAMADA ?:/), decolagem: aoLado(/^DECOLAGEM ?:/), pax: pax,
+    semSit: C.sit < 0, semLacre: C.lacre < 0, cores: R.cores, chamada: aoLado(/^CHAMADA ?:/), decolagem: aoLado(/^DECOLAGEM ?:/), pax: pax,
     lido: Utilities.formatDate(new Date(), ss.getSpreadsheetTimeZone(), 'HH:mm:ss')
   };
 }
@@ -240,6 +248,11 @@ function PV_valor_(k, t) {
     if (!/^\d{1,4}$/.test(t)) throw new Error('Peso e número de bagagens: use só número inteiro.');
     return Number(t);
   }
+  if (k === 'lacre') {
+    const n = t.split(/[\s,;\/]+/).filter(Boolean);
+    if (n.some(x => !/^\d{1,7}$/.test(x))) throw new Error('Lacre: use só números, com até 7 dígitos, separados por espaço.');
+    return n.length === 1 ? Number(n[0]) : n.join(' ');
+  }
   if (k === 'sit') return t || '-';
   if (k === 'cpf' && /^\d{11}$/.test(t)) return t.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4');
   if (/^[=+\-@]/.test(t) || (k === 'cpf' && /^\d+$/.test(t))) return "'" + t;
@@ -287,6 +300,7 @@ function PV_escrever_(R, lin, novos, agora) {
   try {
     Object.keys(novos).forEach(k => {
       const cel = R.sh.getRange(lin, R.C[k] + 1), velho = cel.getValue();
+      if (k === 'lacre' && typeof novos[k] === 'number') { try { cel.setNumberFormat('0000000'); } catch (e) {} }
       cel.setValue(novos[k]);
       feitos.push([cel, velho]);
     });
@@ -369,7 +383,7 @@ function PV_linhaNova_(R) {
   const modelo = sh.getRange(origem, 1, 1, larg), nova = sh.getRange(lin, 1, 1, larg), T = SpreadsheetApp.CopyPasteType;
   modelo.copyTo(nova, T.PASTE_FORMAT, false);
   modelo.copyTo(nova, T.PASTE_DATA_VALIDATION, false);
-  modelo.getFormulas()[0].forEach((f, c) => { if (f) sh.getRange(origem, c + 1).copyTo(sh.getRange(lin, c + 1), T.PASTE_FORMULA, false); });
+  modelo.getFormulas()[0].forEach((f, c) => { if (f && !/ARRAYFORMULA/i.test(f)) sh.getRange(origem, c + 1).copyTo(sh.getRange(lin, c + 1), T.PASTE_FORMULA, false); });
   SpreadsheetApp.flush();
   return lin;
 }

@@ -151,3 +151,4 @@ Regra: **um assunto por conversa**. Código novo feito em outra conversa → gua
 - Relação (27/12): `painel-da-relacao/confirmar-presente.gs` pergunta antes de tirar o PRESENTE na própria planilha; colar no MODELO e em cada relação já criada (pendente o usuário colar).
 - Check-in (27/12): atalho do serviço = link + `?chave=SENHA` (entra sem digitar). O link completo não vai para o repositório.
 - Check-in (27/12): a tabela de totais foi retirada a pedido do usuário; ficam os filtros com quantidade e "PRESENTES x de y".
+- Check-in (27/12): campo LACRE (grava só a coluna Q; R e S seguem pelas fórmulas), cor do destino pela tabela DESTINO/COR, "usar o próximo" (tecla +) e aviso de lacre repetido ou quantidade diferente. Pendente: gerenciar vários voos ao mesmo tempo (pedido repassado pela conversa SERVIDOR; aguarda o usuário).

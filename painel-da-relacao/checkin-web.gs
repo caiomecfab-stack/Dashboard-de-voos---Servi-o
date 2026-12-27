@@ -60,8 +60,16 @@ function PV_abrirRelacao_(id) {
   const C = {
     nome: col(/^NOME DO PASSAGEIRO$/), cpf: col(/^CPF ?:?$/), dest: col(/^DEST(INO)? ?:?$/), pri: col(/^PRIORIDADE$/),
     kg: col(/^PAX$/), bag: col(/^BAG$/), vol: col(/^N ?[°ºO]?\.? ?(DE )?BAGAGE(M|NS)$/),
-    resp: col(/^RESPONS/), mot: col(/^MOTIVO$/), sit: col(/^SITUACAO\b/)
+    resp: col(/^RESPONS/), mot: col(/^MOTIVO$/), sit: col(/^SITUACAO\b/), lacre: col(/^LACRE$/)
   };
+  // cores dos lacres: tabela DESTINO | COR na própria relação
+  const cores = {};
+  for (let i = 0; i < Math.min(40, v.length); i++) {
+    const c = v[i].findIndex((t, j) => PV_sa_(t) === 'DESTINO' && PV_sa_(v[i][j + 1]) === 'COR');
+    if (c < 0) continue;
+    v.slice(i + 1, i + 32).forEach(l => { const d = String(l[c]).trim().toUpperCase(), cor = String(l[c + 1]).trim().toUpperCase(); if (d && cor) cores[d] = cor; });
+    break;
+  }
   const aoLado = re => {
     for (const l of topo) for (let c = 0; c < l.length; c++) if (re.test(PV_sa_(l[c])))
       for (let d = c + 1; d <= c + 4 && d < l.length; d++) if (String(l[d]).trim()) return String(l[d]).trim();
@@ -83,10 +91,10 @@ function PV_abrirRelacao_(id) {
   const escondida = lin => oculta('isRowHiddenByUser', lin);
   const visivel = lin => !escondida(lin) && !oculta('isRowHiddenByFilter', lin);
   const txt = (l, c) => c < 0 ? '' : String(l[c]).trim();
-  return { ss: ss, sh: sh, v: v, C: C, fim: fim, aoLado: aoLado, escondida: escondida, visivel: visivel };
+  return { ss: ss, sh: sh, v: v, C: C, fim: fim, aoLado: aoLado, escondida: escondida, visivel: visivel, cores: cores };
 }
 
-const PV_CAMPOS = ['nome', 'cpf', 'dest', 'pri', 'kg', 'bag', 'vol', 'resp', 'mot', 'sit'];
+const PV_CAMPOS = ['nome', 'cpf', 'dest', 'pri', 'kg', 'bag', 'vol', 'resp', 'mot', 'sit', 'lacre'];
 
 function PV_pax_(l, C) {
   const p = {};
@@ -107,7 +115,7 @@ function PV_ler_(id, eu) {
   pax.forEach(p => { const dono = uso[PV_chave_(ss, p.lin)]; p.uso = !!dono && dono !== eu; });
   return {
     titulo: ss.getName(), url: ss.getUrl(), modelo: aoLado(/^MODELO ?:/), rota: aoLado(/^ROTA ?:/), data: aoLado(/^DATA DO VOO/),
-    semSit: C.sit < 0, chamada: aoLado(/^CHAMADA ?:/), decolagem: aoLado(/^DECOLAGEM ?:/), pax: pax,
+    semSit: C.sit < 0, semLacre: C.lacre < 0, cores: R.cores, chamada: aoLado(/^CHAMADA ?:/), decolagem: aoLado(/^DECOLAGEM ?:/), pax: pax,
     lido: Utilities.formatDate(new Date(), ss.getSpreadsheetTimeZone(), 'HH:mm:ss')
   };
 }
@@ -142,6 +150,11 @@ function PV_valor_(k, t) {
     if (t === '') return '';
     if (!/^\d{1,4}$/.test(t)) throw new Error('Peso e número de bagagens: use só número inteiro.');
     return Number(t);
+  }
+  if (k === 'lacre') {
+    const n = t.split(/[\s,;\/]+/).filter(Boolean);
+    if (n.some(x => !/^\d{1,7}$/.test(x))) throw new Error('Lacre: use só números, com até 7 dígitos, separados por espaço.');
+    return n.length === 1 ? Number(n[0]) : n.join(' ');
   }
   if (k === 'sit') return t || '-';
   if (k === 'cpf' && /^\d{11}$/.test(t)) return t.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4');
@@ -190,6 +203,7 @@ function PV_escrever_(R, lin, novos, agora) {
   try {
     Object.keys(novos).forEach(k => {
       const cel = R.sh.getRange(lin, R.C[k] + 1), velho = cel.getValue();
+      if (k === 'lacre' && typeof novos[k] === 'number') { try { cel.setNumberFormat('0000000'); } catch (e) {} }
       cel.setValue(novos[k]);
       feitos.push([cel, velho]);
     });
@@ -272,7 +286,7 @@ function PV_linhaNova_(R) {
   const modelo = sh.getRange(origem, 1, 1, larg), nova = sh.getRange(lin, 1, 1, larg), T = SpreadsheetApp.CopyPasteType;
   modelo.copyTo(nova, T.PASTE_FORMAT, false);
   modelo.copyTo(nova, T.PASTE_DATA_VALIDATION, false);
-  modelo.getFormulas()[0].forEach((f, c) => { if (f) sh.getRange(origem, c + 1).copyTo(sh.getRange(lin, c + 1), T.PASTE_FORMULA, false); });
+  modelo.getFormulas()[0].forEach((f, c) => { if (f && !/ARRAYFORMULA/i.test(f)) sh.getRange(origem, c + 1).copyTo(sh.getRange(lin, c + 1), T.PASTE_FORMULA, false); });
   SpreadsheetApp.flush();
   return lin;
 }
@@ -320,6 +334,12 @@ const PV_CHECKIN_ = [
 ".caixa button{border:2px solid #0b2a52;background:#fff;border-radius:10px;font-size:20px;font-weight:bold;padding:12px 22px;margin:14px 6px 0}",
 ".caixa input{width:100%;margin-top:12px;border:3px solid #c5cede;border-radius:10px;padding:10px;font-size:24px;text-align:center}",
 "#sim{border-color:#b3261e;color:#b3261e}",
+"#lac{display:flex;gap:16px;margin-top:12px;align-items:stretch}#lac label{flex:2;font-size:15px;font-weight:bold;color:#5b6b88}",
+"#lac input{display:block;width:100%;margin-top:6px;border:3px solid #c5cede;border-radius:10px;height:52px;font-size:30px;font-weight:bold;text-align:center;color:#0b2a52}",
+"#cor{flex:1;border-radius:10px;border:3px solid #c5cede;display:flex;align-items:center;justify-content:center;text-align:center;font-size:26px;font-weight:bold}",
+"#linfo{display:flex;gap:12px;align-items:center;justify-content:space-between;min-height:30px;margin-top:4px;font-size:18px;font-weight:bold}",
+"#linfo.mal{color:#b3261e}#prox{border:2px solid #0b2a52;background:#fff;border-radius:8px;font-size:16px;font-weight:bold;padding:3px 10px;white-space:nowrap}",
+"@media (max-height:749px){main{padding-top:8px}#nome{font-size:36px}#dados{margin-bottom:6px;font-size:18px}.tres input{height:58px;font-size:38px}.tres.txt{margin-top:8px}.tres.txt input{height:40px}#lac{margin-top:8px}#lac input{height:40px;font-size:24px}#ok{margin-top:6px;padding:10px;font-size:24px}#semp{margin-top:6px;padding:7px}.outros{margin-top:8px}.outros button{padding:8px}}",
 "/* ficha do passageiro grande, quando a tela tem altura para ela */",
 "@media (min-height:750px){",
 "#fm{max-width:1400px;margin:0 auto}",
@@ -344,6 +364,8 @@ const PV_CHECKIN_ = [
 "<div class=\"tres txt novo\" hidden><label style=\"flex:3\">NOME (com posto)<input name=\"nome\"></label><label>DESTINO<input name=\"dest\"></label><label>PRIORIDADE<input name=\"pri\" inputmode=\"numeric\"></label></div>",
 "<div class=\"tres\"><label>PESO DO PASSAGEIRO (kg)<input name=\"kg\" inputmode=\"numeric\"></label><label>PESO DA BAGAGEM (kg)<input name=\"bag\" inputmode=\"numeric\"></label><label>Nº BAGAGEM<input name=\"vol\" inputmode=\"numeric\"></label></div>",
 "<div class=\"tres txt\"><label>CPF<input name=\"cpf\"></label><label>RESPONSÁVEL PELA INSCRIÇÃO<input name=\"resp\"></label><label>MOTIVO<input name=\"mot\"></label></div>",
+"<div id=\"lac\"><label>LACRE (1º número; fora de sequência, separe com espaço)<input name=\"lacre\" inputmode=\"numeric\"></label><div id=\"cor\"></div></div>",
+"<div id=\"linfo\"><span id=\"ltxt\"></span><button type=\"button\" id=\"prox\" hidden></button></div>",
 "<button id=\"ok\">✔ PRESENTE — salvar e chamar o próximo (Enter)</button>",
 "<button type=\"button\" id=\"semp\" hidden>Marcar presente SEM o peso do passageiro</button>",
 "<div class=\"outros\"><button type=\"button\" data-v=\"FALTOU\">Faltou</button><button type=\"button\" data-v=\"VOLTAR A FILA\">Voltar à fila</button><button type=\"button\" data-v=\"CANCELAR\">Cancelar embarque</button><button type=\"button\" id=\"volta\">Voltar sem salvar (Esc)</button></div>",
@@ -423,6 +445,8 @@ const PV_CHECKIN_ = [
 "  var f = el('fm').elements;",
 "  ['kg', 'bag', 'vol'].forEach(function (k) { E.ini[k] = f[k].value = inteiro(p[k]); });",
 "  ['cpf', 'resp', 'mot'].forEach(function (k) { E.ini[k] = f[k].value = p[k]; });",
+"  E.ini.lacre = f.lacre.value = partes(p.lacre).map(function (x) { return /^\\d{1,7}$/.test(x) ? sete(x) : x; }).join(' ');",
+"  lacres();",
 "  el('nome').textContent = p.nome;",
 "  el('dados').innerHTML = 'DESTINO <b>' + esc(p.dest || '—') + '</b> · PRIORIDADE <b>' + esc(p.pri || '—') + '</b> · ' + esc(p.sit === '-' ? 'aguardando' : p.sit);",
 "  el('lista').hidden = el('q').hidden = el('mais').hidden = el('filtros').hidden = true;",
@@ -472,19 +496,31 @@ const PV_CHECKIN_ = [
 "  E = { novo: true };",
 "  if (!/\\d/.test(digitado)) f.nome.value = digitado.toUpperCase();",
 "  f.dest.value = String(D.rota).split('-').pop().trim();",
+"  lacres();",
 "  el('lista').hidden = el('q').hidden = el('mais').hidden = el('filtros').hidden = true;",
 "  el('fm').hidden = false;",
 "  el('ok').disabled = el('semp').disabled = false;",
 "  (f.nome.value ? f.kg : f.nome).focus();",
 "}",
 "el('mais').onclick = novoPassageiro;",
-"function incluir(semPeso) {",
+"function confirmarLacre(segue) {",
+"  var r = repetido();",
+"  respondeu = segue;",
+"  el('pergunta').innerHTML = 'O lacre <b>' + sete(r.n) + '</b> já está em<br><b>' + esc(r.nome) + '</b>.<br>Salvar mesmo assim?';",
+"  el('nao').textContent = 'Não, corrigir'; el('sim').textContent = 'Sim, salvar';",
+"  el('conf').hidden = false;",
+"  el('nao').focus();",
+"}",
+"function incluir(semPeso, confirmado) {",
 "  var f = el('fm').elements, d = {}, meu = E;",
 "  if (el('ok').disabled) return;",
-"  ['nome', 'cpf', 'dest', 'pri', 'kg', 'bag', 'vol', 'resp', 'mot'].forEach(function (k) { d[k] = f[k].value.trim(); });",
+"  ['nome', 'cpf', 'dest', 'pri', 'kg', 'bag', 'vol', 'resp', 'mot', 'lacre'].forEach(function (k) { d[k] = f[k].value.trim(); });",
 "  if (!d.nome) { f.nome.focus(); return aviso('Escreva o nome do passageiro.', true); }",
 "  if (['kg', 'bag', 'vol'].some(function (k) { return !/^\\d{0,4}$/.test(d[k]); })) return aviso('Peso e bagagem: use só número inteiro.', true);",
 "  if (!semPeso && !(Number(d.kg) > 0)) { el('semp').hidden = false; f.kg.focus(); return aviso('Falta o peso do passageiro. Digite o peso e aperte Enter.', true); }",
+"  if (D.semLacre) d.lacre = '';",
+"  if (partes(d.lacre).some(function (x) { return !/^\\d{1,7}$/.test(x); })) return aviso('Lacre: use só números, até 7 dígitos.', true);",
+"  if (!confirmado && d.lacre && repetido()) return confirmarLacre(function () { incluir(semPeso, true); });",
 "  el('ok').disabled = el('semp').disabled = true;",
 "  pendentes++;",
 "  aviso('Incluindo ' + d.nome + '…');",
@@ -499,7 +535,7 @@ const PV_CHECKIN_ = [
 "}",
 "",
 "// salva em segundo plano: a busca volta na hora para o próximo",
-"function salvar(sit, semPeso, confirmado) {",
+"function salvar(sit, semPeso, confirmado, lacreOk) {",
 "  if (!E) return;",
 "  if (E.novo) return incluir(semPeso);",
 "  // ainda confirmando a linha: guarda o Enter e salva assim que liberar",
@@ -523,6 +559,11 @@ const PV_CHECKIN_ = [
 "    f.kg.focus();",
 "    return aviso('Falta o peso do passageiro. Digite o peso e aperte Enter.', true);",
 "  }",
+"  if (!D.semLacre && f.lacre.value.trim() !== E.ini.lacre) {",
+"    if (partes(f.lacre.value).some(function (x) { return !/^\\d{1,7}$/.test(x); })) return aviso('Lacre: use só números, até 7 dígitos.', true);",
+"    d.lacre = f.lacre.value.trim();",
+"  }",
+"  if (!lacreOk && !D.semLacre && sit === 'PRESENTE' && f.lacre.value.trim() && repetido()) return confirmarLacre(function () { salvar(sit, semPeso, confirmado, true); });",
 "  if (!D.semSit) d.sit = sit;",
 "  var solta = function () { chama('PV_soltar', [ID, p.lin, EU]); };",
 "  voltar();",
@@ -540,6 +581,7 @@ const PV_CHECKIN_ = [
 "}",
 "var respondeu = null;",
 "function perguntar(sit, semPeso) {",
+"  el('nao').textContent = 'Não, manter presente'; el('sim').textContent = 'Sim, tirar o presente';",
 "  respondeu = function () { salvar(sit, semPeso, true); };",
 "  el('pergunta').innerHTML = 'Deseja realmente <b>tirar o PRESENTE</b> de<br><b>' + esc(E.p.nome) + '</b>?<br>Ficará como <b>' + esc(ROTULO[sit]) + '</b>.';",
 "  el('conf').hidden = false;",
@@ -548,6 +590,72 @@ const PV_CHECKIN_ = [
 "el('nao').onclick = function () { el('conf').hidden = true; respondeu = null; };",
 "el('sim').onclick = function () { el('conf').hidden = true; if (respondeu) respondeu(); respondeu = null; };",
 "el('conf').onkeydown = function (e) { if (e.key === 'Escape') el('nao').onclick(); };",
+"var CORES = { 'AMARELO': '#fde047', 'AMARELA': '#fde047', 'AZUL': '#1d4ed8', 'AZUL CLARO': '#7dd3fc', 'VERDE': '#15803d', 'VERMELHO': '#c81e1e', 'VERMELHA': '#c81e1e',",
+"  'LARANJA': '#f97316', 'ROXO': '#6d28d9', 'ROXA': '#6d28d9', 'LILAS': '#c4b5fd', 'ROSA': '#f9a8d4', 'BRANCO': '#ffffff', 'BRANCA': '#ffffff', 'PRETO': '#111111', 'PRETA': '#111111', 'CINZA': '#9ca3af', 'MARROM': '#7c4a21' };",
+"var ESCUROS = ['#1d4ed8', '#15803d', '#c81e1e', '#6d28d9', '#111111', '#7c4a21'];",
+"function sete(n) { return ('000000' + n).slice(-7); }",
+"function partes(t) { return String(t || '').split(/[\\s,;\\/]+/).filter(Boolean); }",
+"// todos os lacres de um passageiro: um número só vale para as malas em sequência",
+"function lacresDe(texto, vol) {",
+"  var n = partes(texto).filter(function (x) { return /^\\d{1,7}$/.test(x); }).map(Number);",
+"  if (n.length !== 1) return n;",
+"  var q = Math.min(50, Math.max(1, Number(vol) || 1));",
+"  for (var i = 1; i < q; i++) n.push(n[0] + i);",
+"  return n;",
+"}",
+"function destinoAtual() { return String(E && E.novo ? el('fm').elements.dest.value : E && E.p.dest || '').trim().toUpperCase(); }",
+"function repetido() {",
+"  var f = el('fm').elements, meus = lacresDe(f.lacre.value, f.vol.value), vistos = {}, i;",
+"  for (i = 0; i < meus.length; i++) { if (vistos[meus[i]]) return { n: meus[i], nome: 'este mesmo passageiro' }; vistos[meus[i]] = 1; }",
+"  var outro = null;",
+"  D.pax.forEach(function (p) {",
+"    if (outro || (E.p && p.lin === E.p.lin)) return;",
+"    lacresDe(p.lacre, p.vol).forEach(function (n) { if (vistos[n]) outro = { n: n, nome: p.nome }; });",
+"  });",
+"  return outro;",
+"}",
+"// próximo da sequência: o maior lacre já usado na mesma cor, mais um",
+"function proximo(cor) {",
+"  var maior = 0;",
+"  D.pax.forEach(function (p) {",
+"    if (E.p && p.lin === E.p.lin) return;",
+"    if (((D.cores || {})[p.dest] || p.dest) !== cor) return;",
+"    lacresDe(p.lacre, p.vol).forEach(function (n) { if (n > maior) maior = n; });",
+"  });",
+"  return maior ? maior + 1 : 0;",
+"}",
+"function lacres() {",
+"  if (!D || !E) return;",
+"  el('lac').hidden = el('linfo').hidden = !!D.semLacre;",
+"  if (D.semLacre) return;",
+"  var f = el('fm').elements, dest = destinoAtual(), cor = (D.cores || {})[dest] || '', fundo = CORES[sem(cor)] || '';",
+"  el('cor').textContent = (cor || 'SEM COR') + (dest ? ' · ' + dest : '');",
+"  el('cor').style.background = fundo || '#fff';",
+"  el('cor').style.color = ESCUROS.indexOf(fundo) >= 0 ? '#fff' : '#0b2a52';",
+"  var n = partes(f.lacre.value), vol = Number(f.vol.value) || 1, todos = lacresDe(f.lacre.value, f.vol.value), txt = '', mal = false;",
+"  if (n.some(function (x) { return !/^\\d{1,7}$/.test(x); })) { txt = 'Lacre: use só números, até 7 dígitos.'; mal = true; }",
+"  else if (n.length === 1) txt = vol > 1 ? sete(todos[0]) + ' a ' + sete(todos[todos.length - 1]) + ' · ' + vol + ' malas' : sete(todos[0]);",
+"  else if (n.length > 1) {",
+"    txt = todos.map(sete).join(' / ') + ' · ' + n.length + ' lacres';",
+"    if (n.length !== vol) { txt += ' para ' + vol + ' mala(s): confira'; mal = true; }",
+"  }",
+"  var r = !mal && n.length ? repetido() : null;",
+"  if (r) { txt = 'LACRE REPETIDO ' + sete(r.n) + ': já está em ' + r.nome; mal = true; }",
+"  el('ltxt').textContent = txt;",
+"  el('linfo').className = mal ? 'mal' : '';",
+"  var p = n.length ? 0 : proximo(cor || dest);",
+"  el('prox').hidden = !p;",
+"  el('prox').textContent = p ? 'Usar o próximo: ' + sete(p) + ' (tecla +)' : '';",
+"  el('prox').onclick = function () { f.lacre.value = sete(p); lacres(); f.lacre.focus(); };",
+"}",
+"['lacre', 'vol', 'dest'].forEach(function (k) { el('fm').elements[k].oninput = lacres; });",
+"el('fm').elements.lacre.onblur = function () {",
+"  var t = this.value, n = partes(t);",
+"  if (n.length && n.every(function (x) { return /^\\d{1,7}$/.test(x); })) this.value = n.map(sete).join(' ');",
+"};",
+"el('fm').addEventListener('keydown', function (e) {",
+"  if (e.key === '+' && !el('prox').hidden && !el('linfo').hidden) { e.preventDefault(); el('prox').onclick(); }",
+"});",
 "el('q').oninput = listar;",
 "el('q').onkeydown = function (e) {",
 "  // busca vazia: Enter não abre ninguém (só se escolher com as setas)",
