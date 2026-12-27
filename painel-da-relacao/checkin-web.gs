@@ -9,7 +9,7 @@ function doGet(e) {
 }
 
 
-/** Única entrada da página. Quem não é o dono precisa da senha (propriedade do script SENHA_CHECKIN). */
+/** Única entrada da página. Todo pedido precisa da senha (propriedade do script SENHA_CHECKIN). */
 function PV_porta(senha, fn, args) {
   PV_conferir_(senha);
   const f = { PV_listar: PV_listar_, PV_ler: PV_ler_, PV_segurar: PV_segurar_, PV_soltar: PV_soltar_, PV_salvar: PV_salvar_, PV_incluir: PV_incluir_, PV_excluir: PV_excluir_ };
@@ -17,8 +17,6 @@ function PV_porta(senha, fn, args) {
   return f[fn].apply(null, args || []);
 }
 function PV_conferir_(senha) {
-  const quem = Session.getActiveUser().getEmail();
-  if (quem && quem === Session.getEffectiveUser().getEmail()) return;
   const certa = PropertiesService.getScriptProperties().getProperty('SENHA_CHECKIN');
   if (!certa || certa.length < 8) throw new Error('SENHA: o dono precisa criar a SENHA_CHECKIN (8 ou mais caracteres) no projeto.');
   const cache = CacheService.getScriptCache(), erros = Number(cache.get('erros_senha') || 0);
