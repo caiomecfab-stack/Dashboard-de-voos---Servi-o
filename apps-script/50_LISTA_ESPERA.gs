@@ -133,11 +133,23 @@ function LE_enviar_(p) {
     if (k === 'cpf') return LE_gravarCpf_(sh, cel, C.cpf, ini, A.visiveis, v);
     cel.setValue(v);
   });
+  if (C.sit) LE_listaSituacao_(sh, C.sit, lin, A.visiveis);
   SpreadsheetApp.flush();
   try { RELA_centralizar_(sh, lin, lin, 1, CFG_().COL_FIM_SOMBRA); } catch (e) { console.warn('EMBARCAR/centralizar: ' + e.message); }
   try { RELA_numeracaoQueFalta_(sh, lin, lin); } catch (e) { console.warn('EMBARCAR/número: ' + e.message); }
   try { PLAN_marcarAlterada_(ss.getId()); } catch (e) {}       // o painel lê esta relação na próxima rodada
   return { ok: true, msg: 'Incluído na relação "' + ss.getName() + '", linha ' + lin + '.' };
+}
+
+/** SITUAÇÃO com a mesma lista suspensa das outras linhas (formato e lista; o valor não muda). */
+function LE_listaSituacao_(sh, col, lin, visiveis) {
+  try {
+    const r = visiveis.find(x => x !== lin && sh.getRange(x, col).getDataValidation());
+    if (!r) return;
+    const de = sh.getRange(r, col), para = sh.getRange(lin, col);
+    de.copyTo(para, SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);
+    de.copyTo(para, SpreadsheetApp.CopyPasteType.PASTE_DATA_VALIDATION, false);
+  } catch (e) { console.warn('EMBARCAR/lista da situação: ' + e.message); }   // o passageiro já foi escrito
 }
 
 /** Só os dígitos do CPF, com os zeros da frente que o Sheets apaga quando o CPF vira número (9 ou 10 dígitos -> 11). */

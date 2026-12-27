@@ -78,8 +78,21 @@ function PV_abrirRelacao_(id) {
   };
   let fim = v.findIndex((l, i) => i >= 10 && l.some(c => /CHEFE DO PCAN/.test(PV_sa_(c))));
   if (fim < 0) fim = v.length;
+  const oculta = (metodo, r) => { try { return sh[metodo](r); } catch (e) { return false; } };
+  // a lista acaba antes da linha de total e do bloco oculto das fórmulas
+  const colsTot = [C.kg, C.bag, C.vol].filter(c => c >= 0);
+  let formulas = [];
+  try { formulas = sh.getRange(1, 1, v.length, v[0].length).getFormulas(); } catch (e) {}
+  const semNome = i => C.nome >= 0 && !String(v[i][C.nome]).trim();
+  const comSoma = i => colsTot.some(c => formulas[i] && formulas[i][c]);
+  const soma = v.findIndex((l, i) => i >= 10 && i < fim && semNome(i) && comSoma(i));
+  if (soma >= 0) fim = soma;
+  while (fim > 10 && semNome(fim - 1) && colsTot.some(c => String(v[fim - 1][c]).trim())) fim--;
+  while (fim > 10 && oculta('isRowHiddenByUser', fim)) fim--;
+  const escondida = lin => oculta('isRowHiddenByUser', lin);
+  const visivel = lin => !escondida(lin) && !oculta('isRowHiddenByFilter', lin);
   const txt = (l, c) => c < 0 ? '' : String(l[c]).trim();
-  return { ss: ss, sh: sh, v: v, C: C, fim: fim, aoLado: aoLado };
+  return { ss: ss, sh: sh, v: v, C: C, fim: fim, aoLado: aoLado, escondida: escondida, visivel: visivel };
 }
 
 const PV_CAMPOS = ['nome', 'cpf', 'dest', 'pri', 'kg', 'bag', 'vol', 'resp', 'mot', 'sit'];
@@ -97,7 +110,7 @@ function PV_ler(id, eu) {
   const pax = [];
   R.v.slice(10, R.fim).forEach((l, i) => {
     const p = PV_pax_(l, C);
-    if (p.nome) { p.lin = i + 11; pax.push(p); }
+    if (p.nome && !R.escondida(i + 11)) { p.lin = i + 11; pax.push(p); }
   });
   const uso = pax.length ? CacheService.getScriptCache().getAll(pax.map(p => PV_chave_(ss, p.lin))) : {};
   pax.forEach(p => { const dono = uso[PV_chave_(ss, p.lin)]; p.uso = !!dono && dono !== eu; });
@@ -228,6 +241,7 @@ function PV_valor_(k, t) {
     return Number(t);
   }
   if (k === 'sit') return t || '-';
+  if (k === 'cpf' && /^\d{11}$/.test(t)) return t.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4');
   if (/^[=+\-@]/.test(t) || (k === 'cpf' && /^\d+$/.test(t))) return "'" + t;
   return t;
 }
@@ -312,11 +326,13 @@ function PV_incluir(id, d) {
     const cpf = String(d.cpf || '').replace(/\D/g, '');
     const txt = (l, k) => C[k] < 0 ? '' : String(l[C[k]]).trim();
     const linhas = R.v.slice(10, R.fim);
-    const igual = linhas.find(l => PV_sa_(txt(l, 'nome')) === PV_sa_(nome) || (cpf.length === 11 && txt(l, 'cpf').replace(/\D/g, '') === cpf));
+    const igual = linhas.find((l, n) => !R.escondida(n + 11) && (PV_sa_(txt(l, 'nome')) === PV_sa_(nome) || (cpf.length === 11 && txt(l, 'cpf').replace(/\D/g, '') === cpf)));
     if (igual) return { ok: false, motivo: 'Já está nesta relação: ' + txt(igual, 'nome') + '. Procure pelo nome.' };
-    let i = linhas.findIndex(l => !txt(l, 'nome') && !txt(l, 'resp'));
-    if (i < 0) i = linhas.findIndex(l => !txt(l, 'nome'));
-    if (i < 0) return { ok: false, motivo: 'Não há linha livre nesta relação. Insira uma linha na planilha.' };
+    // só linha que a equipe enxerga
+    const livre = (l, n) => !txt(l, 'nome') && R.visivel(n + 11);
+    let i = linhas.findIndex((l, n) => livre(l, n) && !txt(l, 'resp'));
+    if (i < 0) i = linhas.findIndex(livre);
+    if (i < 0) return { ok: false, motivo: 'Não há linha VISÍVEL livre nesta relação. Nada foi gravado: insira uma linha na planilha.' };
     const rota = R.aoLado(/^ROTA ?:/).split('-').pop().trim();
     const dados = Object.assign({}, d, { nome: nome, sit: 'PRESENTE', dest: String(d.dest || txt(linhas[i], 'dest') || rota).trim().toUpperCase() });
     const novos = {};

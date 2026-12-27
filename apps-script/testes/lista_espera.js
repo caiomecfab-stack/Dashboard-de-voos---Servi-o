@@ -156,6 +156,12 @@ teste('Linha oculta no meio da lista também não é usada', () => {
   const s = montarReal(10, 9, { cheias: 2 }), sh = s.rel.sh; sh.hideRows(13, 1);
   s.marcar(s.pessoa('JOAO SILVA')); igual(linhaDe(sh, 'CP JOAO SILVA'), 14);
 });
+teste('SITUAÇÃO da linha nova recebe a mesma lista suspensa das outras', () => {
+  const s = montarReal(10, 9, { cheias: 2 }), sh = s.rel.sh;
+  const col = 15; sh.set(9, col, 'SITUAÇÃO');
+  sh._dv = { ['11,' + col]: 'lista' };
+  s.marcar(s.pessoa('JOAO SILVA')); igual(sh._dv[linhaDe(sh, 'CP JOAO SILVA') + ',' + col], 'lista');
+});
 teste('CPF que já está numa linha oculta: não escreve de novo', () => {
   const s = montarReal(10, 9, { cheias: 3 }), sh = s.rel.sh; sh.set(25, 3, 'CP JOAO S.'); sh.set(25, 6, 12345678901);
   s.marcar(s.pessoa('JOAO SILVA', { cpf: '123.456.789-01' })); igual(quantas(sh, 'CP JOAO SILVA'), 0); igual(s.lista(), []);

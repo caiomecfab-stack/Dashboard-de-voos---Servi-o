@@ -132,3 +132,12 @@ Regra: **um assunto por conversa**. Código novo feito em outra conversa → gua
 | #10–#11 | Impressão na antiguidade (PDF → aba temporária) |
 | #12 | Siglas CL/MJ/CP/BR/SRTA; cinza/branco na impressão |
 | #13 | Impressão sem linhas em branco; totais e rodapé mantidos |
+
+---
+
+## Registro 27/12/2026 (conversa da LISTA DE ESPERA)
+
+- Check-in (`painel-da-relacao/`): não lista nem grava em linha oculta nem na de total; sem linha visível livre, avisa; CPF em 000.000.000-00.
+- EMBARCAR (`apps-script/50_LISTA_ESPERA.gs`): a SITUAÇÃO da linha recebe a mesma lista suspensa das outras.
+- Código mais recente no branch `claude/focused-shannon-l63856` (já contém o `claude/tender-mendel-09xuwv`).
+- Pendente: o usuário colar os dois arquivos e testar; apagar a duplicata na linha oculta da relação de 26/12.
