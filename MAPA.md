@@ -142,3 +142,4 @@ Regra: **um assunto por conversa**. Código novo feito em outra conversa → gua
 - Código mais recente no branch `claude/focused-shannon-l63856` (já contém o `claude/tender-mendel-09xuwv`).
 - Pendente: o usuário colar os dois arquivos e testar; apagar a duplicata na linha oculta da relação de 26/12.
 - Rodapé (27/12): `RELA_linhaRodape_` e o check-in reconhecem o rodapé também por SOMA, DESPACHANTE, TOTAL DE PAX e "HEFE DO PCAN". Dali para baixo não se mexe. Causa do primeiro estrago (inserção manual) ainda não reproduzida.
+- Motivo (27/12): o SERVIDOR escreve o motivo curto na relação e "SEM O MILITAR" vira PARTICULAR. Falta trocar o texto no formulário (arquivo `Index` da LISTA DE ESPERA, fora do repositório).

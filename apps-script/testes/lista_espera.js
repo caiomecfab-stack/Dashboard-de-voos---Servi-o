@@ -162,6 +162,11 @@ teste('SITUAÇÃO da linha nova recebe a mesma lista suspensa das outras', () =>
   sh._dv = { ['11,' + col]: 'lista' };
   s.marcar(s.pessoa('JOAO SILVA')); igual(sh._dv[linhaDe(sh, 'CP JOAO SILVA') + ',' + col], 'lista');
 });
+teste('Motivo longo vai curto para a relação; dependente sem o militar vira PARTICULAR', () => {
+  const vm2 = {}; vm.createContext(vm2); vm.runInContext(fs.readFileSync(path.join(__dirname, '..', '50_LISTA_ESPERA.gs'), 'utf8') + ';this.f=LE_motivo_', vm2);
+  igual(['SEM O MILITAR', 'SEM O MILITAR (SEM PRIORIDADE ESPECÍFICA NA ICA)', 'A SERVIÇO (SOLICITAÇÃO DO CMT DA OM)', 'CONSULTA OU TRATAMENTO MÉDICO EM OUTRA LOCALIDADE', 'FÉRIAS'].map(vm2.f),
+    ['PARTICULAR', 'PARTICULAR', 'A SERVIÇO', 'TRATAMENTO MÉDICO', 'FÉRIAS']);
+});
 teste('CPF que já está numa linha oculta: não escreve de novo', () => {
   const s = montarReal(10, 9, { cheias: 3 }), sh = s.rel.sh; sh.set(25, 3, 'CP JOAO S.'); sh.set(25, 6, 12345678901);
   s.marcar(s.pessoa('JOAO SILVA', { cpf: '123.456.789-01' })); igual(quantas(sh, 'CP JOAO SILVA'), 0); igual(s.lista(), []);

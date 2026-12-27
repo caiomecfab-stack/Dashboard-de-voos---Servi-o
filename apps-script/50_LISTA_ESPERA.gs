@@ -12,6 +12,15 @@
 const LE_SIGLA = { 'MAR AR': 'MAR', 'TEN BRIG': 'TB', 'MAJ BRIG': 'MB', 'BRIG': 'BR', 'CEL': 'CL', 'MAJ': 'MJ', 'CAP': 'CP',
   '1º TEN': '1T', '2º TEN': '2T', '1º SGT': '1S', '2º SGT': '2S', '3º SGT': '3S', 'NÃO SE APLICA': '' };
 
+// motivo do formulário (começo do texto) -> como aparece na relação; os que não estão aqui vão iguais
+const LE_MOTIVO = [['SEM O MILITAR', 'PARTICULAR'], ['ACOMPANHANDO O MILITAR', 'ACOMP. MILITAR'],
+  ['INTERNAÇÃO EM ESTABELECIMENTO', 'INTERNAÇÃO/ALTA'], ['CONSULTA OU TRATAMENTO', 'TRATAMENTO MÉDICO'],
+  ['ACOMPANHANTE DE ENFERMO', 'ACOMP. ENFERMO'], ['ACOMPANHANTE EM CONSULTA', 'ACOMP. CONSULTA'], ['A SERVIÇO', 'A SERVIÇO']];
+function LE_motivo_(m) {
+  const t = String(m).toUpperCase().trim(), r = LE_MOTIVO.find(x => t.indexOf(x[0]) === 0);
+  return r ? r[1] : t;
+}
+
 /** Chamada pela planilha do QR Code. linha = valores das colunas A..V, com a DECOLAGEM em milissegundos. */
 function EMBARQUE_nome(linha) { return LE_pessoa_(linha).nome; }
 
@@ -50,7 +59,7 @@ function LE_pessoa_(l) {
   const nome = String(l[1]).toUpperCase().replace(/\s+/g, ' ').trim();
   return {
     nome: (sigla + ' ' + nome).trim(), cpf: LE_cpfF_(l[2]), dest: String(l[3]).toUpperCase().trim(),
-    pri: l[4], peso: l[5], resp: String(l[6]).toUpperCase().trim(), mot: String(l[7]).toUpperCase().trim(),
+    pri: l[4], peso: l[5], resp: String(l[6]).toUpperCase().trim(), mot: LE_motivo_(l[7]),
     aeronave: String(l[9]), dec: l[10] === '' || l[10] == null ? null : new Date(Number(l[10])), status: String(l[19]).toUpperCase().trim()
   };
 }
