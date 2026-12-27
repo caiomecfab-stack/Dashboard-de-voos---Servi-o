@@ -109,7 +109,7 @@ Todas começam com **"PCAN · ..."** (renomeadas em 26/12/2026).
 | Conversa (nome no app do Claude) | Assunto | Branch neste repositório | Período |
 |---|---|---|---|
 | **PCAN · SERVIDOR — automação das relações, agenda (\*CRIAR\*) e impressão na antiguidade** | Junção dos scripts no SERVIDOR, sincronização DASHBOARD ⇄ RELAÇÃO, acabamento, nome repetido, impressão na antiguidade, vídeo de treinamento, organização | `claude/tender-mendel-09xuwv` (tudo já no `main`) | desde 16/12/2026 |
-| **PCAN · LISTA DE ESPERA — lista de espera e check-in web** | Lista de espera / check-in web | `claude/focused-shannon-l63856` (código dessa conversa) | desde 24/12/2026 |
+| **PCAN · LISTA DE ESPERA — lista de espera e check-in web** | Lista de espera / check-in web. Desde 26/12, também a correção do EMBARCAR (linhas ocultas e CPF), passada para lá | partir de `claude/tender-mendel-09xuwv` (já tem o código dela juntado e a correção) | desde 24/12/2026 |
 | **PCAN · GMAIL — automação dos e-mails do PCAN-BR** | Automação do Gmail do PCAN-BR | — | 15–16/12/2026 |
 | (conversa no claude.ai, anterior a 16/12) | Primeira versão da automação da AGENDA (`*CRIAR*` / `*EXCLUIR*`) | — | antes de 16/12/2026 |
 
