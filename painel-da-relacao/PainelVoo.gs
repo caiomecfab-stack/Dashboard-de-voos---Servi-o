@@ -76,7 +76,7 @@ function PV_abrirRelacao_(id) {
       for (let d = c + 1; d <= c + 4 && d < l.length; d++) if (String(l[d]).trim()) return String(l[d]).trim();
     return '';
   };
-  let fim = v.findIndex((l, i) => i >= 10 && l.some(c => /CHEFE DO PCAN/.test(PV_sa_(c))));
+  let fim = v.findIndex((l, i) => i >= 10 && l.some(c => /HEFE DO (PCAN|POSTO)|^SOMA ?:?$|^DESPACHANTE ?(:|$)|^TOTAL DE PAX/.test(PV_sa_(c))));
   if (fim < 0) fim = v.length;
   const oculta = (metodo, r) => { try { return sh[metodo](r); } catch (e) { return false; } };
   // a lista acaba antes da linha de total e do bloco oculto das fórmulas

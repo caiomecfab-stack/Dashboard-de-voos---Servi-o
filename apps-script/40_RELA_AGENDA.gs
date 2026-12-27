@@ -1271,17 +1271,16 @@ function RELA_recolocarNumeracao_(sh, de, ate) {
 }
 
 /**
- * Primeira linha do rodapé (a lista de passageiros termina antes dela):
- * "CHEFE DO PCAN"; se não houver, "DESPACHANTE" ou "TOTAL DE PAX" (o que vier primeiro).
+ * Primeira linha do rodapé: DALI PARA BAIXO A AUTOMAÇÃO NÃO MEXE.
+ * Vale o primeiro sinal que aparecer: "CHEFE DO PCAN" (mesmo com letra faltando), "SOMA:",
+ * "DESPACHANTE:" ou "TOTAL DE PAX". Assim, um texto estragado no rodapé não o transforma em passageiro.
  */
 function RELA_linhaRodape_(sh) {
   const ini = RELA_config_().LINHA_INICIO_PASSAGEIROS;
   const area = sh.getRange(ini, 1, sh.getMaxRows() - ini + 1, Math.min(14, sh.getMaxColumns()));
-  const chefe = area.createTextFinder('CHEFE DO PCAN').matchCase(false).findNext();
-  if (chefe) return chefe.getRow();
   let menor = 0;
-  ['DESPACHANTE', 'TOTAL DE PAX'].forEach(t => {
-    const f = area.createTextFinder(t).matchCase(false).findNext();
+  ['HEFE\\s+DO\\s+(PCAN|POSTO)', '^\\s*SOMA\\s*:?\\s*$', '^\\s*DESPACHANTE\\s*(:|$)', '^\\s*TOTAL\\s+DE\\s+PAX'].forEach(t => {
+    const f = area.createTextFinder(t).useRegularExpression(true).matchCase(false).findNext();
     if (f && (!menor || f.getRow() < menor)) menor = f.getRow();
   });
   return menor || sh.getLastRow() + 1;
