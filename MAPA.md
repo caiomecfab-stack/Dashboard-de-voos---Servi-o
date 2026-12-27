@@ -95,7 +95,7 @@ Testes do SERVIDOR (simulador, sem Google): `node apps-script/testes/rodar.js`.
 | # | Pendência | Situação |
 |---|---|---|
 | 1 | Siglas **SGT** (sem número), **TEN** (sem número) e **AL**: em que posição entram na antiguidade? | Aguardando decisão |
-| 2 | **Confirmação ao tirar o PRESENTE**: (a) na RELAÇÃO, por um script dentro do MODELO, que só roda quando alguém edita; (b) no BALCÃO, antes de "Salvar" trocando PRESENTE ou "Excluir" alguém PRESENTE; (c) opcional no DASHBOARD ao desfazer check-in | Em análise. Faltam: `Painel.html` do BALCÃO e o código da LISTA DE ESPERA. **Nada alterado ainda.** |
+| 2 | **Confirmação ao tirar o PRESENTE**: (a) na RELAÇÃO, por um script dentro do MODELO, que só roda quando alguém edita; (b) no BALCÃO, antes de "Salvar" trocando PRESENTE ou "Excluir" alguém PRESENTE; (c) opcional no DASHBOARD ao desfazer check-in | (a) **Feito em 27/12**: `painel-da-relacao/confirmar-presente.gs` (branch `claude/focused-shannon-l63856`, conversa LISTA DE ESPERA) colado pelo usuário no projeto **ETIQUETAS** do MODELO e testado: deu certo. Relações criadas antes precisam receber o arquivo uma a uma (Extensões → Apps Script). Só pergunta ao tirar o PRESENTE; apagar o NOME não pergunta (ampliar se o usuário pedir). Check-in web também confirma (commit d534830). (b) BALCÃO e (c) DASHBOARD: em análise. |
 | 3 | "**CANCELAR**" (BALCÃO) hoje aparece no DASHBOARD como "na fila". Deveria tirar a pessoa? | Aguardando decisão |
 | 4 | RELAÇÃO de 26/12 criada às 12h57 com nomes de um voo antigo | Diagnóstico pendente: conferir se o nome tem a nota "Incluído pelo sistema PCAN-BR" (veio do DASHBOARD) ou se o MODELO está com nomes |
 | 5 | BALCÃO: proteger para nunca ler/gravar na aba temporária 🖨 IMPRESSÃO | A fazer junto com a pendência 2 |
