@@ -144,3 +144,4 @@ Regra: **um assunto por conversa**. Código novo feito em outra conversa → gua
 - Rodapé (27/12): `RELA_linhaRodape_` e o check-in reconhecem o rodapé também por SOMA, DESPACHANTE, TOTAL DE PAX e "HEFE DO PCAN". Dali para baixo não se mexe. Causa do primeiro estrago (inserção manual) ainda não reproduzida.
 - Motivo (27/12): o SERVIDOR escreve o motivo curto na relação e "SEM O MILITAR" vira PARTICULAR. Falta trocar o texto no formulário (arquivo `Index` da LISTA DE ESPERA, fora do repositório).
 - Check-in (27/12): lista mostra todos, com cor por situação, e totais (na relação e presentes). Para a conta de serviço: implantar como "usuário que acessa" + "qualquer pessoa com Conta do Google" e compartilhar as relações com ela.
+- Check-in (27/12): filtros por situação (todos, presentes, aguardando, faltou, volta à fila, cancelados); a busca digitada procura em todos.
