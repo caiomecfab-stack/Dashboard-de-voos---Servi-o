@@ -146,3 +146,4 @@ Regra: **um assunto por conversa**. Código novo feito em outra conversa → gua
 - Check-in (27/12): lista mostra todos, com cor por situação, e totais (na relação e presentes). Para a conta de serviço: implantar como "usuário que acessa" + "qualquer pessoa com Conta do Google" e compartilhar as relações com ela.
 - Check-in (27/12): filtros por situação (todos, presentes, aguardando, faltou, volta à fila, cancelados); a busca digitada procura em todos.
 - Check-in (27/12): pede confirmação para tirar o PRESENTE. Página aberta por outra conta, sem autorização: "Executar como: eu" + "Qualquer pessoa" e senha na propriedade do script SENHA_CHECKIN (8+ caracteres, nunca no repositório). Sem a senha criada, ninguém de fora entra.
+- Relação (27/12): `painel-da-relacao/confirmar-presente.gs` pergunta antes de tirar o PRESENTE na própria planilha; colar no MODELO e em cada relação já criada (pendente o usuário colar).
