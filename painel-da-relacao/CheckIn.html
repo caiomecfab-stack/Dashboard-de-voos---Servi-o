@@ -7,15 +7,13 @@ main{padding:14px 20px}#q{width:100%;border:3px solid #c5cede;border-radius:10px
 #st{min-height:22px;margin-top:8px;font-size:16px;font-weight:bold;color:#137333}#st.mal{color:#b3261e}
 #voos button{display:block;width:100%;text-align:left;margin-top:10px;padding:18px 20px;font-size:24px;font-weight:bold;border:3px solid #c5cede;border-radius:10px;background:#fff}
 #filtros{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 6px}#filtros button{border:2px solid #c5cede;background:#fff;border-radius:16px;padding:4px 12px;font-size:15px;font-weight:bold}#filtros button.on{background:#0b2a52;border-color:#0b2a52;color:#fff}
-#lista{max-height:calc(100vh - 390px);min-height:150px;overflow-y:auto}
+#lista{max-height:calc(100vh - 275px);min-height:150px;overflow-y:auto}
 #lista div{padding:9px 14px;font-size:22px;font-weight:bold;border-bottom:1px solid #e3e8f2;display:flex;justify-content:space-between;cursor:pointer}
 #lista div.on{background:#dbe8fd}#lista small{font-size:14px;color:#5b6b88;align-self:center;white-space:nowrap;margin-left:12px}
 #lista b{display:inline-block;min-width:130px;text-align:center;border-radius:12px;padding:3px 10px;margin-left:8px;color:#fff;background:#5b6b88}
 #lista .s-p{background:#e6f4ea}#lista .s-p b{background:#137333}#lista .s-f{background:#fce8e6}#lista .s-f b{background:#b3261e}
 #lista .s-v{background:#fef0d9}#lista .s-v b{background:#b45309}#lista .s-c{background:#eceef1;color:#6b7280}#lista .s-c b{background:#374151}
 #lista div.on{box-shadow:inset 0 0 0 3px #1a73e8}
-#tot{width:100%;border-collapse:collapse;margin-top:8px;font-size:17px;text-align:center}#tot th{font-size:12px;color:#5b6b88}
-#tot th,#tot td{border:1px solid #c5cede;padding:4px 6px}#tot td{font-weight:bold}
 #nome{font-size:46px;font-weight:bold;margin:4px 0;line-height:1.1}#dados{font-size:21px;color:#5b6b88;margin-bottom:12px}#dados b{color:#0b2a52}
 .tres{display:flex;gap:16px}.tres label{flex:1;font-size:15px;font-weight:bold;color:#5b6b88}
 .tres input{display:block;width:100%;margin-top:6px;border:3px solid #c5cede;border-radius:10px;height:80px;font-size:50px;font-weight:bold;text-align:center;color:#0b2a52}
@@ -51,7 +49,6 @@ button:disabled{opacity:.5}
 <div id="st">Carregando a lista…</div>
 <div id="filtros" hidden></div>
 <div id="lista"></div>
-<table id="tot" hidden></table>
 <form id="fm" autocomplete="off" hidden>
 <div id="nome"></div><div id="dados"></div>
 <div class="tres txt novo" hidden><label style="flex:3">NOME (com posto)<input name="nome"></label><label>DESTINO<input name="dest"></label><label>PRIORIDADE<input name="pri" inputmode="numeric"></label></div>
@@ -92,22 +89,13 @@ function carregar(depois) {
     D = d;
     el('voo').textContent = 'CHECK-IN · ' + d.modelo + ' · ' + d.rota;
     el('cont').textContent = 'PRESENTES ' + d.pax.filter(function (p) { return p.sit === 'PRESENTE'; }).length + ' de ' + d.pax.length;
-    totais();
+    filtros();
     if (!E) listar(true);
     if (depois) depois();
   });
 }
-// somas da relação inteira (como o rodapé) e só dos presentes
-function totais() {
-  var linha = function (rot, L) {
-    var soma = function (k) { return L.reduce(function (t, p) { return t + Number(inteiro(p[k]) || 0); }, 0); };
-    var kg = soma('kg'), bag = soma('bag');
-    return '<tr><th>' + rot + '</th><td>' + L.length + '</td><td>' + kg + '</td><td>' + bag + '</td><td>' + soma('vol') + '</td><td>' + (kg + bag) + '</td></tr>';
-  };
-  el('tot').innerHTML = '<tr><th></th><th>PASSAGEIROS</th><th>PESO PAX (kg)</th><th>BAGAGEM (kg)</th><th>Nº BAGAGEM</th><th>PESO TOTAL (kg)</th></tr>' +
-    linha('NA RELAÇÃO', D.pax) + linha('PRESENTES', doFiltro('PRESENTE')) +
-    FILTROS.filter(function (f) { return f[0] === FILTRO && f[0] && f[0] !== 'PRESENTE'; }).map(function (f) { return linha(f[1], doFiltro(f[0])); }).join('');
-  el('tot').hidden = false;
+// botões de filtro com a quantidade de cada grupo
+function filtros() {
   el('filtros').innerHTML = FILTROS.map(function (f) {
     return '<button type="button" data-f="' + f[0] + '"' + (f[0] === FILTRO ? ' class="on"' : '') + '>' + f[1] + ' ' + doFiltro(f[0]).length + '</button>';
   }).join('');
@@ -147,7 +135,7 @@ function abrir(p) {
   ['cpf', 'resp', 'mot'].forEach(function (k) { E.ini[k] = f[k].value = p[k]; });
   el('nome').textContent = p.nome;
   el('dados').innerHTML = 'DESTINO <b>' + esc(p.dest || '—') + '</b> · PRIORIDADE <b>' + esc(p.pri || '—') + '</b> · ' + esc(p.sit === '-' ? 'aguardando' : p.sit);
-  el('lista').hidden = el('q').hidden = el('mais').hidden = el('tot').hidden = el('filtros').hidden = true;
+  el('lista').hidden = el('q').hidden = el('mais').hidden = el('filtros').hidden = true;
   el('fm').hidden = false;
   travar(false);
   f.kg.focus();
@@ -171,7 +159,7 @@ function voltar() {
   clearInterval(renova);
   E = null;
   el('fm').hidden = true;
-  el('lista').hidden = el('q').hidden = el('mais').hidden = el('tot').hidden = el('filtros').hidden = false;
+  el('lista').hidden = el('q').hidden = el('mais').hidden = el('filtros').hidden = false;
   el('q').value = '';
   listar();
   el('q').focus();
@@ -194,7 +182,7 @@ function novoPassageiro() {
   E = { novo: true };
   if (!/\d/.test(digitado)) f.nome.value = digitado.toUpperCase();
   f.dest.value = String(D.rota).split('-').pop().trim();
-  el('lista').hidden = el('q').hidden = el('mais').hidden = el('tot').hidden = el('filtros').hidden = true;
+  el('lista').hidden = el('q').hidden = el('mais').hidden = el('filtros').hidden = true;
   el('fm').hidden = false;
   el('ok').disabled = el('semp').disabled = false;
   (f.nome.value ? f.kg : f.nome).focus();
@@ -298,7 +286,7 @@ function escolherVoo() {
   ID = ''; D = null;
   el('voo').textContent = 'CHECK-IN · escolha o voo';
   el('cont').textContent = '';
-  el('q').hidden = el('lista').hidden = el('fec').hidden = el('mais').hidden = el('tot').hidden = el('filtros').hidden = true;
+  el('q').hidden = el('lista').hidden = el('fec').hidden = el('mais').hidden = el('filtros').hidden = true;
   el('voos').hidden = false;
   aviso('Carregando os voos…');
   chama('PV_listar', [], mostrarVoos);
@@ -327,7 +315,7 @@ el('filtros').onclick = function (e) {
   if (!b) return;
   FILTRO = b.getAttribute('data-f');
   el('q').value = '';
-  totais();
+  filtros();
   listar();
   el('q').focus();
 };
