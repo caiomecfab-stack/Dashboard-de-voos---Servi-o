@@ -159,7 +159,7 @@ function incluir(semPeso) {
     if (!r.ok) return falhou(r.motivo);
     pendentes--;
     if (E === meu) voltar();
-    aviso('✔ ' + d.nome.toUpperCase() + ' incluído e PRESENTE (linha ' + r.lin + ')');
+    aviso('✔ ' + d.nome.toUpperCase() + ' incluído e PRESENTE (linha ' + r.lin + (r.criada ? ', criada agora' : '') + ')');
     carregar();
   }, function (e) { falhou(e.message); });
 }

@@ -332,7 +332,9 @@ function PV_incluir(id, d) {
     const livre = (l, n) => !txt(l, 'nome') && R.visivel(n + 11);
     let i = linhas.findIndex((l, n) => livre(l, n) && !txt(l, 'resp'));
     if (i < 0) i = linhas.findIndex(livre);
-    if (i < 0) return { ok: false, motivo: 'Não há linha VISÍVEL livre nesta relação. Nada foi gravado: insira uma linha na planilha.' };
+    let lin = i + 11;
+    if (i < 0) lin = PV_linhaNova_(R);
+    if (!lin) return { ok: false, motivo: 'Não achei linha visível na lista desta relação. Nada foi gravado.' };
     const rota = R.aoLado(/^ROTA ?:/).split('-').pop().trim();
     const dados = Object.assign({}, d, { nome: nome, sit: 'PRESENTE', dest: String(d.dest || txt(linhas[i], 'dest') || rota).trim().toUpperCase() });
     const novos = {};
@@ -342,9 +344,34 @@ function PV_incluir(id, d) {
       if (C[k] < 0) { if (k === 'sit') return; throw new Error('Não achei a coluna de ' + k.toUpperCase() + ' nesta relação. Nada foi gravado.'); }
       novos[k] = PV_valor_(k, k === 'resp' || k === 'mot' ? t.toUpperCase() : t);
     });
-    PV_escrever_(R, i + 11, novos);
-    return { ok: true, lin: i + 11 };
+    PV_escrever_(R, lin, novos);
+    return { ok: true, lin: lin, criada: i < 0 };
   } finally { trava.releaseLock(); }
+}
+
+/**
+ * Lista cheia: cria uma linha visível, fora do bloco oculto e dentro do intervalo das somas.
+ * Copia o formato, as listas e as fórmulas (Nº) da última linha visível. Devolve o número dela (0 = não deu).
+ */
+function PV_linhaNova_(R) {
+  const visiveis = [];
+  for (let l = 11; l <= R.fim; l++) if (R.visivel(l)) visiveis.push(l);
+  if (!visiveis.length) return 0;
+  const ultima = visiveis[visiveis.length - 1];
+  // com bloco oculto depois: logo abaixo da última visível; sem ele: acima da última, para a soma continuar contando
+  const bloco = ultima < R.fim || R.escondida(R.fim + 1) || !R.visivel(R.fim + 1) && R.escondida(R.fim + 2);
+  const depois = bloco || visiveis.length < 2 ? ultima : visiveis[visiveis.length - 2];
+  const sh = R.sh, larg = sh.getMaxColumns();
+  sh.insertRowsAfter(depois, 1);
+  const lin = depois + 1;
+  sh.showRows(lin, 1);
+  const origem = ultima > depois ? ultima + 1 : ultima;
+  const modelo = sh.getRange(origem, 1, 1, larg), nova = sh.getRange(lin, 1, 1, larg), T = SpreadsheetApp.CopyPasteType;
+  modelo.copyTo(nova, T.PASTE_FORMAT, false);
+  modelo.copyTo(nova, T.PASTE_DATA_VALIDATION, false);
+  modelo.getFormulas()[0].forEach((f, c) => { if (f) sh.getRange(origem, c + 1).copyTo(sh.getRange(lin, c + 1), T.PASTE_FORMULA, false); });
+  SpreadsheetApp.flush();
+  return lin;
 }
 
 /** Excluir = esvaziar os dados daquele passageiro. A linha continua no lugar. */
