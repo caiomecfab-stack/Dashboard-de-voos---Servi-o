@@ -31,8 +31,10 @@ if (tela === html) throw new Error('não achei PORTA');
 fs.writeFileSync(D + 'checkin-web.gs', `// CHECK-IN pelo link (gerado por gerar-checkin-web.js).
 // Projeto novo em script.google.com, na conta do serviço: colar aqui e Implantar como App da Web
 // (Executar como: eu). Para outras pessoas: criar a propriedade SENHA_CHECKIN antes de liberar o acesso.
-function doGet() {
-  return HtmlService.createHtmlOutput(PV_CHECKIN_).setTitle('Check-in PCAN-BR')
+// o atalho do serviço é o link + ?chave=SENHA: entra sem digitar (a senha continua sendo conferida em cada pedido)
+function doGet(e) {
+  const chave = JSON.stringify(String((e && e.parameter && e.parameter.chave) || '')).replace(/</g, '\\\\u003c');
+  return HtmlService.createHtmlOutput(PV_CHECKIN_.replace("SENHA = '';", () => 'SENHA = ' + chave + ';')).setTitle('Check-in PCAN-BR')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 

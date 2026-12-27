@@ -59,7 +59,7 @@ button:disabled{opacity:.5}
 var ID = '', NA_WEB = false, RELAS = [];
 // na página (link) toda chamada passa pela porta, que confere a senha de quem não é o dono
 var PORTA = false, SENHA = '';
-try { SENHA = localStorage.getItem('pcan_senha') || ''; } catch (e) {}
+try { SENHA = SENHA || localStorage.getItem('pcan_senha') || ''; } catch (e) {}
 var EU = Math.random().toString(36).slice(2) + Date.now();
 var D = null, E = null, escolheu = false, achados = [], sel = 0, pendentes = 0, renova = null;
 var FILTROS = [['', 'TODOS'], ['PRESENTE', 'PRESENTES'], ['-', 'AGUARDANDO'], ['FALTOU', 'FALTOU'], ['VOLTAR A FILA', 'VOLTA À FILA'], ['CANCELAR', 'CANCELADOS']];

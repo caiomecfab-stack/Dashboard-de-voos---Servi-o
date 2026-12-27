@@ -1,8 +1,10 @@
 // CHECK-IN pelo link (gerado por gerar-checkin-web.js).
 // Projeto novo em script.google.com, na conta do serviço: colar aqui e Implantar como App da Web
 // (Executar como: eu). Para outras pessoas: criar a propriedade SENHA_CHECKIN antes de liberar o acesso.
-function doGet() {
-  return HtmlService.createHtmlOutput(PV_CHECKIN_).setTitle('Check-in PCAN-BR')
+// o atalho do serviço é o link + ?chave=SENHA: entra sem digitar (a senha continua sendo conferida em cada pedido)
+function doGet(e) {
+  const chave = JSON.stringify(String((e && e.parameter && e.parameter.chave) || '')).replace(/</g, '\\u003c');
+  return HtmlService.createHtmlOutput(PV_CHECKIN_.replace("SENHA = '';", () => 'SENHA = ' + chave + ';')).setTitle('Check-in PCAN-BR')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 
@@ -349,7 +351,7 @@ const PV_CHECKIN_ = [
 "var ID = '', NA_WEB = false, RELAS = [];",
 "// na página (link) toda chamada passa pela porta, que confere a senha de quem não é o dono",
 "var PORTA = true, SENHA = '';",
-"try { SENHA = localStorage.getItem('pcan_senha') || ''; } catch (e) {}",
+"try { SENHA = SENHA || localStorage.getItem('pcan_senha') || ''; } catch (e) {}",
 "var EU = Math.random().toString(36).slice(2) + Date.now();",
 "var D = null, E = null, escolheu = false, achados = [], sel = 0, pendentes = 0, renova = null;",
 "var FILTROS = [['', 'TODOS'], ['PRESENTE', 'PRESENTES'], ['-', 'AGUARDANDO'], ['FALTOU', 'FALTOU'], ['VOLTAR A FILA', 'VOLTA À FILA'], ['CANCELAR', 'CANCELADOS']];",
