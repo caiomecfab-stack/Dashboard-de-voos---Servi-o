@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>PCAN-BR · Lacres na relação (vídeo de treinamento)</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 1280px; height: 720px; overflow: hidden; background: #f1f3f4;
+    font-family: Carlito, Calibri, "Liberation Sans", Arial, sans-serif; }
+  #app { position: absolute; inset: 0; }
+  /* barra da planilha (genérica) */
+  .topo { height: 44px; background: #fff; border-bottom: 1px solid #dadce0; display: flex; align-items: center; padding: 0 14px; gap: 12px; }
+  .ico { width: 26px; height: 30px; background: #188038; border-radius: 3px; position: relative; }
+  .ico:after { content: ""; position: absolute; left: 6px; right: 6px; top: 9px; bottom: 8px; border: 2px solid #fff; border-width: 2px 0; }
+  .titulo { font-size: 16px; color: #202124; }
+  .sub { font-size: 12px; color: #5f6368; }
+  .fx { height: 30px; background: #fff; border-bottom: 1px solid #dadce0; display: flex; align-items: center; font-size: 13px; }
+  .fx .ref { width: 70px; text-align: center; color: #5f6368; border-right: 1px solid #dadce0; height: 100%; line-height: 30px; }
+  .fx .fxi { padding: 0 10px; color: #5f6368; font-style: italic; border-right: 1px solid #dadce0; height: 100%; line-height: 30px; }
+  .fx .val { padding: 0 10px; color: #202124; white-space: nowrap; }
+  /* grade */
+  .grade { position: absolute; left: 0; right: 0; top: 74px; bottom: 118px; overflow: hidden; background: #fff; }
+  table { border-collapse: collapse; table-layout: fixed; font-size: 12.5px; width: 1212px; }
+  td { border: 1px solid #bdbdbd; height: 22px; padding: 0 5px; white-space: nowrap; overflow: hidden; color: #202124; transition: background-color .5s; }
+  td.lin, th.lin { width: 38px; background: #f8f9fa; color: #5f6368; text-align: center; font-size: 11px; border-color: #dadce0; }
+  th { height: 20px; background: #f8f9fa; color: #5f6368; font-weight: normal; font-size: 11px; border: 1px solid #dadce0; }
+  td.cab { font-weight: bold; }
+  td.tit { background: #1f3864; color: #fff; font-weight: bold; text-align: center; }
+  td.hd { background: #d9e2f3; font-weight: bold; text-align: center; font-size: 11.5px; }
+  td.c { text-align: center; }
+  td.rod { font-weight: bold; background: #fff; }
+  tr.oculta { display: none; }
+  .nota { position: relative; }
+  .nota:after { content: ""; position: absolute; right: 0; top: 0; border-style: solid; border-width: 0 7px 7px 0; border-color: transparent #e8710a transparent transparent; }
+  .sel { outline: 2px solid #1a73e8; outline-offset: -2px; }
+  .edit { box-shadow: inset 0 0 0 2px #1a73e8; background: #fff !important; }
+  .caret { display: inline-block; width: 1px; height: 14px; background: #202124; vertical-align: middle; animation: pisca 1s steps(1) infinite; }
+  @keyframes pisca { 50% { opacity: 0; } }
+  .flash { animation: flash 1.2s ease-out; }
+  @keyframes flash { 0% { box-shadow: inset 0 0 0 3px #34a853; } 100% { box-shadow: inset 0 0 0 0 transparent; } }
+  .filtro { display: inline-block; width: 13px; height: 11px; margin-left: 4px; vertical-align: middle;
+    background: linear-gradient(#188038,#188038) 0 0/13px 2px no-repeat, linear-gradient(#188038,#188038) 3px 4px/7px 2px no-repeat, linear-gradient(#188038,#188038) 5px 8px/3px 2px no-repeat; }
+  /* legenda */
+  .legenda { position: absolute; left: 0; right: 0; bottom: 0; height: 118px; background: #1f3864; color: #fff; padding: 12px 24px; display: flex; gap: 18px; align-items: center; }
+  .legenda .num { flex: 0 0 auto; width: 66px; height: 66px; border-radius: 50%; background: #ffd600; color: #1f3864; font-weight: bold; font-size: 32px; display: flex; align-items: center; justify-content: center; }
+  .legenda .t1 { font-size: 28px; font-weight: bold; margin-bottom: 6px; color: #ffd600; }
+  .legenda .t2 { font-size: 21px; line-height: 1.3; color: #fff; }
+  /* cursor, menu, aviso, balão de nota */
+  #cursor { position: absolute; left: 640px; top: 360px; width: 22px; height: 30px; z-index: 50; transition: left .7s ease-in-out, top .7s ease-in-out; pointer-events: none; }
+  #clique { position: absolute; width: 30px; height: 30px; border-radius: 50%; border: 3px solid #fbbc04; z-index: 49; opacity: 0; pointer-events: none; }
+  #clique.on { animation: clique .5s ease-out; }
+  @keyframes clique { 0% { opacity: 1; transform: scale(.3); } 100% { opacity: 0; transform: scale(1.6); } }
+  .menu { position: absolute; z-index: 40; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.3); border-radius: 4px; padding: 6px 0; font-size: 13px; min-width: 210px; display: none; }
+  .menu div { padding: 6px 16px; }
+  .menu div.hl { background: #e8f0fe; }
+  .menu hr { border: 0; border-top: 1px solid #e0e0e0; margin: 4px 0; }
+  #toast { position: absolute; right: 24px; bottom: 136px; width: 380px; background: #323232; color: #fff; border-radius: 6px; padding: 12px 16px; font-size: 14px; z-index: 45; box-shadow: 0 3px 10px rgba(0,0,0,.4); transform: translateY(30px); opacity: 0; transition: all .4s; }
+  #toast.on { transform: translateY(0); opacity: 1; }
+  #toast b { display: block; color: #ffd966; margin-bottom: 4px; }
+  #balao { position: absolute; z-index: 44; background: #fff; border: 1px solid #c6c6c6; box-shadow: 0 2px 6px rgba(0,0,0,.25); padding: 8px 10px; font-size: 12.5px; width: 260px; display: none; }
+  /* cartões de abertura / tópicos */
+  .cartao { position: absolute; inset: 0; z-index: 60; background: linear-gradient(135deg,#1f3864,#2e5597); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; opacity: 0; transition: opacity .6s; pointer-events: none; }
+  .cartao.on { opacity: 1; }
+  .cartao h1 { font-size: 40px; margin: 0 0 14px; }
+  .cartao p { font-size: 22px; margin: 6px 0; color: #dfe7f7; max-width: 980px; line-height: 1.4; }
+  .cartao ul { text-align: left; font-size: 22px; line-height: 1.6; color: #fff; max-width: 1000px; }
+  .cartao .marca { position: absolute; bottom: 26px; font-size: 14px; color: #a9bce0; }
+  /* painel (simulado) */
+  #painel { position: absolute; top: 74px; right: 0; bottom: 118px; width: 430px; background: #0f172a; color: #e2e8f0; z-index: 30; transform: translateX(440px); transition: transform .6s; padding: 16px; font-size: 14px; box-shadow: -4px 0 12px rgba(0,0,0,.3); }
+  #painel.on { transform: translateX(0); }
+  #painel h3 { margin: 0 0 4px; font-size: 18px; color: #fff; }
+  #painel .voo { background: #1e293b; border-radius: 8px; padding: 10px 12px; margin: 10px 0; }
+  #painel .pax { display: flex; justify-content: space-between; align-items: center; background: #1e293b; border-radius: 6px; padding: 8px 10px; margin: 6px 0; transition: background .5s; }
+  #painel .pax.novo { background: #14532d; }
+  #painel .st { font-size: 12px; padding: 3px 8px; border-radius: 10px; background: #334155; }
+  #painel .st.ok { background: #16a34a; color: #fff; }
+  #painel .btn { font-size: 12px; padding: 4px 10px; border-radius: 6px; background: #2563eb; color: #fff; }
+
+  .etq { position: absolute; z-index: 55; background: #ffd600; color: #111; font-weight: bold; font-size: 17px; padding: 7px 12px; border-radius: 8px;
+    box-shadow: 0 3px 10px rgba(0,0,0,.35); opacity: 0; transform: scale(.85); transition: opacity .25s, transform .25s; white-space: nowrap; border: 2px solid #111; }
+  .etq.on { opacity: 1; transform: scale(1); }
+  .etq:before { content: ""; position: absolute; left: 14px; top: -11px; border: 9px solid transparent; border-top: 0; border-bottom-color: #111; }
+  .etq.cima:before { top: auto; bottom: -11px; border: 9px solid transparent; border-bottom: 0; border-top-color: #111; }
+  td.titr { text-align: center; font-weight: bold; font-size: 13.5px; border-color: #999; }
+  td.sl { font-weight: bold; text-align: center; font-size: 11px; border-color: #999; }
+  td.sv { font-weight: bold; text-align: center; border-color: #999; }
+  td.av { text-align: center; font-size: 13px; border-color: #999; }
+  td.hl { font-size: 12.5px; }
+  td.mod { text-align: center; font-size: 18px; }
+  td.hv { text-align: center; font-weight: bold; font-size: 13px; }
+  td.hd { background: #fff; color: #000; border: 1px solid #555; font-size: 11px; line-height: 1.1; }
+  td.rod { font-weight: bold; font-size: 11.5px; }
+
+  td.cc { padding: 0 3px; }
+  .chip { display: flex; justify-content: space-between; align-items: center; height: 16px; border-radius: 9px; background: #e3e3e3; color: #202124; font-size: 10.5px; font-weight: bold; padding: 0 7px; }
+  .chip.ok { background: #137333; color: #fff; }
+  .chip .sv2 { font-size: 10px; color: #444; }
+  .chip.ok .sv2 { color: #fff; }
+  .funil { display: inline-block; width: 13px; height: 11px; margin-left: 5px; vertical-align: middle;
+    background: linear-gradient(#188038,#188038) 0 0/13px 2px no-repeat, linear-gradient(#188038,#188038) 3px 4px/7px 2px no-repeat, linear-gradient(#188038,#188038) 5px 8px/3px 2px no-repeat; }
+  .funil.ativo { background-color: #ceead6; border-radius: 2px; }
+  .fpop { position: absolute; z-index: 42; width: 260px; background: #fff; border-radius: 6px; box-shadow: 0 2px 10px rgba(0,0,0,.3); padding: 5px 0 8px; font-size: 12px; color: #3c4043; display: none; }
+  .fpop .fi { padding: 3px 14px; display: flex; justify-content: space-between; }
+  .fpop .sd { font-size: 10px; }
+  .fpop hr { border: 0; border-top: 1px solid #e0e0e0; margin: 3px 0; }
+  .fpop .fsel { padding: 4px 14px; font-size: 11.5px; display: flex; gap: 4px; }
+  .fpop .fsel a { color: #1a73e8; text-decoration: underline; }
+  .fpop #fmost { margin-left: auto; color: #3c4043; }
+  .fpop .fbusca { margin: 4px 14px; border: 1px solid #80868b; border-radius: 4px; padding: 3px 8px; color: #80868b; display: flex; justify-content: space-between; }
+  .fpop .fval { padding: 3px 14px; display: flex; gap: 10px; align-items: center; }
+  .fpop .ck { width: 14px; color: #3c4043; font-weight: bold; }
+  .fpop .fbtn { display: flex; justify-content: flex-end; gap: 12px; padding: 8px 14px 0; border-top: 1px solid #e0e0e0; margin-top: 8px; }
+  .fpop .bc { border: 1px solid #dadce0; border-radius: 4px; padding: 5px 16px; color: #188038; }
+  .fpop .bok { background: #188038; color: #fff; border-radius: 4px; padding: 5px 20px; font-weight: bold; }
+  .fpop .bok.off { background: #9aa0a6; }
+
+  td { border: 1px solid transparent; }
+  td.dd { border: 1px solid #8a8a8a; font-size: 11.5px; }
+  .grade { position: absolute; }
+  .moldura { position: absolute; border: 2px solid #000; pointer-events: none; z-index: 5; }
+  td.titr { font-size: 15px; height: 21px; border-color: transparent; }
+  td.sl { border: 1px solid #000; font-size: 11px; text-align: center; font-weight: bold; }
+  td.sv { border: 1px solid #000; font-size: 11px; text-align: center; font-weight: bold; }
+  td.avi { text-align: center; padding: 0; }
+  td.avi span { display: inline-block; transform: rotate(-90deg); font-size: 11px; letter-spacing: 1px; }
+  td.hl2 { font-size: 13px; }
+  td.mod { font-size: 18px; text-align: center; }
+  td.mat { font-size: 13px; text-align: center; }
+  td.hs { font-size: 10.5px; }
+  td.hv2 { font-weight: bold; text-align: center; font-size: 12.5px; }
+  td.hv3 { text-align: center; font-size: 13px; }
+  td.hd { border: 1px solid #000 !important; background: #fff; font-size: 10.5px; }
+  td.hs2 { text-align: center; font-weight: bold; font-size: 10.5px; border-bottom: 2px solid #c9c9c9; }
+  td.ft { font-weight: bold; font-size: 11px; border: 1px solid #000; }
+  td.ft.big { font-size: 14px; }
+
+  .grade { bottom: 148px !important; }
+  td { height: 21px; }
+  tr.tt td.titr { font-size: 15.5px; font-weight: bold; }
+  tr.tt td.t1 { font-size: 16.5px; }
+  td.avi { border-right: 1px solid #000; }
+  td.avi span { font-size: 12.5px; }
+  td.hl2 { font-size: 14px; }
+  td.mod { font-size: 19px; text-align: left; padding-left: 26px; }
+  td.mat { font-size: 14px; text-align: left; padding-left: 30px; }
+  td.hv3 { font-size: 14px; }
+  td.hs { font-size: 10px; }
+  td.hv2 { font-size: 12px; }
+  td.lt { border-top: 1px solid #000 !important; }
+  td.hd { font-size: 9.5px !important; }
+  td.sl { font-size: 10.5px; } td.sv { font-size: 10.5px; }
+  td.cb { text-align: center; padding: 0; }
+  .caixa { display: inline-block; width: 13px; height: 13px; border: 2px solid #5f6368; border-radius: 2px; font-size: 11px; line-height: 12px; color: #fff; font-weight: bold; vertical-align: middle; }
+  .caixa.on { background: #1a73e8; border-color: #1a73e8; }
+  td.rs { font-weight: bold; font-size: 11px; }
+  td.lk { font-size: 11.5px; color: #1155cc; text-decoration: underline; }
+  .abas { position: absolute; left: 0; right: 0; bottom: 118px; height: 30px; background: #f8f9fa; border-top: 1px solid #dadce0; display: flex; align-items: center; gap: 4px; padding-left: 10px; font-size: 13px; z-index: 6; }
+  .abas .ab-mais, .abas .ab-menu { color: #5f6368; width: 26px; text-align: center; }
+  .abas .ab { padding: 5px 14px; color: #3c4043; border-radius: 4px 4px 0 0; }
+  .abas .ab.at { background: #e8f0fe; color: #1a73e8; font-weight: bold; }
+  .abas .ab.imp { border-bottom: 3px solid #188038; }
+  .impdlg { position: absolute; inset: 0; z-index: 48; background: #e8eaed; display: none; }
+  .impdlg .barra { height: 54px; background: #fff; border-bottom: 1px solid #dadce0; display: flex; align-items: center; padding: 0 20px; gap: 14px; font-size: 18px; color: #202124; }
+  .impdlg .barra .esp { flex: 1; }
+  .impdlg .bt { padding: 8px 20px; border-radius: 4px; font-size: 14px; }
+  .impdlg .bt.c { border: 1px solid #dadce0; color: #1a73e8; }
+  .impdlg .bt.p { background: #1a73e8; color: #fff; font-weight: bold; }
+  .impdlg .prev { position: absolute; left: 40px; top: 80px; width: 820px; height: 500px; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.25); overflow: hidden; }
+  .impdlg .prev .miolo { transform: scale(.66); transform-origin: 0 0; position: absolute; left: 14px; top: 14px; }
+  .impdlg .opc { position: absolute; right: 30px; top: 80px; width: 340px; background: #fff; border-radius: 8px; padding: 18px; font-size: 14px; color: #3c4043; box-shadow: 0 1px 4px rgba(0,0,0,.15); }
+  .impdlg .opc div { margin: 10px 0; display: flex; justify-content: space-between; }
+  .impdlg .opc b { color: #202124; }
+
+  td.avi span { display: inline-block; transform: rotate(180deg) !important; writing-mode: vertical-rl; letter-spacing: 1px; }
+  td.hs { overflow: visible; font-size: 9.5px; }
+  td.hd { font-size: 9px !important; letter-spacing: -.2px; overflow: visible; }
+  .impdlg .miolo th, .impdlg .miolo td.lin { visibility: hidden; border-color: transparent; }
+
+  /* ---- extras do vídeo dos lacres ---- */
+  #zw { position: absolute; left: 0; top: 0; transform-origin: 0 0; transition: transform .9s ease-in-out; }
+  table { width: auto; }
+  .grade { bottom: 148px !important; }
+  td.ql { font-family: "Liberation Mono", Consolas, monospace; font-size: 10.5px; text-align: center; }
+  td.rl { font-family: "Liberation Mono", Consolas, monospace; font-size: 10.5px; text-align: left; padding-left: 4px; }
+  td.form { color: #1e3a8a; }
+  td.tb { border: 1px solid #000 !important; font-size: 10.5px; text-align: center; font-weight: bold; background: #fff; }
+  td.tv { border: 1px solid #8a8a8a; font-size: 11px; text-align: center; }
+  td.sl.ok, td.sv.ok { background: #b7e1cd; }
+  td.sl.ruim, td.sv.ruim { background: #f4c7c3; }
+  td.mod { padding-left: 8px !important; }
+  #cont { margin-left: auto; display: flex; gap: 10px; align-items: center; font-size: 15px; color: #202124; opacity: 0; transition: opacity .4s; }
+  #cont.on { opacity: 1; }
+  #cont .cx { background: #1f3864; color: #ffd600; font-weight: bold; font-size: 22px; padding: 2px 14px; border-radius: 6px; min-width: 52px; text-align: center; }
+  .cartao .comp { display: flex; gap: 40px; margin-top: 18px; }
+  .cartao .bx { background: rgba(255,255,255,.1); border-radius: 12px; padding: 18px 28px; min-width: 380px; }
+  .cartao .bx h2 { margin: 0 0 10px; font-size: 26px; }
+  .cartao .bx .big { font-size: 54px; font-weight: bold; color: #ffd600; }
+  .cartao .bx code { font-family: "Liberation Mono", Consolas, monospace; font-size: 20px; color: #fff; display: block; margin: 4px 0; }
+  .cartao .bx.antes h2 { color: #f4b4b4; } .cartao .bx.agora h2 { color: #b7e1cd; }
+  .cartao ul li { margin: 4px 0; }
+  .lacre { display: inline-flex; align-items: center; gap: 6px; font-family: "Liberation Mono", monospace; font-size: 18px; padding: 4px 10px; border-radius: 6px; color: #111; margin: 3px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="topo"><div class="ico"></div><div><div class="titulo">RELA C-99 BR-GL-SP-RF 28.12.26 AS 09H00</div><div class="sub">Relação de passageiros · exemplo de treinamento (nomes, CPFs e lacres fictícios)</div></div>
+    <div id="cont"><span id="contTxt">Dígitos digitados</span><span class="cx" id="contN">0</span></div></div>
+  <div class="fx"><div class="ref" id="ref">Q11</div><div class="fxi">fx</div><div class="val" id="fxval"></div></div>
+  <div class="grade"><div id="zw"><table id="tab"></table></div></div>
+  <div id="abas" class="abas"></div>
+  <div class="legenda"><div class="num" id="lnum">1</div><div><div class="t1" id="lt1"></div><div class="t2" id="lt2"></div></div></div>
+  <div id="toast"></div>
+  <div id="clique"></div>
+  <svg id="cursor" viewBox="0 0 22 30"><path d="M2 2 L2 24 L8 18 L12 28 L16 26 L12 16 L20 16 Z" fill="#fff" stroke="#000" stroke-width="1.6" stroke-linejoin="round"/></svg>
+  <div class="cartao" id="cartao"></div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const dormir = ms => new Promise(r => setTimeout(r, ms));
+const INI = 11;
+// tabela de cores da própria relação (U:V)
+const CORES = [['SBGL', 'VERDE'], ['SBSP', 'AZUL'], ['SBRF', 'VERMELHO']];
+const TOM = { VERDE: '#a8e6cf', AZUL: '#a4c2f4', VERMELHO: '#f4a6a6' };
+const AMARELO = '#ffe599', LARANJA = '#f9b26b';
+const P = (nome, cpf, dest, k, pri, resp, mot) => ({ nome, cpf, dest, k, pri, resp, mot, ck: 'PRESENTE', q: '' });
+let lista = [
+  P('TC ANA PAULA REZENDE', '111.222.333-44', 'SBGL', 3, '5', 'TC REZENDE', 'FÉRIAS'),
+  P('SRA MARINA COSTA REZENDE', '222.333.444-55', 'SBGL', 1, '5', 'TC REZENDE', 'FÉRIAS'),
+  P('3S CARLOS MOREIRA BRAGA', '333.444.555-66', 'SBSP', 2, '3', '3S BRAGA', 'SERVIÇO'),
+  P('SRTA JULIANA MOTA LIMA', '444.555.666-77', 'SBRF', 3, '6', 'CL MOTA', 'PARTIC.'),
+  P('SR PAULO HENRIQUE DUARTE', '555.666.777-88', 'SBSP', 1, '6', 'SR DUARTE', 'PARTIC.'),
+  P('CB RAFAEL SOUZA PINTO', '666.777.888-99', 'SBRF', 2, '4', 'CB PINTO', 'FÉRIAS')
+];
+let mostrarR = true, escala = 1;
+
+// ---------- as mesmas regras das fórmulas da planilha ----------
+const p7 = n => String(n).padStart(7, '0');
+const ehLista = q => /\d\D+\d/.test(String(q));
+const numsLista = q => String(q).trim().split(/\D+/).filter(Boolean);
+const kk = r => (r.k >= 1 ? r.k : 1);
+function colR(r) {                       // coluna R (LACRES)
+  if (r.q === '' || r.q == null) return '';
+  if (ehLista(r.q)) return numsLista(r.q).map(x => p7(x.slice(-7))).join(' / ');
+  const n = Number(r.q);
+  return p7(n) + (kk(r) > 1 ? ' a ' + p7(n + kk(r) - 1) : '');
+}
+function colS(r) { if (!r.dest) return ''; const c = CORES.find(x => x[0] === r.dest); return c ? c[1] : 'SEM COR'; }
+function malas(r) { if (r.q === '' || r.q == null) return 0; return ehLista(r.q) ? numsLista(r.q).length : kk(r); }
+function amarelo(i) {                     // faixa numérica que cruza com outra
+  const r = lista[i]; if (r.q === '' || ehLista(r.q)) return false;
+  const a = Number(r.q), b = a + kk(r) - 1;
+  return lista.some((o, j) => j !== i && o.q !== '' && !ehLista(o.q) && Number(o.q) <= b && Number(o.q) + kk(o) - 1 >= a);
+}
+const laranja = r => ehLista(r.q) && numsLista(r.q).length !== r.k;
+const qtyBag = () => lista.reduce((s, r) => s + r.k, 0);
+const comLacre = () => lista.reduce((s, r) => s + malas(r), 0);
+
+const CW = { A: 7, B: 20, C: 78, D: 60, E: 100, F: 84, G: 38, H: 50, I: 36, J: 36, K: 50, L: 86, M: 60, N: 5, O: 102, P: 64, Q: 120, R: 184, S: 62, T: 6, U: 48, V: 64 };
+function desenhar(foco) {
+  const cols = Object.keys(CW);
+  const pres = lista.filter(r => r.ck === 'PRESENTE').length, qb = qtyBag(), cl = comLacre(), bate = qb === cl;
+  const pesoPax = lista.length * 75, pesoBag = lista.reduce((s, r) => s + r.k * 12, 0);
+  let h = '<colgroup><col style="width:30px">' + cols.map(c => '<col style="width:' + CW[c] + 'px">').join('') + '</colgroup>';
+  h += '<tr><th class="lin"></th>' + cols.map(c => '<th>' + c + '</th>').join('') + '</tr>';
+  const lado = (rot, val, id, cls) => '<td class="sl ' + (cls || '') + '"' + (id ? ' id="' + id + 'a"' : '') + '>' + rot + '</td><td class="sv ' + (cls || '') + '"' + (id ? ' id="' + id + '"' : '') + '>' + val + '</td>';
+  const resto = '<td colspan="6"></td>';
+  h += '<tr class="tt"><td class="lin">1</td><td colspan="14" class="titr t1" id="tl">COMANDO DA AERONAUTICA</td>' + lado('TOTAL DE PAX', pres) + resto + '</tr>';
+  h += '<tr class="tt"><td class="lin">2</td><td colspan="14" class="titr">SISTEMA DO CORREIO AÉREO NACIONAL</td>' + lado('PESO DE PAX', pesoPax) + resto + '</tr>';
+  h += '<tr class="tt"><td class="lin">3</td><td colspan="14" class="titr">RELAÇÃO DE PASSAGEIROS</td>' + lado('PESO DE BAG', pesoBag) + resto + '</tr>';
+  h += '<tr class="hh"><td class="lin">4</td><td></td><td rowspan="3" class="avi" id="bx1a"><span>AVIÃO</span></td><td rowspan="2" class="hl2">MODELO:</td><td rowspan="2" class="mod">C - 99</td><td></td><td colspan="5"></td><td class="hs" id="bx3a">DATA DO VOO:</td><td colspan="2" class="hv2"><u>28/12/2026</u></td><td></td>' + lado('TOTAL DE PESO', pesoPax + pesoBag) + resto + '</tr>';
+  h += '<tr class="hh"><td class="lin">5</td><td></td><td></td><td class="hl2" id="bx2a">TERMINAL:</td><td colspan="3" class="hv3">PIONEIROS DO CAN</td><td></td><td class="hs lt">CHAMADA:</td><td colspan="2" class="hv2 lt"><u>07:00</u></td><td></td>' + lado('QTY BAGAGENS', qb, 'p5') + resto + '</tr>';
+  h += '<tr class="hh"><td class="lin">6</td><td></td><td class="hl2 lt">MATRÍCULA:</td><td class="mat lt" id="bx1b">2527</td><td></td><td class="hl2 lt">ROTA:</td><td colspan="3" class="hv3 lt" id="bx2b" style="font-size:12px">SBBR-SBGL-SBSP-SBRF</td><td></td><td class="hs lt">DECOLAGEM:</td><td colspan="2" class="hv2 lt" id="bx3b"><u>09:00</u></td><td></td>' + lado('MODELO ANV', 'C - 99') + resto + '</tr>';
+  h += '<tr><td class="lin">7</td><td colspan="14"></td>' + lado('MALAS COM LACRE', cl, 'p7', bate ? 'ok' : 'ruim') + resto + '</tr>';
+  h += '<tr><td class="lin">8</td><td class="hd" colspan="2" rowspan="2">N°</td><td class="hd" colspan="3" rowspan="2">NOME DO PASSAGEIRO</td><td class="hd" rowspan="2">CPF:</td><td class="hd" rowspan="2">DEST</td><td class="hd" rowspan="2">PRIORIDADE</td><td class="hd" colspan="2" style="border-bottom:0">PESO</td><td class="hd" rowspan="2" id="hdK">N°<br>BAGAGEM</td><td class="hd" rowspan="2">RESPONSAVEL PELA<br>INSCRIÇÃO</td><td class="hd" colspan="2" rowspan="2">MOTIVO</td><td></td><td></td>' + resto + '</tr>';
+  h += '<tr><td class="lin">9</td><td class="hd" style="border-top:0">PAX</td><td class="hd" style="border-top:0">BAG</td><td class="hs2">SITUAÇÃO<span class="funil"></span></td><td class="hs2">AUSENCIA</td>' +
+       '<td class="tb" id="hQ">LACRE</td><td class="tb" id="hR">LACRES</td><td class="tb" id="hS">COR</td><td></td><td class="tb" id="hU">DESTINO</td><td class="tb" id="hV">COR</td></tr>';
+  const chip = (v, id, cor) => '<td' + (id ? ' id="' + id + '"' : '') + ' class="cc" style="background:' + cor + '"><span class="chip' + (v === 'PRESENTE' ? ' ok' : '') + '"><span>' + (v || '') + '</span><span class="sv2">▾</span></span></td>';
+  const tabela = lin => { const t = CORES[lin - 10]; return t ? '<td class="tv" id="u' + lin + '">' + t[0] + '</td><td class="tv" id="v' + lin + '" style="background:' + TOM[t[1]] + '">' + t[1] + '</td>' : '<td></td><td></td>'; };
+  const linhaDados = (lin, r, i, n) => {
+    const base = i % 2 === 0 ? '#d9d9d9' : '#ffffff';
+    const cel = (k, txt, cls, span, cor) => '<td id="c' + lin + k + '"' + (span > 1 ? ' colspan="' + span + '"' : '') + ' class="dd ' + (cls || '') + (foco === lin + k ? ' sel' : '') + '" style="background:' + (cor || base) + '">' + txt + '</td>';
+    let t = cel('B', n, 'c', 2) + cel('C', r.nome, '', 3) + cel('F', r.cpf, 'c') + cel('G', r.dest, 'c') + cel('H', r.pri, 'c') +
+            cel('I', r.nome ? 75 : '', 'c') + cel('J', r.nome ? r.k * 12 : '', 'c') + cel('K', r.nome ? r.k : '', 'c') + cel('L', r.resp, 'c') + cel('M', r.mot, 'c', 2);
+    t += chip(r.ck, 'c' + lin + 'O', base) + chip('', 'c' + lin + 'P', base);
+    // Q, R, S com a formatação condicional
+    const s = r.nome ? colS(r) : '';
+    let corQ = TOM[s] || base, corRS = TOM[s] || base;
+    if (r.nome && i >= 0 && amarelo(i)) corQ = AMARELO; else if (r.nome && laranja(r)) corQ = LARANJA;
+    const qTxt = r.editQ != null ? r.editQ + '<span class="caret"></span>' : (r.q === '' ? '' : (ehLista(r.q) ? r.q : p7(r.q)));
+    t += cel('Q', qTxt, 'ql' + (r.editQ != null ? ' edit' : ''), 1, r.editQ != null ? '#fff' : corQ);
+    t += cel('R', r.nome && mostrarR ? colR(r) : '', 'rl form', 1, corRS) + cel('S', s, 'c form', 1, corRS) + '<td></td>' + tabela(lin);
+    return t;
+  };
+  h += '<tr><td class="lin">10</td>' + linhaDados(10, { nome: '', cpf: '', dest: '', pri: '', resp: '', mot: '', ck: '', k: 0, q: '' }, -1, '') + '</tr>';
+  lista.forEach((r, i) => { h += '<tr><td class="lin">' + (INI + i) + '</td>' + linhaDados(INI + i, r, i, String(i + 1)) + '</tr>'; });
+  const rod = INI + lista.length, cz = '#d9d9d9';
+  h += '<tr><td class="lin">' + rod + '</td><td colspan="2" class="dd" style="background:' + cz + '"></td><td colspan="3" class="dd" style="background:' + cz + '"></td>' +
+       ['', '', '', pesoPax, pesoBag, qb, ''].map(x => '<td class="dd c" style="background:' + cz + ';font-weight:bold">' + x + '</td>').join('') + '<td colspan="2" class="dd" style="background:' + cz + '"></td>' + chip('', '', cz) + chip('', '', cz) + '<td colspan="6"></td></tr>';
+  h += '<tr><td class="lin">' + (rod + 1) + '</td><td colspan="5" class="ft">CHEFE DO PCAN:</td><td rowspan="2" class="ft c">TOTAL DE PAX:</td><td rowspan="2" class="ft c big">' + pres + '</td><td class="ft c">SOMA:</td><td class="ft c">' + pesoPax + '</td><td class="ft c">' + pesoBag + '</td><td class="ft">CMT ANV:</td><td colspan="3" class="ft"></td><td></td><td></td><td colspan="6"></td></tr>';
+  h += '<tr><td class="lin">' + (rod + 2) + '</td><td colspan="4" class="ft">DESPACHANTE:</td><td class="ft">HR EMBARQUE:</td><td class="ft c">TOTAL:</td><td colspan="2" class="ft c">' + (pesoPax + pesoBag) + '</td><td class="ft">MEC ANV:</td><td colspan="3" class="ft" id="brc"></td><td></td><td></td><td colspan="6"></td></tr>';
+  $('tab').innerHTML = h; $('tab').style.width = (30 + Object.values(CW).reduce((a, b) => a + b, 0)) + 'px';
+  const zw = $('zw'), w = zw.getBoundingClientRect();
+  const caixa = (idm, a, b, esp) => {
+    let m = $(idm); if (!m) { m = document.createElement('div'); m.id = idm; m.className = 'moldura'; zw.appendChild(m); }
+    const r1 = $(a).getBoundingClientRect(), r2 = $(b).getBoundingClientRect();
+    Object.assign(m.style, { left: (r1.left - w.left) / escala + 'px', top: (r1.top - w.top) / escala + 'px', width: (r2.right - r1.left) / escala + 'px', height: (r2.bottom - r1.top) / escala + 'px', borderWidth: esp + 'px' });
+  };
+  caixa('mold0', 'tl', 'brc', 2); caixa('mold1', 'bx1a', 'bx1b', 1); caixa('mold2', 'bx2a', 'bx2b', 1); caixa('mold3', 'bx3a', 'bx3b', 1);
+  $('abas').innerHTML = '<span class="ab-mais">＋</span><span class="ab-menu">☰</span><span class="ab at">RELAÇÃO</span>';
+}
+
+// ---------- zoom ----------
+const s0 = () => document.querySelector('.grade').clientWidth / $('tab').offsetWidth;
+async function zoom(ids, s, ms) {
+  const zw = $('zw'), g = document.querySelector('.grade'), w = zw.getBoundingClientRect();
+  if (!ids) { escala = s0(); zw.style.transform = 'translate(0px,0px) scale(' + escala + ')'; await dormir(ms || 1000); return; }
+  let x1 = 1e9, y1 = 1e9, x2 = -1e9, y2 = -1e9;
+  ids.forEach(id => { const r = $(id).getBoundingClientRect(); x1 = Math.min(x1, r.left); y1 = Math.min(y1, r.top); x2 = Math.max(x2, r.right); y2 = Math.max(y2, r.bottom); });
+  const cx = ((x1 + x2) / 2 - w.left) / escala, cy = ((y1 + y2) / 2 - w.top) / escala;
+  const GW = g.clientWidth, GH = g.clientHeight, TW = $('tab').offsetWidth, TH = $('tab').offsetHeight;
+  let tx = GW / 2 - cx * s, ty = GH / 2 - cy * s;
+  tx = Math.min(0, Math.max(tx, GW - TW * s)); ty = Math.min(0, Math.max(ty, GH - TH * s));
+  escala = s; zw.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + s + ')';
+  await dormir(ms || 1100);
+}
+
+function etiqueta(id, texto, ms, lado) {
+  const el = $(id); if (!el) return;
+  const b = el.getBoundingClientRect(), e = document.createElement('div');
+  e.className = 'etq' + (lado === 'cima' ? ' cima' : ''); e.innerHTML = texto;
+  document.body.appendChild(e);
+  const w = e.offsetWidth, hh = e.offsetHeight;
+  let x = b.left + Math.min(b.width / 2, 60) - 18, y = lado === 'cima' ? b.top - hh - 12 : b.bottom + 12;
+  x = Math.max(8, Math.min(x, 1272 - w)); y = Math.max(78, Math.min(y, 590 - hh));
+  e.style.left = x + 'px'; e.style.top = y + 'px';
+  requestAnimationFrame(() => e.classList.add('on'));
+  setTimeout(() => { e.classList.remove('on'); setTimeout(() => e.remove(), 400); }, ms || 3200);
+}
+function legenda(n, t1, t2) { $('lnum').textContent = n; $('lt1').textContent = t1; $('lt2').innerHTML = t2; }
+function centro(el) { const b = el.getBoundingClientRect(); return [b.left + Math.min(40, b.width / 2), b.top + b.height / 2]; }
+async function ir(id, ms) {
+  const el = typeof id === 'string' ? $(id) : id; const [x, y] = centro(el);
+  $('cursor').style.left = (x - 3) + 'px'; $('cursor').style.top = (y - 2) + 'px'; await dormir(ms || 800);
+}
+async function clicar(id) {
+  await ir(id); const c = $('clique'), [x, y] = centro(typeof id === 'string' ? $(id) : id);
+  c.style.left = (x - 15) + 'px'; c.style.top = (y - 15) + 'px'; c.classList.remove('on'); void c.offsetWidth; c.classList.add('on'); await dormir(350);
+}
+function piscar(ids) { ids.forEach(id => { const e = $(id); if (e) { e.classList.remove('flash'); void e.offsetWidth; e.classList.add('flash'); } }); }
+async function cartao(html, ms) { const c = $('cartao'); c.innerHTML = html; c.classList.add('on'); await dormir(ms); c.classList.remove('on'); await dormir(700); }
+function toast(t1, t2) { $('toast').innerHTML = '<b>' + t1 + '</b>' + t2; $('toast').classList.add('on'); }
+function semToast() { $('toast').classList.remove('on'); }
+let contagem = 0;
+function contador(on, txt) { $('cont').classList.toggle('on', on); if (txt) $('contTxt').textContent = txt; contagem = 0; $('contN').textContent = 0; }
+const linha = lin => lista[lin - INI];
+// digita na coluna Q e aperta Enter
+async function digitarQ(lin, texto, vel) {
+  const r = linha(lin); r.editQ = ''; $('ref').textContent = 'Q' + lin;
+  for (const ch of texto) { r.editQ += ch; if (/\d/.test(ch)) { contagem++; $('contN').textContent = contagem; } $('fxval').textContent = r.editQ; desenhar(); await dormir(vel || 120); }
+  await dormir(450); toast('⏎ Enter', ''); await dormir(500); semToast();
+  const t = r.editQ.trim(); delete r.editQ; r.q = ehLista(t) ? t : (t === '' ? '' : Number(t.replace(/\D/g, ''))); desenhar('' + lin + 'Q');
+}
+const lac = (n, cor) => '<span class="lacre" style="background:' + TOM[cor] + '">▮ ' + n + '</span>';
+
+async function roteiro() {
+  desenhar(); $('zw').style.transition = 'none'; escala = s0(); $('zw').style.transform = 'scale(' + escala + ')'; desenhar(); void $('zw').offsetWidth; $('zw').style.transition = '';
+  await cartao('<h1>Lacres das bagagens na relação</h1><p>Como anotar os lacres <b>rápido</b>, sem digitar 7 números por mala, e como a planilha confere tudo sozinha.</p><p style="margin-top:14px">' + lac('0006464', 'VERDE') + lac('0016181', 'AZUL') + lac('0026746', 'VERMELHO') + '</p><div class="marca">PCAN-BR · vídeo de treinamento · nomes, CPFs e lacres fictícios</div>', 7000);
+
+  // 1) onde ficam
+  legenda(1, 'Três colunas novas na relação', 'Depois de <b>SITUAÇÃO</b> e <b>AUSÊNCIA</b> vêm: <b>Q = LACRE</b> (você digita), <b>R = LACRES</b> e <b>S = COR</b> (a planilha preenche sozinha).');
+  await dormir(2500);
+  await zoom(['hQ', 'hS', 'c13S'], 2.1);
+  etiqueta('hQ', 'Q: você digita', 4200, 'cima');
+  await dormir(900); etiqueta('hR', 'R: automático', 3600);
+  await dormir(900); etiqueta('hS', 'S: automático', 3000, 'cima');
+  await dormir(3800);
+  legenda(1, 'A tabela de cores fica do lado', 'Em <b>U:V</b> está a tabela <b>DESTINO → COR</b> do lacre. Cada destino tem uma cor de cartela. Se mudar a cor de um destino, mude só aqui.');
+  await zoom(['hU', 'v12'], 2.6);
+  etiqueta('u10', 'SBGL = lacre VERDE', 3800); await dormir(1300);
+  etiqueta('v11', 'SBSP = AZUL', 3200, 'cima'); await dormir(1300);
+  etiqueta('v12', 'SBRF = VERMELHO', 3000); await dormir(3600);
+  legenda(1, 'A cor aparece sozinha pelo DEST', 'A coluna <b>COR</b> olha o <b>DEST</b> do passageiro na tabela e <b>pinta Q, R e S</b> com a cor do lacre. Assim você já sabe <b>qual cartela pegar</b>.');
+  await zoom(['c11G', 'c16S'], 1.55);
+  etiqueta('c11G', 'DEST SBGL', 3200, 'cima'); await dormir(900);
+  etiqueta('c11S', 'COR: VERDE', 3200, 'cima'); await dormir(900);
+  etiqueta('c14S', 'SBRF → VERMELHO', 3000); await dormir(3600);
+
+  // 2) antes x agora
+  legenda(2, 'COMO ERA: 7 números para cada mala', 'A Tenente Ana tem <b>3 malas</b>. Antes era preciso digitar os <b>3 lacres inteiros</b>, com os zeros: 0006464, 0006465, 0006466.');
+  await zoom(['c11K', 'c11S'], 2.0);
+  etiqueta('c11K', '3 malas', 2800, 'cima'); await dormir(1600);
+  contador(true, 'Dígitos digitados (jeito antigo)');
+  mostrarR = false; await clicar('c11Q'); desenhar('11Q');
+  await digitarQ(11, '0006464 0006465 0006466', 115);
+  etiqueta('c11Q', '21 dígitos para 3 malas', 3800); await dormir(4200);
+  legenda(2, 'AGORA: só o 1º lacre, sem os zeros', 'Pegue as malas <b>em sequência na cartela</b> e digite <b>só o primeiro número</b>, sem os zeros da frente: <b>6464</b>. A planilha completa o resto.');
+  linha(11).q = ''; mostrarR = true; $('fxval').textContent = ''; desenhar('11Q'); await dormir(1200);
+  contador(true, 'Dígitos digitados (jeito novo)');
+  await clicar('c11Q'); await digitarQ(11, '6464', 230);
+  piscar(['c11Q', 'c11R', 'p7']);
+  etiqueta('c11Q', 'Os zeros aparecem sozinhos', 4600);
+  await dormir(1000); etiqueta('c11R', '0006464 a 0006466: as 3 malas', 4200, 'cima');
+  await dormir(4600);
+  await cartao('<h1>A diferença em 1 passageiro com 3 malas</h1><div class="comp"><div class="bx antes"><h2>Antes</h2><code>0006464</code><code>0006465</code><code>0006466</code><div class="big">21 dígitos</div></div>' +
+    '<div class="bx agora"><h2>Agora</h2><code>6464</code><code style="color:#a9bce0">(o resto é automático)</code><code>&nbsp;</code><div class="big">4 dígitos</div></div></div><p style="margin-top:20px">Mais de <b>5 vezes menos</b> digitação, e sem errar zero.</p>', 7500);
+  contador(false);
+
+  // 3) uma mala / duas malas
+  await zoom(['c12K', 'c13S'], 2.0);
+  legenda(3, 'Uma mala: digite o número e Enter', 'A Sra. Marina tem <b>1 mala</b> (Nº BAGAGEM = 1). Digite <b>6467</b>: a coluna LACRES mostra só <b>0006467</b>.');
+  await clicar('c12Q'); await digitarQ(12, '6467', 200); piscar(['c12Q', 'c12R']);
+  etiqueta('c12R', 'Um lacre só', 3400, 'cima'); await dormir(3800);
+  legenda(3, 'Cartela AZUL para quem vai a SBSP', 'O 3S Braga vai para <b>SBSP</b>: a linha já está <b>azul</b>. Pegue a cartela azul, 2 lacres seguidos, e digite o primeiro: <b>16181</b>.');
+  await dormir(1200);
+  await clicar('c13Q'); await digitarQ(13, '16181', 200); piscar(['c13Q', 'c13R']);
+  etiqueta('c13R', '0016181 a 0016182', 3600, 'cima'); await dormir(4000);
+
+  // 4) lacres fora de ordem + laranja
+  await zoom(['c14K', 'c14S'], 1.75);
+  legenda(4, 'Lacres fora de ordem? Separe por espaço', 'A cartela vermelha está <b>bagunçada</b>? Digite os números <b>separados por espaço</b>, um por mala, sem zeros. A Srta. Juliana tem <b>3 malas</b>.');
+  await dormir(1500);
+  await clicar('c14Q'); await digitarQ(14, '26746 26750', 160); piscar(['c14Q']);
+  legenda(4, 'LARANJA: quantidade de lacres errada', 'Foram digitados <b>2 lacres</b>, mas ela tem <b>3 malas</b>. A célula fica <b>laranja</b> até a quantidade de lacres ser igual ao <b>Nº BAGAGEM</b>.');
+  etiqueta('c14Q', 'Laranja: 2 lacres para 3 malas', 4600); await dormir(1000);
+  etiqueta('c14K', '3 malas', 3600, 'cima'); await dormir(4400);
+  legenda(4, 'Completou: o laranja some', 'Digite de novo com o lacre que faltava: <b>26746 26750 26751</b>. A cor volta ao normal e a coluna LACRES lista os três.');
+  await clicar('c14Q'); await digitarQ(14, '26746 26750 26751', 120); piscar(['c14Q', 'c14R']);
+  etiqueta('c14R', '0026746 / 0026750 / 0026751', 4000, 'cima'); await dormir(4600);
+
+  // 5) repetido amarelo
+  await zoom(['c13K', 'c15S'], 2.0);
+  legenda(5, 'AMARELO: lacre repetido', 'O Sr. Paulo vai para SBSP. Por engano, digitaram <b>16182</b>, que <b>já é do 3S Braga</b> (0016181 a 0016182). As duas células ficam <b>amarelas</b>.');
+  await dormir(1200);
+  await clicar('c15Q'); await digitarQ(15, '16182', 200); piscar(['c13Q', 'c15Q']);
+  etiqueta('c13Q', 'Amarelo: repetido', 4200, 'cima'); await dormir(800);
+  etiqueta('c15Q', 'Amarelo: repetido', 3600); await dormir(4200);
+  legenda(5, 'Corrigiu: o amarelo some', 'Confira a mala e digite o lacre certo: <b>16183</b>. As duas células voltam à cor do destino.');
+  await clicar('c15Q'); await digitarQ(15, '16183', 200); piscar(['c13Q', 'c15Q']);
+  etiqueta('c15R', 'Sem repetição', 3000, 'cima'); await dormir(3600);
+
+  // 6) conferência P7
+  await zoom(['p5a', 'p7'], 2.8);
+  legenda(6, 'Conferência: MALAS COM LACRE', 'No quadro de cima, <b>MALAS COM LACRE</b> (P7) conta os lacres digitados. Ele precisa ficar <b>igual</b> a <b>QTY BAGAGENS</b> (P5). Vermelho = ainda falta mala.');
+  etiqueta('p5', 'QTY BAGAGENS: ' + qtyBag(), 4400); await dormir(900);
+  etiqueta('p7', 'Com lacre: ' + comLacre() + ' (VERMELHO)', 3800); await dormir(4800);
+  legenda(6, 'Falta o último passageiro', 'O Cabo Rafael (SBRF, 2 malas) ainda está sem lacre. Digite <b>26752</b>: duas malas, 0026752 a 0026753.');
+  await zoom(['c16K', 'c16S'], 2.0);
+  await clicar('c16Q'); await digitarQ(16, '26752', 200); piscar(['c16Q', 'c16R']);
+  etiqueta('c16R', '0026752 a 0026753', 3000, 'cima'); await dormir(3200);
+  await zoom(['p5a', 'p7'], 2.8); piscar(['p7', 'p7a']);
+  legenda(6, 'VERDE: todas as malas com lacre', 'MALAS COM LACRE = QTY BAGAGENS. O quadro fica <b>verde</b>: nenhuma mala ficou sem lacre.');
+  etiqueta('p7', 'Verde: ' + comLacre() + ' de ' + qtyBag() + ' malas', 4400); await dormir(5000);
+
+  // visão geral
+  await zoom(null);
+  legenda(7, 'Visão geral da relação pronta', 'Cada linha com a <b>cor do destino</b>, os lacres completos em <b>LACRES</b> e a conferência <b>verde</b>. Sem amarelo e sem laranja: pode liberar.');
+  etiqueta('c11R', 'Lacres completos', 3800, 'cima'); await dormir(900);
+  etiqueta('p7', 'Conferência verde', 3400); await dormir(4400);
+
+  await cartao('<h1>Regras para o serviço</h1><ul>' +
+    '<li>Separe as cartelas <b>por cor</b> e use cada cartela <b>em sequência</b>.</li>' +
+    '<li>Malas do mesmo passageiro: lacres <b>seguidos</b>. Digite <b>só o 1º número</b>, sem zeros.</li>' +
+    '<li>Lacres fora de ordem: digite todos <b>separados por espaço</b> (ex.: 26746 26750 26751).</li>' +
+    '<li>Digite só na coluna <b>Q (LACRE)</b>. <b>R</b>, <b>S</b> e <b>P7</b> são fórmulas: não apague.</li>' +
+    '<li><b>Amarelo</b> = lacre repetido · <b>Laranja</b> = quantidade de lacres diferente do Nº BAGAGEM.</li>' +
+    '<li>Antes de liberar: <b>MALAS COM LACRE</b> (P7) <b>verde</b>, igual a QTY BAGAGENS.</li></ul>', 15000);
+  const antigo = lista.reduce((s, r) => s + r.k * 7, 0), novo = 4 + 4 + 5 + 15 + 5 + 5;
+  await cartao('<h1>Nesta relação de exemplo</h1><div class="comp"><div class="bx antes"><h2>Jeito antigo</h2><div class="big">' + antigo + ' dígitos</div><p>' + qtyBag() + ' malas × 7 números</p></div>' +
+    '<div class="bx agora"><h2>Jeito novo</h2><div class="big">' + novo + ' dígitos</div><p>e a conferência é automática</p></div></div>', 7000);
+  await cartao('<h1>Pronto!</h1><p>Cartela por cor, lacres em sequência, só o primeiro número. A planilha completa, pinta e confere.</p><div class="marca">PCAN-BR · vídeo de treinamento · nomes, CPFs e lacres fictícios</div>', 4000);
+  window.__fim = true;
+}
+window.addEventListener('load', () => setTimeout(roteiro, 600));
+</script>
+</body>
+</html>
