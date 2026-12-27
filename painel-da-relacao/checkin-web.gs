@@ -1,13 +1,33 @@
 // CHECK-IN pelo link (gerado por gerar-checkin-web.js).
 // Projeto novo em script.google.com, na conta do serviço: colar aqui e Implantar como App da Web
-// (Executar como: eu · Quem pode acessar: somente eu).
+// (Executar como: eu). Para outras pessoas: criar a propriedade SENHA_CHECKIN antes de liberar o acesso.
 function doGet() {
   return HtmlService.createHtmlOutput(PV_CHECKIN_).setTitle('Check-in PCAN-BR')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 
+
+/** Única entrada da página. Quem não é o dono precisa da senha (propriedade do script SENHA_CHECKIN). */
+function PV_porta(senha, fn, args) {
+  PV_conferir_(senha);
+  const f = { PV_listar: PV_listar_, PV_ler: PV_ler_, PV_segurar: PV_segurar_, PV_soltar: PV_soltar_, PV_salvar: PV_salvar_, PV_incluir: PV_incluir_, PV_excluir: PV_excluir_ };
+  if (!Object.prototype.hasOwnProperty.call(f, fn)) throw new Error('Pedido desconhecido.');
+  return f[fn].apply(null, args || []);
+}
+function PV_conferir_(senha) {
+  const quem = Session.getActiveUser().getEmail();
+  if (quem && quem === Session.getEffectiveUser().getEmail()) return;
+  const certa = PropertiesService.getScriptProperties().getProperty('SENHA_CHECKIN');
+  if (!certa || certa.length < 8) throw new Error('SENHA: o dono precisa criar a SENHA_CHECKIN (8 ou mais caracteres) no projeto.');
+  const cache = CacheService.getScriptCache(), erros = Number(cache.get('erros_senha') || 0);
+  if (erros >= 10) throw new Error('SENHA: muitas tentativas erradas. Aguarde 10 minutos.');
+  if (String(senha) === certa) return;
+  if (senha) cache.put('erros_senha', String(erros + 1), 600);
+  throw new Error('SENHA: senha incorreta.');
+}
+
 /** Relações "RELA ... dd.mm.aa" de hoje em diante. Dentro de uma planilha devolve null (usa a aberta). */
-function PV_listar() {
+function PV_listar_() {
   if (SpreadsheetApp.getActiveSpreadsheet()) return null;
   const hoje = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyyMMdd');
   const it = DriveApp.searchFiles("title contains 'RELA' and mimeType = 'application/vnd.google-apps.spreadsheet' and trashed = false");
@@ -76,7 +96,7 @@ function PV_pax_(l, C) {
   return p;
 }
 
-function PV_ler(id, eu) {
+function PV_ler_(id, eu) {
   const R = PV_abrirRelacao_(id), ss = R.ss, C = R.C, aoLado = R.aoLado;
   const pax = [];
   R.v.slice(10, R.fim).forEach((l, i) => {
@@ -99,7 +119,7 @@ function PV_chave_(ss, lin) { return 'PVUSO_' + ss.getId() + '_' + lin; }
  * Marca o passageiro como EM USO por 90 s (a tela renova). false = outra tela está com ele.
  * assumir = true: fica com ele mesmo assim (quem abre por último salva), para uma tela fechada nunca travar ninguém.
  */
-function PV_segurar(id, lin, eu, assumir) {
+function PV_segurar_(id, lin, eu, assumir) {
   const trava = LockService.getScriptLock();
   trava.waitLock(10000);
   try {
@@ -110,7 +130,7 @@ function PV_segurar(id, lin, eu, assumir) {
   } finally { trava.releaseLock(); }
 }
 
-function PV_soltar(id, lin, eu) {
+function PV_soltar_(id, lin, eu) {
   const R = PV_abrirRelacao_(id), c = CacheService.getScriptCache(), k = PV_chave_(R.ss, lin);
   if (c.get(k) === eu) c.remove(k);
 }
@@ -180,7 +200,7 @@ function PV_escrever_(R, lin, novos, agora) {
   }
 }
 
-function PV_salvar(id, lin, eu, antes, depois) {
+function PV_salvar_(id, lin, eu, antes, depois) {
   return PV_gravar_(id, lin, eu, antes, (R, agora) => {
     const novos = {};
     PV_CAMPOS.forEach(k => {
@@ -199,7 +219,7 @@ function PV_salvar(id, lin, eu, antes, depois) {
  * Inclui um passageiro na primeira linha livre da lista, já como PRESENTE. Não cria linhas.
  * Prefere linha sem nome e sem responsável; se não houver, usa uma reservada (ex.: PAX OFRAG) sem nome.
  */
-function PV_incluir(id, d) {
+function PV_incluir_(id, d) {
   const trava = LockService.getScriptLock();
   trava.waitLock(10000);
   try {
@@ -258,7 +278,7 @@ function PV_linhaNova_(R) {
 }
 
 /** Excluir = esvaziar os dados daquele passageiro. A linha continua no lugar. */
-function PV_excluir(id, lin, eu, antes) {
+function PV_excluir_(id, lin, eu, antes) {
   return PV_gravar_(id, lin, eu, antes, (R, agora) => {
     const novos = {};
     PV_CAMPOS.forEach(k => { if (R.C[k] >= 0 && agora[k] !== '') novos[k] = k === 'sit' ? '-' : ''; });
@@ -297,6 +317,11 @@ const PV_CHECKIN_ = [
 "#ok{display:block;width:100%;margin-top:16px;background:#137333;color:#fff;border:0;border-radius:12px;font-size:28px;font-weight:bold;padding:16px}",
 ".outros{display:flex;gap:12px;margin-top:12px}.outros button{flex:1;border:2px solid #c5cede;background:#fff;border-radius:8px;font-size:19px;font-weight:bold;padding:12px}",
 "button:disabled{opacity:.5}",
+".caixa{position:fixed;inset:0;background:rgba(11,42,82,.55);display:flex;align-items:center;justify-content:center;z-index:9}",
+".caixa>div{background:#fff;border-radius:14px;padding:24px;width:90%;max-width:520px;text-align:center;font-size:22px}",
+".caixa button{border:2px solid #0b2a52;background:#fff;border-radius:10px;font-size:20px;font-weight:bold;padding:12px 22px;margin:14px 6px 0}",
+".caixa input{width:100%;margin-top:12px;border:3px solid #c5cede;border-radius:10px;padding:10px;font-size:24px;text-align:center}",
+"#sim{border-color:#b3261e;color:#b3261e}",
 "</style></head><body>",
 "<div id=\"top\"><span id=\"voo\">CHECK-IN</span><span><span id=\"cont\"></span> &nbsp; <button id=\"fec\" type=\"button\">Fechar</button></span></div>",
 "<main>",
@@ -317,9 +342,14 @@ const PV_CHECKIN_ = [
 "<div class=\"outros\"><button type=\"button\" data-v=\"FALTOU\">Faltou</button><button type=\"button\" data-v=\"VOLTAR A FILA\">Voltar à fila</button><button type=\"button\" data-v=\"CANCELAR\">Cancelar embarque</button><button type=\"button\" id=\"volta\">Voltar sem salvar (Esc)</button></div>",
 "</form>",
 "</main>",
+"<div id=\"conf\" class=\"caixa\" hidden><div><div id=\"pergunta\"></div><button type=\"button\" id=\"nao\">Não, manter presente</button><button type=\"button\" id=\"sim\">Sim, tirar o presente</button></div></div>",
+"<div id=\"porta\" class=\"caixa\" hidden><div><form id=\"fs\">Senha do check-in<input id=\"senha\" type=\"password\" autocomplete=\"current-password\"><div id=\"serro\" style=\"color:#b3261e;font-size:16px;margin-top:8px\"></div><button>Entrar</button></form></div></div>",
 "<script>",
 "// ID vazio = a planilha aberta; na página (link) é a relação escolhida",
 "var ID = '', NA_WEB = false, RELAS = [];",
+"// na página (link) toda chamada passa pela porta, que confere a senha de quem não é o dono",
+"var PORTA = true, SENHA = '';",
+"try { SENHA = localStorage.getItem('pcan_senha') || ''; } catch (e) {}",
 "var EU = Math.random().toString(36).slice(2) + Date.now();",
 "var D = null, E = null, escolheu = false, achados = [], sel = 0, pendentes = 0, renova = null;",
 "var FILTROS = [['', 'TODOS'], ['PRESENTE', 'PRESENTES'], ['-', 'AGUARDANDO'], ['FALTOU', 'FALTOU'], ['VOLTAR A FILA', 'VOLTA À FILA'], ['CANCELAR', 'CANCELADOS']];",
@@ -332,7 +362,8 @@ const PV_CHECKIN_ = [
 "function inteiro(t) { return t === '' ? '' : String(Math.round(Number(String(t).replace(',', '.').replace(/[^\\d.]/g, '')) || 0)); }",
 "function aviso(t, mal) { el('st').textContent = t; el('st').className = mal ? 'mal' : ''; }",
 "function chama(fn, args, ok, falha) {",
-"  google.script.run.withSuccessHandler(ok || function () {}).withFailureHandler(falha || function (e) { aviso('Erro: ' + e.message, true); })[fn].apply(null, args);",
+"  var r = google.script.run.withSuccessHandler(ok || function () {}).withFailureHandler(falha || function (e) { aviso('Erro: ' + e.message, true); });",
+"  if (PORTA) r.PV_porta(SENHA, fn, args); else r[fn].apply(null, args);",
 "}",
 "function carregar(depois) {",
 "  var de = ID;",
@@ -416,6 +447,7 @@ const PV_CHECKIN_ = [
 "  if (!v && E && E.fila) { var x = E.fila; E.fila = null; salvar(x[0], x[1]); }",
 "}",
 "function voltar() {",
+"  el('conf').hidden = true;",
 "  clearInterval(renova);",
 "  E = null;",
 "  el('fm').hidden = true;",
@@ -469,11 +501,13 @@ const PV_CHECKIN_ = [
 "}",
 "",
 "// salva em segundo plano: a busca volta na hora para o próximo",
-"function salvar(sit, semPeso) {",
+"function salvar(sit, semPeso, confirmado) {",
 "  if (!E) return;",
 "  if (E.novo) return incluir(semPeso);",
 "  // ainda confirmando a linha: guarda o Enter e salva assim que liberar",
 "  if (el('ok').disabled) { E.fila = [sit, semPeso]; return; }",
+"  // tirar o PRESENTE de quem já fez o check-in pede confirmação",
+"  if (!confirmado && E.p.sit === 'PRESENTE' && sit !== 'PRESENTE') return perguntar(sit, semPeso);",
 "  var p = E.p, f = el('fm').elements, d = {}, ruim = false;",
 "  ['kg', 'bag', 'vol'].forEach(function (k) {",
 "    var v = f[k].value.trim();",
@@ -506,6 +540,16 @@ const PV_CHECKIN_ = [
 "    carregar();",
 "  }, function (e) { falhou(e.message); });",
 "}",
+"var respondeu = null;",
+"function perguntar(sit, semPeso) {",
+"  respondeu = function () { salvar(sit, semPeso, true); };",
+"  el('pergunta').innerHTML = 'Deseja realmente <b>tirar o PRESENTE</b> de<br><b>' + esc(E.p.nome) + '</b>?<br>Ficará como <b>' + esc(ROTULO[sit]) + '</b>.';",
+"  el('conf').hidden = false;",
+"  el('nao').focus();",
+"}",
+"el('nao').onclick = function () { el('conf').hidden = true; respondeu = null; };",
+"el('sim').onclick = function () { el('conf').hidden = true; if (respondeu) respondeu(); respondeu = null; };",
+"el('conf').onkeydown = function (e) { if (e.key === 'Escape') el('nao').onclick(); };",
 "el('q').oninput = listar;",
 "el('q').onkeydown = function (e) {",
 "  // busca vazia: Enter não abre ninguém (só se escolher com as setas)",
@@ -568,12 +612,24 @@ const PV_CHECKIN_ = [
 "  el('q').focus();",
 "};",
 "el('fec').onclick = function () { sair(); fechar(); };",
-"chama('PV_listar', [], function (r) {",
-"  if (r === null) { el('q').focus(); return carregar(function () { aviso(''); }); }",
-"  NA_WEB = true;",
-"  el('fec').textContent = 'Trocar de voo';",
-"  escolherVoo();",
-"});",
+"function entrar() {",
+"  chama('PV_listar', [], function (r) {",
+"    el('porta').hidden = true;",
+"    try { localStorage.setItem('pcan_senha', SENHA); } catch (e) {}",
+"    if (r === null) { el('q').focus(); return carregar(function () { aviso(''); }); }",
+"    NA_WEB = true;",
+"    el('fec').textContent = 'Trocar de voo';",
+"    escolherVoo();",
+"  }, function (e) {",
+"    var t = String(e.message), i = t.indexOf('SENHA:');",
+"    if (i < 0) return aviso('Erro: ' + t, true);",
+"    el('porta').hidden = false;",
+"    el('serro').textContent = SENHA ? t.slice(i + 6) : '';",
+"    el('senha').focus();",
+"  });",
+"}",
+"el('fs').onsubmit = function (e) { e.preventDefault(); SENHA = el('senha').value; entrar(); };",
+"entrar();",
 "setInterval(function () { if (D && !E && !pendentes && !el('q').value) carregar(); }, 20000);",
 "</script>",
 "</body></html>",
