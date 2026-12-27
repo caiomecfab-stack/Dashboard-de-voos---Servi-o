@@ -86,9 +86,9 @@ Testes do SERVIDOR (simulador, sem Google): `node apps-script/testes/rodar.js`.
 - Saem só os **PRESENTES** (se ninguém marcado, todos); todas as linhas em cinza/branco; **1 linha em branco**; linha de totais e rodapé (CHEFE DO PCAN…) **iguais aos da RELAÇÃO**.
 - Siglas reconhecidas além da tabela: **CL**=CEL, **MJ**=MAJ, **CP**=CAP, **BR**=BRIG, **SRTA**=SRA.
 
----
-
 - **Lacres das bagagens (27/12/2026), só com fórmulas, sem código:** na RELAÇÃO, Q = `LACRE` (digita o 1º lacre sem zeros, ou vários separados por espaço quando fora de sequência), R = `LACRES` (ARRAYFORMULA: faixa pela coluna K, ou a lista com zeros), S = `COR` (PROCV do DEST na tabela DESTINO/COR em U:V), P7 = `MALAS COM LACRE` (tem que bater com QTY BAGAGENS). Formatação: amarelo = lacre repetido entre faixas; laranja = lista com quantidade diferente do K; Q:S pintadas pela cor. O SERVIDOR não reconhece esses cabeçalhos e não mexe nessas colunas — **não usar** cabeçalhos que comecem com DEST, PAX, BAG, CPF, PRIORIDADE, RESPONS, MOTIVO, SITUA ou CHECK nelas. Aplicar também no MODELO.
+
+---
 
 ## 5. Pendências em aberto
 
