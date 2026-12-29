@@ -81,7 +81,8 @@ function erroCampos(S,n){
  return ''}
 
 // ===== SERVIDOR =====
-function doGet(){
+function doGet(e){
+  if(e&&e.parameter&&e.parameter.tela==='espera')return telaEspera_(e);   // lista de espera em aba separada (ESPERA.gs)
   return HtmlService.createHtmlOutputFromFile('Index').setTitle('PCAN-BR – Inscrição').addMetaTag('viewport','width=device-width, initial-scale=1').setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 function onOpen(){SpreadsheetApp.getUi().createMenu('Embarque').addItem('Configurar planilha','configurarPlanilha').addItem('Excluir inscrição selecionada','excluirSelecionada').addItem('Reordenar inscrições (voo, prioridade e antiguidade)','reordenarInscricoes').addItem('Ativar o EMBARCAR (executar 1 vez)','instalarGatilhos').addToUi()}
