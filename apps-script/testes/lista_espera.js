@@ -167,6 +167,11 @@ teste('Motivo longo vai curto para a relação; dependente sem o militar vira PA
   igual(['SEM O MILITAR', 'SEM O MILITAR (SEM PRIORIDADE ESPECÍFICA NA ICA)', 'A SERVIÇO (SOLICITAÇÃO DO CMT DA OM)', 'CONSULTA OU TRATAMENTO MÉDICO EM OUTRA LOCALIDADE', 'FÉRIAS'].map(vm2.f),
     ['PARTICULAR', 'PARTICULAR', 'A SERVIÇO', 'TRATAMENTO MÉDICO', 'FÉRIAS']);
 });
+teste('Rapidez: com vaga visível, quase não pergunta se as linhas estão ocultas', () => {
+  const s = montarReal(30, 80, { cheias: 10 }), sh = s.rel.sh; let n = 0; const f = sh.isRowHiddenByUser.bind(sh);
+  sh.isRowHiddenByUser = r => { n++; return f(r); };
+  s.marcar(s.pessoa('JOAO SILVA')); igual(linhaDe(sh, 'CP JOAO SILVA'), 21); verdade(n <= 2, 'perguntou ' + n + ' vezes');
+});
 teste('CPF que já está numa linha oculta: não escreve de novo', () => {
   const s = montarReal(10, 9, { cheias: 3 }), sh = s.rel.sh; sh.set(25, 3, 'CP JOAO S.'); sh.set(25, 6, 12345678901);
   s.marcar(s.pessoa('JOAO SILVA', { cpf: '123.456.789-01' })); igual(quantas(sh, 'CP JOAO SILVA'), 0); igual(s.lista(), []);

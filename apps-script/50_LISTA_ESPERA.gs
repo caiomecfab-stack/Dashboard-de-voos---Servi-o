@@ -30,9 +30,15 @@ function EMBARQUE_enviar(linha) {
   if (!PropertiesService.getScriptProperties().getProperty('DB_ID'))
     return { ok: false, msg: 'A ligação com o projeto do painel não está certa (biblioteca PAINEL). Nada foi escrito.' };
   const trava = TRAVA_rela_();
-  try { trava.waitLock(30000); }
+  const t0 = Date.now();
+  try { trava.waitLock(90000); }
   catch (e) { return { ok: false, msg: 'Sistema ocupado. Marque de novo em instantes.' }; }
-  try { return LE_enviar_(LE_pessoa_(linha)); }
+  try {
+    const espera = Date.now() - t0, r = LE_enviar_(LE_pessoa_(linha)), total = Date.now() - t0;
+    console.log('EMBARCAR: ' + total + ' ms (esperando a vez: ' + espera + ' ms)');
+    if (r.ok) r.msg += ' (' + Math.round(total / 1000) + ' s)';
+    return r;
+  }
   catch (e) { console.error('EMBARCAR: ' + (e.stack || e.message)); return { ok: false, msg: 'Erro: ' + e.message }; }
   finally { trava.releaseLock(); }
 }
@@ -71,6 +77,9 @@ function LE_acharRelacao_(p) {
   if (!(p.dec && p.dec.getTime)) return { erro: 'A linha está sem a data e hora da decolagem.' };
   const fuso = CFG_().FUSO, data = Utilities.formatDate(p.dec, fuso, 'dd.MM.yy'), hora = Utilities.formatDate(p.dec, fuso, 'HH:mm');
   const min = h => Number(h.slice(0, 2)) * 60 + Number(h.slice(3));
+  const chave = 'LE_rel_' + [COMUM_modelo_(p.aeronave), data, hora, p.dest].join('|');
+  const guardada = LE_relGuardada_(chave);
+  if (guardada) return { f: guardada };
   const cand = [];
   const it = DriveApp.searchFiles('title contains "RELA" and mimeType = "application/vnd.google-apps.spreadsheet" and trashed = false');
   while (it.hasNext()) {
@@ -84,11 +93,24 @@ function LE_acharRelacao_(p) {
   }
   const voo = p.aeronave + ' para ' + p.dest + ' em ' + data + ' às ' + hora;
   const exatas = cand.filter(c => c.hora === hora);
-  if (exatas.length === 1) return { f: exatas[0].f };
+  if (exatas.length === 1) { LE_guardarRel_(chave, exatas[0].f); return { f: exatas[0].f }; }
   if (exatas.length > 1 || cand.length > 1) return { erro: 'Há mais de uma relação para ' + voo + '. Apague a repetida e marque de novo.' };
   if (!cand.length) return { erro: 'Não achei a relação do voo ' + voo + '. Crie a relação e marque de novo.' };
   if (cand[0].hora && Math.abs(min(cand[0].hora) - min(hora)) > 180) return { erro: 'A relação encontrada é das ' + cand[0].hora + ', e a inscrição é do voo das ' + hora + '.' };
+  LE_guardarRel_(chave, cand[0].f);
   return { f: cand[0].f };                                     // mesmo voo com o horário ajustado na agenda
+}
+function LE_guardarRel_(chave, f) {
+  try { CacheService.getScriptCache().put(chave, JSON.stringify([f.getId(), f.getName()]), 600); } catch (e) {}
+}
+/** Só vale se o arquivo continua existindo, com o mesmo nome e fora da lixeira. */
+function LE_relGuardada_(chave) {
+  try {
+    const g = JSON.parse(CacheService.getScriptCache().get(chave) || 'null');
+    if (!g) return null;
+    const f = DriveApp.getFileById(g[0]);
+    return !f.isTrashed() && f.getName() === g[1] ? f : null;
+  } catch (e) { return null; }
 }
 
 /** Escreve a pessoa na relação. Precisa da trava das relações. */
@@ -112,11 +134,17 @@ function LE_enviar_(p) {
     (!txt(l, C.cpf) && COMUM_chaveCompleta_(txt(l, C.nome)) === COMUM_chaveCompleta_(p.nome)));
   if (ja >= 0) return { ok: true, msg: 'Já estava na relação "' + ss.getName() + '", linha ' + (ini + ja) + '.' };
 
-  // Onde a lista de verdade acaba: sem as linhas de total e sem o bloco oculto que vem antes delas.
-  const A = LE_areaDaLista_(sh, C, ini, rod, L);
-  if (!A.visiveis.length) return { ok: false, msg: 'Não achei linha visível na lista de passageiros de "' + ss.getName() + '".' };
-  // linha vazia: só entre as VISÍVEIS (nunca oculta, nunca a de total)
-  let lin = A.visiveis.find(r => { const l = L[r - ini]; return !txt(l, C.nome) && !txt(l, C.resp) && !txt(l, C.mot) && !txt(l, C.cpf); }) || 0;
+  // linha vazia: só entre as VISÍVEIS (nunca oculta, nunca a de total). Perguntar à planilha se uma linha
+  // está oculta é lento, então pergunta só das linhas vazias, até achar a primeira visível.
+  const vazia = l => !txt(l, C.nome) && !txt(l, C.resp) && !txt(l, C.mot) && !txt(l, C.cpf);
+  const fim = LE_fimDaLista_(sh, C, ini, rod, L);
+  let lin = 0;
+  for (let i = 0; i < fim && !lin; i++) if (vazia(L[i]) && !LE_oculta_(sh, ini + i)) lin = ini + i;
+  let A = { visiveis: [] };
+  if (!lin) {                                                    // lista cheia: aí sim olha todas as linhas
+    A = LE_areaDaLista_(sh, C, ini, rod, L);
+    if (!A.visiveis.length) return { ok: false, msg: 'Não achei linha visível na lista de passageiros de "' + ss.getName() + '".' };
+  } else for (let r = ini; r < ini + fim; r++) A.visiveis.push(r);   // só para copiar máscara e lista das outras linhas
   if (!lin) {
     // lista cheia: linha nova logo ACIMA do bloco oculto (ou, sem bloco, acima da última linha, como antes).
     // Fica dentro do intervalo das fórmulas de total, que vão até o fim do bloco oculto.
@@ -153,7 +181,8 @@ function LE_enviar_(p) {
 /** SITUAÇÃO com a mesma lista suspensa das outras linhas (formato e lista; o valor não muda). */
 function LE_listaSituacao_(sh, col, lin, visiveis) {
   try {
-    const r = visiveis.find(x => x !== lin && sh.getRange(x, col).getDataValidation());
+    const de0 = visiveis[0], dv = sh.getRange(de0, col, visiveis[visiveis.length - 1] - de0 + 1, 1).getDataValidations();
+    const r = visiveis.find(x => x !== lin && dv[x - de0][0]);
     if (!r) return;
     const de = sh.getRange(r, col), para = sh.getRange(lin, col);
     de.copyTo(para, SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);
@@ -199,14 +228,19 @@ function LE_gravarCpf_(sh, cel, col, ini, visiveis, cpf) {
  *  - tira também qualquer outra linha oculta no meio da lista.
  * Devolve { visiveis: [números das linhas], blocoOculto: true/false }.
  */
-function LE_areaDaLista_(sh, C, ini, rod, L) {
+function LE_oculta_(sh, r) { try { return sh.isRowHiddenByUser(r) || sh.isRowHiddenByFilter(r); } catch (e) { return false; } }
+/** Quantas linhas há até as de total (índice da primeira linha depois da lista). */
+function LE_fimDaLista_(sh, C, ini, rod, L) {
   const forms = sh.getRange(ini, 1, rod - ini, PAINEL_maxCol_(C)).getFormulas();
   const colsTot = [C.wp, C.wb, C.bg].filter(Boolean);
   const ehTotal = i => !String(L[i][C.nome - 1]).trim() && colsTot.some(c => forms[i][c - 1] || String(L[i][c - 1]).trim());
   let fim = rod - ini;                                          // índice (0..) da primeira linha depois da lista
   while (fim > 0 && ehTotal(fim - 1)) fim--;
-  const oculta = r => { try { return sh.isRowHiddenByUser(r) || sh.isRowHiddenByFilter(r); } catch (e) { return false; } };
-  const oc = []; for (let i = 0; i < fim; i++) oc.push(oculta(ini + i));
+  return fim;
+}
+function LE_areaDaLista_(sh, C, ini, rod, L) {
+  const fim = LE_fimDaLista_(sh, C, ini, rod, L);
+  const oc = []; for (let i = 0; i < fim; i++) oc.push(LE_oculta_(sh, ini + i));
   let f = fim, blocoOculto = false;
   while (f > 0 && oc[f - 1]) { f--; blocoOculto = true; }        // bloco oculto encostado nos totais / no rodapé
   const visiveis = []; for (let i = 0; i < f; i++) if (!oc[i]) visiveis.push(ini + i);

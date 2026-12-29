@@ -155,7 +155,7 @@ class Intervalo {
   getCell(i, j) { return new Intervalo(this.sh, this.r + i - 1, this.c + j - 1, 1, 1); }
   getSheet() { return this.sh; }
   isPartOfMerge() { return false; } getMergedRanges() { return []; } merge() { return this; } breakApart() { return this; }
-  getDataValidation() { return (this.sh._dv || {})[this.r + ',' + this.c] || null; } getDataValidations() { return this.mapa(() => null); }
+  getDataValidation() { return (this.sh._dv || {})[this.r + ',' + this.c] || null; } getDataValidations() { return Array.from({ length: this.nr }, (_, i) => Array.from({ length: this.nc }, (_, j) => (this.sh._dv || {})[(this.r + i) + ',' + (this.c + j)] || null)); }
   insertCheckboxes() { return this; }
   copyTo(dest, tipo) {   // PASTE_VALUES (3): valores; PASTE_FORMAT (1): cor de fundo
     if (tipo === 2) { const de = this.getDataValidation(); (dest.sh._dv = dest.sh._dv || {})[dest.r + ',' + dest.c] = de; }
