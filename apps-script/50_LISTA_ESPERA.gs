@@ -12,6 +12,8 @@
 const LE_SIGLA = { 'MAR AR': 'MAR', 'TEN BRIG': 'TB', 'MAJ BRIG': 'MB', 'BRIG': 'BR', 'CEL': 'CL', 'MAJ': 'MJ', 'CAP': 'CP',
   '1º TEN': '1T', '2º TEN': '2T', '1º SGT': '1S', '2º SGT': '2S', '3º SGT': '3S', 'NÃO SE APLICA': '' };
 
+// os mesmos sinais de rodapé de RELA_linhaRodape_
+const LE_RODAPE = /HEFE\s+DO\s+(PCAN|POSTO)|^\s*SOMA\s*:?\s*$|^\s*DESPACHANTE\s*(:|$)|^\s*TOTAL\s+DE\s+PAX/i;
 // motivo do formulário (começo do texto) -> como aparece na relação; os que não estão aqui vão iguais
 const LE_MOTIVO = [['SEM O MILITAR', 'PARTICULAR'], ['ACOMPANHANDO O MILITAR', 'ACOMP. MILITAR'],
   ['INTERNAÇÃO EM ESTABELECIMENTO', 'INTERNAÇÃO/ALTA'], ['CONSULTA OU TRATAMENTO', 'TRATAMENTO MÉDICO'],
@@ -123,10 +125,13 @@ function LE_enviar_(p) {
   if (!COMUM_relacaoLiberada_(ss, sh)) return { ok: false, msg: 'A automação está desligada na relação "' + ss.getName() + '" (caixinha R1).' };
 
   const C = PAINEL_colunas_(sh), ini = CFG_().LINHA_INICIO_PASSAGEIROS;
-  const rod = RELA_linhaRodape_(sh);
-  if (rod - ini < 2) return { ok: false, msg: 'Não achei a lista de passageiros em "' + ss.getName() + '".' };
+  // uma leitura só: a lista e o rodapé (antes eram várias buscas na planilha)
   const W = PAINEL_maxCol_(C);
-  const L = sh.getRange(ini, 1, rod - ini, W).getDisplayValues();
+  const tudo = sh.getRange(ini, 1, sh.getMaxRows() - ini + 1, Math.max(W, Math.min(14, sh.getMaxColumns()))).getDisplayValues();
+  const iRod = tudo.findIndex(l => l.some(c => LE_RODAPE.test(COMUM_sa_(c))));
+  const rod = iRod >= 0 ? ini + iRod : sh.getLastRow() + 1;
+  if (rod - ini < 2) return { ok: false, msg: 'Não achei a lista de passageiros em "' + ss.getName() + '".' };
+  const L = tudo.slice(0, rod - ini);
   const txt = (l, c) => c ? String(l[c - 1]).trim() : '';
   const cpfD = LE_cpfDigitos_(p.cpf);
 
@@ -170,8 +175,8 @@ function LE_enviar_(p) {
     if (k === 'cpf') return LE_gravarCpf_(sh, cel, C.cpf, ini, A.visiveis, v);
     cel.setValue(v);
   });
+  SpreadsheetApp.flush();                                       // o nome aparece já; o acabamento vem depois
   if (C.sit) LE_listaSituacao_(sh, C.sit, lin, A.visiveis);
-  SpreadsheetApp.flush();
   try { RELA_centralizar_(sh, lin, lin, 1, CFG_().COL_FIM_SOMBRA); } catch (e) { console.warn('EMBARCAR/centralizar: ' + e.message); }
   try { RELA_numeracaoQueFalta_(sh, lin, lin); } catch (e) { console.warn('EMBARCAR/número: ' + e.message); }
   try { PLAN_marcarAlterada_(ss.getId()); } catch (e) {}       // o painel lê esta relação na próxima rodada

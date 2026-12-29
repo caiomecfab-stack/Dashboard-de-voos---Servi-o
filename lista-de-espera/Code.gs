@@ -166,6 +166,9 @@ function pintar_(r){
 // ORDEM NA LISTA: começa em 1 em cada voo (mesma AERONAVE e DECOLAGEM). Grava o número, sem fórmula.
 function numerar_(r){
   pintar_(r);                                             // toda mudança na lista passa por aqui
+  ordemNaLista_(r);
+}
+function ordemNaLista_(r){
   const n=r.getLastRow()-1;if(n<1)return;
   const conta={};
   const v=r.getRange(2,2,n,10).getValues().map(l=>{   // colunas B (NOME) a K (DECOLAGEM)
@@ -175,6 +178,12 @@ function numerar_(r){
     return[conta[voo]];
   });
   r.getRange(2,9,n,1).setNumberFormat('0').setValues(v);
+}
+// Se saiu o primeiro de um voo, a linha grossa passa para quem subiu.
+function separarVoo_(r,lin,largura){
+  if(lin<3||lin>r.getLastRow())return;
+  const v=r.getRange(lin-1,2,2,10).getValues(),voo=l=>String(l[8]).toUpperCase().trim()+'|'+chaveDec(l[9]);
+  if(v[1][0]&&voo(v[0])!==voo(v[1]))r.getRange(lin,1,1,largura).setBorder(true,null,null,null,null,null,'#222222',SpreadsheetApp.BorderStyle.SOLID_THICK);
 }
 // Ordem na aba: voo (decolagem e aeronave), prioridade, FAB/COMAER, antiguidade e horário da inscrição.
 // l = linha a partir da coluna B (NOME). Calcula pela força e posto, sem depender do que já está em P e Q.
@@ -277,6 +286,7 @@ function aoEditar(e){
     const todas=sh.getRange(2,1,sh.getLastRow()-1,22).getValues();
     const clicada=todas[e.range.getRow()-2];
     const marcadas=clicada&&clicada[0]===true&&e.range.getNumRows()===1?[clicada]:todas.filter(l=>l[0]===true&&l[2]);
+    if(marcadas.length)SpreadsheetApp.getActive().toast('Preparando o embarque…','Aguarde',30);   // resposta na hora
     marcadas.forEach(l=>embarcar_(sh,l,ui));
   }catch(err){
     ui.alert('Não foi possível embarcar: '+err.message);
@@ -299,10 +309,14 @@ function embarcar_(sh,l,ui){
   const resp=ui.alert('VOO '+l[9]+' · '+l[3]+' · '+quando,'Incluir '+nome+' neste voo?',ui.ButtonSet.YES_NO);
   if(resp!==ui.Button.YES){desmarcar_(sh,chave);return}
   if(!linhaDaChave_(sh,chave))return;                      // já saiu da lista enquanto a pergunta estava aberta
+  SpreadsheetApp.getActive().toast('Enviando '+nome+' para a relação…','Aguarde',60);
+  const t0=Date.now();
   const r=PAINEL.EMBARQUE_enviar(dados);
+  const t1=Date.now();
   if(!r.ok){desmarcar_(sh,chave);ui.alert('NÃO ENVIADO',nome+' continua na lista.\n\n'+r.msg,ui.ButtonSet.OK);return}
+  SpreadsheetApp.getActive().toast(nome+': '+r.msg+' Atualizando a lista…','Embarcado',30);
   moverParaEmbarcados_(sh,chave,r.msg);
-  SpreadsheetApp.getActive().toast(nome+': '+r.msg,'Embarcado',6);
+  SpreadsheetApp.getActive().toast(nome+': '+r.msg+' Relação '+Math.round((t1-t0)/1000)+' s, lista '+Math.round((Date.now()-t1)/1000)+' s.','Embarcado',10);
 }
 
 // ===== ABA EMBARCADOS (quem já saiu da lista) =====
@@ -327,7 +341,9 @@ function moverParaEmbarcados_(r,chave,destino){
     h.getRange(nova,11).setNumberFormat('dd/MM/yy HH:mm');
     h.getRange(nova,19).setNumberFormat('dd/MM/yy HH:mm:ss');
     r.deleteRow(lin);
-    numerar_(r);
+    // a linha sai junto com a cor dela: não precisa repintar a aba inteira (era o passo mais demorado)
+    ordemNaLista_(r);
+    separarVoo_(r,lin,largura);
     SpreadsheetApp.flush();
   }finally{lock.releaseLock()}
 }
