@@ -429,6 +429,42 @@ const mudar = (P, k, id, campos) => { const o = achar(P, k, id); Object.assign(o
     const m = leituras(); passa(60); amb.ctx.PAINEL_importarAuto(); igual(m(), 0, 'sem edição nova, não abre de novo');
   });
 
+  const relogio = T.now;
+  const foto = R => JSON.stringify([R.sh.v, R.sh.f, R.sh.fundo]);
+  for (const [dias, rotulo] of [[10, 'de 10 dias atrás'], [2, 'de anteontem']]) {
+    await teste('Voo ' + rotulo + ': vigia, sincronização, gatilhos e edição à mão não alteram nada na relação', () => {
+      const { amb, R, ver } = relacaoFutura(3);
+      passa((3 + dias) * 86400);                                        // o tempo passa: agora o voo é antigo
+      R.sh.set(11, 3, 'cap joana lima');
+      const antes = foto(R);
+      amb.ctx.PLAN_marcarAlterada_(R.arq.id, true); passa(60);
+      amb.ctx.RELA_aoEditar({ range: R.sh.getRange(11, 3), source: R.arq });
+      amb.ctx.RELA_aoMudar({ changeType: 'INSERT_ROW', source: R.arq });
+      amb.ctx.RELA_tratarLinhasJaDigitadas_(R.arq.id);
+      for (let k = 0; k < 5; k++) { passa(1900); ver(); amb.ctx.PAINEL_importarAuto(); }
+      igual(foto(R) === antes, true, 'a relação antiga mudou');
+    });
+  }
+
+  await teste('Voo de ontem (embarque que vira a noite) continua com a automação', () => {
+    const { amb, R, ver } = relacaoFutura(3);
+    passa(4 * 86400);
+    R.sh.set(11, 3, 'cap joana lima');
+    amb.ctx.RELA_aoEditar({ range: R.sh.getRange(11, 3), source: R.arq });
+    igual(R.sh.get(11, 3), 'CAP JOANA LIMA');
+  });
+
+  await teste('Relação sem mudança: 50 rodadas seguidas não alteram nada nela', () => {
+    const { amb, R, ver, editar } = relacaoFutura(0);
+    editar(11, 3, 'MAJ PEDRO ALVES'); for (let k = 0; k < 6; k++) { passa(31); ver(); }
+    for (let k = 0; k < 3; k++) { passa(700); ver(); amb.ctx.PLAN_marcarAlterada_(R.arq.id, true); amb.ctx.PAINEL_importarAuto(); }   // assenta: grava o ID da linha uma vez
+    const antes = foto(R);
+    for (let k = 0; k < 50; k++) { passa(700); ver(); if (k % 5 === 0) { amb.ctx.PLAN_marcarAlterada_(R.arq.id, true); amb.ctx.PAINEL_importarAuto(); } }
+    igual(foto(R) === antes, true, 'mudou sem ninguém editar');
+  });
+
+  T.now = relogio;
+
   await teste('Relação sem gatilho de edição, editada: a vigia do Drive marca, e o nome entra depois de 20 s estável', () => {
     const { amb, R, ver } = relacaoFutura(4);
     R.sh.set(11, 3, 'CAP JOANA LIMA'); R.sh.set(12, 3, '1S MARIA SOUZA');          // sem RELA_aoEditar (relação fora das 8)

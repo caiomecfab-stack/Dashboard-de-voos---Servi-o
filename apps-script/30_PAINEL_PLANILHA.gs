@@ -46,7 +46,8 @@ function PLAN_sincronizarVoo_(v, opc) {
 
   if (v.purged) {                                                 // "Excluir definitivamente" no painel
     if (!f) return '';
-    if (!COMUM_relacaoLiberada_(SpreadsheetApp.open(f))) return '';
+    // apagar em definitivo é um pedido da pessoa: vale também para voo passado
+    if (!RELA_vooPassado_(f.getName()) && !COMUM_relacaoLiberada_(SpreadsheetApp.open(f))) return '';
     f.setTrashed(true);
     return 'Relação enviada para a lixeira do Drive: ' + f.getName();
   }
@@ -81,7 +82,7 @@ function PLAN_sincronizarVoo_(v, opc) {
   const sh = PAINEL_aba_(ss);
   const vset = {};
   if (!COMUM_relacaoLiberada_(ss, sh)) {
-    const av = 'Automação desligada nesta relação (caixinha R1) ou voo anterior a ' + CFG_().DATA_INICIO + ': a planilha não é alterada.';
+    const av = 'Automação desligada nesta relação (caixinha R1) ou voo anterior a ontem (ou a ' + CFG_().DATA_INICIO + ')' + ': a planilha não é alterada.';
     if (v.avisoPl !== av) BANCO_gravarComTrava_([{ c: 'voos', id: v.id, b: v._r || 0, s: { avisoPl: av } }], { por: 'PLANILHA', servidor: true });
     cache.put(lidaK, String(Date.now()), 21600);
     return '';

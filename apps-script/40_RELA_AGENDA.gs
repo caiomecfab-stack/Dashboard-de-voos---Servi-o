@@ -1439,7 +1439,7 @@ function RELA_vigiaDrive() {
       const r = RELA_listarMudancasDrive_(token);
       (r.changes || []).forEach(ch => {
         if (ch.removed || (ch.file && ch.file.trashed)) sumiram.add(ch.fileId);
-        else if (ch.file && /^RELA\s/i.test(ch.file.name || '') && ch.fileId !== RELA_config_().MODELO_ID &&
+        else if (ch.file && /^RELA\s/i.test(ch.file.name || '') && ch.fileId !== RELA_config_().MODELO_ID && !RELA_vooPassado_(ch.file.name) &&
                  (!ch.file.mimeType || ch.file.mimeType === 'application/vnd.google-apps.spreadsheet')) editadas.add(ch.fileId);
       });
       if (r.newStartPageToken) novo = r.newStartPageToken;
@@ -1700,7 +1700,15 @@ function RELA_garantirInterruptor_(sh) {
 }
 
 /** true se a automação está ligada nesta relação (caixinha R1 marcada, ou ainda sem caixinha). */
+/** Voo anterior a ONTEM (data no nome da relação): a automação não altera mais essa relação. */
+function RELA_vooPassado_(nome) {
+  const k = String(nome || '').match(/(\d{2})\.(\d{2})\.(\d{2})\b/);
+  if (!k) return false;
+  return '20' + k[3] + '-' + k[2] + '-' + k[1] < Utilities.formatDate(new Date(Date.now() - 864e5), RELA_config_().FUSO, 'yyyy-MM-dd');
+}
+
 function RELA_automacaoLigada_(sh) {
+  if (RELA_vooPassado_(sh.getParent().getName())) return false;        // voo anterior a ontem: relação congelada
   if (!RELA_dataPermitida_(sh.getParent().getName())) return false;   // voo antes da DATA_INICIO: nunca mexe
   const cel = sh.getRange(RELA_config_().CEL_INTERRUPTOR);
   const v = cel.getValue();
@@ -1960,7 +1968,7 @@ function RELA_sincronizarGatilhosRelas_() {
   const ordem = [...new Set(deHoje.concat(emUso.filter(id => futuras.has(id)), proximas, emUso))];
   for (const id of ordem) {
     if (ativos.length >= MAX_RELAS) break;
-    try { const f = DriveApp.getFileById(id); if (!f.isTrashed() && RELA_dataPermitida_(f.getName())) ativos.push(id); } catch (e) {}
+    try { const f = DriveApp.getFileById(id); if (!f.isTrashed() && RELA_dataPermitida_(f.getName()) && !RELA_vooPassado_(f.getName())) ativos.push(id); } catch (e) {}
   }
   const quer = new Set(ativos);
   ScriptApp.getProjectTriggers()
