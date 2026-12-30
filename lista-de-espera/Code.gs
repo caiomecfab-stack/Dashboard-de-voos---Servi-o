@@ -45,10 +45,13 @@ function base(S){const t=S.tipo,f=S.forca;
  if(t==='MILITAR'){
   if(f==='FAB'){if(S.sit==='ATIVA')return[H,V,M].concat(L5,[O('DEMAIS MOTIVOS',6)]);if(S.sit==='VETERANO')return[H,V,M,O('FÉRIAS',5,'comp'),O('DEMAIS MOTIVOS',6)];return[]}
   return[O('A SERVIÇO (SOLICITAÇÃO DO CMT DA OM)',8,'sol'),O('DEMAIS MOTIVOS',10)]}
- if(f==='FAB')return[H,M,O('FÉRIAS',7,'comp'),O('ACOMPANHANDO O MILITAR',6),O('SEM O MILITAR',7)];
- return[O('ACOMPANHANDO O MILITAR',f==='FORÇAS AUXILIARES'?11:10),O('SEM O MILITAR (SEM PRIORIDADE ESPECÍFICA NA ICA)',13)]}
+ if(f==='FAB')return[H,M,O('FÉRIAS',7,'comp'),O('PARTICULAR',7)];
+ return[O('PARTICULAR',13)]}
 function opcoes(S){const b=base(S);return b.indexOf(H)>=0?b.concat([A1,A3]):b}
-function prioridade(S){const c=opcoes(S).find(function(o){return o.l===S.motivo});return c?c.n:null}
+// Dependente que viaja acompanhando o militar: 6 (FAB), 10 (MB/EB) ou 11 (Forças Auxiliares). Motivos de saúde (1 e 3) não mudam.
+function prioridade(S){const c=opcoes(S).find(function(o){return o.l===S.motivo});if(!c)return null;
+ if(S.tipo==='DEPENDENTE DE MILITAR'&&S.acomp==='SIM'&&c.n>=6)return S.forca==='FAB'?6:(S.forca==='FORÇAS AUXILIARES'?11:10);
+ return c.n}
 function exigencias(S){const o=opcoes(S).find(function(x){return x.l===S.motivo}),a=[];if(!o)return a;
  if(o.f==='saude')a.push('Documento comprobatório emitido por Órgão de Saúde da Aeronáutica');
  if(o.f==='serv')a.push('Ordem de serviço (documento comprobatório de viagem a serviço)');
@@ -77,6 +80,7 @@ function erroCampos(S,n){
    if((POSTOS[S.forca]||[]).indexOf(S.posto)<0)return 'Escolha o posto/graduação.';
    if(t==='MILITAR'&&S.forca==='FAB'&&['ATIVA','VETERANO'].indexOf(S.sit)<0)return 'Informe se é ativa ou veterano.';
    if(t==='DEPENDENTE DE MILITAR'&&PAR.indexOf(S.par)<0)return 'Informe o grau de parentesco.'}
+  if(t==='DEPENDENTE DE MILITAR'&&['SIM','NÃO'].indexOf(S.acomp)<0)return 'Informe se vai viajar acompanhando o militar.';
   if(prioridade(S)===null)return 'Escolha o motivo da viagem.'}
  return ''}
 
@@ -123,7 +127,7 @@ function limpar(d){
   const S={nome:g('nome').replace(/\s+/g,' '),cpf:g('cpf'),peso:g('peso'),resp:limparResp(g('resp')),vooId:String(d.vooId==null?'':d.vooId).trim(),tipo:g('tipo'),motivo:g('motivo'),ciente:g('ciente')};
   if(S.tipo==='CIVIL'){S.cat=g('cat');if(S.cat===C2)S.par=g('par')}
   else if(S.tipo==='FORÇAS AUXILIARES'){S.cat=g('cat');S.forca='FORÇAS AUXILIARES';S.posto=g('posto')}
-  else{S.forca=g('forca');S.posto=g('posto');if(S.tipo==='MILITAR'&&S.forca==='FAB')S.sit=g('sit');if(S.tipo==='DEPENDENTE DE MILITAR')S.par=g('par')}
+  else{S.forca=g('forca');S.posto=g('posto');if(S.tipo==='MILITAR'&&S.forca==='FAB')S.sit=g('sit');if(S.tipo==='DEPENDENTE DE MILITAR'){S.par=g('par');S.acomp=g('acomp')}}
   return S;
 }
 const seguro=x=>{x=String(x==null?'':x);return /^[=+\-@]/.test(x)?"'"+x:x};
@@ -184,6 +188,11 @@ function chave_(l){
 }
 function antesDe_(a,b){for(let i=0;i<a.length;i++){if(a[i]!==b[i])return a[i]<b[i]}return false}
 
+// Como o motivo vai para a coluna MOTIVO. "ACOMPANHANDO O MILITAR" sai na relação como ACOMP. MILITAR.
+function motivoPlanilha(S){
+  if(S.acomp!=='SIM')return S.motivo;
+  return S.motivo==='PARTICULAR'?'ACOMPANHANDO O MILITAR':S.motivo+' - ACOMP. MILITAR';
+}
 function enviarInscricao(d){
   const lock=LockService.getScriptLock();
   try{lock.waitLock(20000)}catch(e){return{ok:false,msg:'Sistema ocupado. Tente novamente em instantes.'}}
@@ -199,7 +208,7 @@ function enviarInscricao(d){
     const ex=exigencias(S),fo=forcaDe(S);
     const nova=[
       seguro(S.nome), cpf, voo.destino.split(' - ')[0], prioridade(S), Number(S.peso.replace(',','.')),
-      seguro(S.resp), S.motivo, null, voo.aeronave, dec, S.tipo, fo, S.posto||'', S.par||'', S.sit||'',
+      seguro(S.resp), motivoPlanilha(S), null, voo.aeronave, dec, S.tipo, fo, S.posto||'', S.par||'', S.sit||'',
       grupo_(fo,prioridade(S)), antiguidade(S), new Date(), 'PENDENTE',
       ex.join('; ')||'APENAS O DOCUMENTO OFICIAL COM FOTO', ex.length?'NÃO':'N/A'
     ];
@@ -220,7 +229,7 @@ function enviarInscricao(d){
     r.getRange(linha,1).insertCheckboxes();
     numerar_(r);
     SpreadsheetApp.flush();
-    return{ok:true};
+    return{ok:true,registrado:Utilities.formatDate(new Date(),Session.getScriptTimeZone(),"dd/MM/yyyy 'às' HH:mm")};
   }finally{lock.releaseLock()}
 }
 

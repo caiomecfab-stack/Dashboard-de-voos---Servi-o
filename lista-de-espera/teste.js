@@ -51,6 +51,8 @@ function sistema() {
   const env = {
     LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
     SpreadsheetApp: { BorderStyle: {}, getActiveSpreadsheet: () => ({ getSheetByName: n => n === 'Embarcados' ? null : sh }), getActive: () => ({ toast() {} }), getUi: () => ({ alert() {} }), flush() {} },
+    Utilities: { formatDate: () => '24/12/2026 às 08:00' },
+    Session: { getScriptTimeZone: () => 'America/Sao_Paulo' },
     Date: D
   };
   const voos = ['C-99', 'KC-30'].map((a, i) => ({ k: a, aeronave: a, destino: 'SBGR - GUARULHOS - SP', dec: Date.UTC(2026, 11, 24, 18 - i) }));
@@ -91,7 +93,7 @@ teste('Posto equivalente: vale quem se inscreveu primeiro', () => {
 });
 teste('Dependente de sargento da FAB antes de capitão do Exército', () => {
   const s = sistema(); inscrever(s, 'CAP EB', mil('EB', 'CAP'));
-  inscrever(s, 'ESPOSA SGT FAB', mil('FAB', '2S', { tipo: 'DEPENDENTE DE MILITAR', motivo: 'SEM O MILITAR' }));
+  inscrever(s, 'ESPOSA SGT FAB', mil('FAB', '2S', { tipo: 'DEPENDENTE DE MILITAR', par: 'ESPOSA', acomp: 'NÃO', motivo: 'PARTICULAR' }));
   assert.deepStrictEqual(nomes(s), ['ESPOSA SGT FAB', 'CAP EB']);
 });
 teste('Dependente de servidor sem o servidor (12): depois de Marinha/Exército, antes da 13', () => {
@@ -129,6 +131,21 @@ teste('CPF repetido no mesmo voo continua recusado; excluir remove só a marcada
   assert.deepStrictEqual(nomes(s), ['DOIS']);
 });
 
+teste('Dependente: pergunta do acompanhamento é obrigatória, define a prioridade e o texto do motivo', () => {
+  const s = sistema();
+  const dep = (forca, posto, motivo, acomp) => s.api.enviarInscricao({ nome: 'DEP TESTE', cpf: cpf(), peso: '60', resp: 'RESPONSAVEL TESTE', vooId: 'C-99', ciente: 'SIM', tipo: 'DEPENDENTE DE MILITAR', forca, posto, par: 'FILHA', motivo, acomp });
+  assert.ok(!dep('FAB', '2S', 'PARTICULAR', '').ok, 'aceitou sem responder');
+  assert.ok(!dep('FAB', '2S', 'SEM O MILITAR', 'NÃO').ok, 'aceitou motivo antigo');
+  const casos = [['FAB', '2S', 'FÉRIAS', 'SIM', 6, 'FÉRIAS - ACOMP. MILITAR'], ['FAB', '2S', 'FÉRIAS', 'NÃO', 7, 'FÉRIAS'],
+    ['MB', 'CC', 'PARTICULAR', 'SIM', 10, 'ACOMPANHANDO O MILITAR'], ['EB', 'CAP', 'PARTICULAR', 'NÃO', 13, 'PARTICULAR'],
+    ['FORÇAS AUXILIARES', 'CB', 'PARTICULAR', 'SIM', 11, 'ACOMPANHANDO O MILITAR']];
+  for (const [f, p, m, a, pri, texto] of casos) {
+    const antes = linhas(s).length, r = dep(f, p, m, a); assert.ok(r.ok, f + ' ' + m + ': ' + r.msg); assert.ok(r.registrado !== undefined);
+    assert.strictEqual(linhas(s).length, antes + 1);
+    assert.ok(linhas(s).some(l => l[4] === pri && l[7] === texto), f + ' ' + m + ' ' + a);
+  }
+});
+
 teste('Responsável: nada é recusado por causa de posto ou quantidade de nomes; só o vazio', () => {
   const s = sistema();
   const tentar = resp => s.api.enviarInscricao({ nome: 'PAX TESTE', cpf: cpf(), peso: '70', resp, vooId: 'C-99', ciente: 'SIM', tipo: 'MILITAR', forca: 'EB', posto: 'CB', motivo: 'DEMAIS MOTIVOS' });
@@ -162,6 +179,7 @@ teste('3.200 inscrições sorteadas, em 2 voos: a ordem da regra nunca é quebra
         d.posto = sorte(s.api.POSTOS[d.forca].filter(p => p !== 'NÃO SE APLICA'));
         if (tipo === 'MILITAR' && d.forca === 'FAB') d.sit = sorte(['ATIVA', 'VETERANO']);
       }
+      if (tipo === 'DEPENDENTE DE MILITAR') { d.par = 'FILHO'; d.acomp = sorte(['SIM', 'NÃO']); }
       d.motivo = sorte(s.api.opcoes(d)).l;
       inscrever(s, 'P ' + letras(i), d);
       if (i === 40 && rodada % 2) s.api.reordenarInscricoes();
