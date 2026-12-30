@@ -43,9 +43,9 @@ function base(S){const t=S.tipo,f=S.forca;
  if(t==='FORÇAS AUXILIARES')return S.cat?[O('A SERVIÇO DENTRO DA ÁREA DE JURISDIÇÃO (SOLICITAÇÃO DO CMT DA OM)',9,'sol'),O('DEMAIS MOTIVOS',11)]:[];
  if(!f||!t)return[];
  if(t==='MILITAR'){
-  if(f==='FAB'){if(S.sit==='ATIVA')return[H,V,M].concat(L5,[O('DEMAIS MOTIVOS',6)]);if(S.sit==='VETERANO')return[H,M,O('DEMAIS MOTIVOS',6)];return[]}
+  if(f==='FAB'){if(S.sit==='ATIVA')return[H,V,M].concat(L5,[O('DEMAIS MOTIVOS',6)]);if(S.sit==='VETERANO')return[H,V,M,O('FÉRIAS',5,'comp'),O('DEMAIS MOTIVOS',6)];return[]}
   return[O('A SERVIÇO (SOLICITAÇÃO DO CMT DA OM)',8,'sol'),O('DEMAIS MOTIVOS',10)]}
- if(f==='FAB')return[H,M,O('ACOMPANHANDO O MILITAR',6),O('SEM O MILITAR',7)];
+ if(f==='FAB')return[H,M,O('FÉRIAS',7,'comp'),O('ACOMPANHANDO O MILITAR',6),O('SEM O MILITAR',7)];
  return[O('ACOMPANHANDO O MILITAR',f==='FORÇAS AUXILIARES'?11:10),O('SEM O MILITAR (SEM PRIORIDADE ESPECÍFICA NA ICA)',13)]}
 function opcoes(S){const b=base(S);return b.indexOf(H)>=0?b.concat([A1,A3]):b}
 function prioridade(S){const c=opcoes(S).find(function(o){return o.l===S.motivo});return c?c.n:null}
