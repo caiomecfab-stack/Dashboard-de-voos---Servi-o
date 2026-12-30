@@ -277,6 +277,7 @@ Por isso, atualize os dois no mesmo dia: primeiro o Web App (passo 2), depois o 
   - O acabamento só completa o que falta: não apaga, não move linha e não troca cor pintada à mão.
 - **Imprimir na antiguidade (sem mexer na lista):** marque a caixinha **IMPRIMIR NA ANTIGUIDADE** (R2) da relação.
   - Aparece na própria planilha a aba verde **🖨 IMPRESSÃO (antiguidade)**: cópia da relação em ordem de antiguidade (autoridades no topo, depois posto/graduação pela tabela do painel — FAB, EB, MB e Forças Auxiliares —, prioridade e nome; nome sem posto vai para o fim).
+  - Na folha sai **só até a coluna N** (a moldura da relação): na aba de impressão as colunas da O em diante ficam ocultas.
   - Clique no link **"🖨 Ir para a impressão"** (S3) ou na aba verde e dê **Ctrl+P** (impressão normal).
   - Se já houver alguém **PRESENTE**, saem só os presentes; se ninguém foi marcado, saem todos.
   - A aba **some sozinha** depois de uns 15 minutos. Nada é guardado no Drive, e quem tem a planilha compartilhada imprime sem pedir autorização.

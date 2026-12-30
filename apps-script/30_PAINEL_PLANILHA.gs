@@ -436,6 +436,10 @@ function PLAN_gerarAbaImpressao_(ss, sh) {
     // (totais e rodapé não são mexidos; as fórmulas deles se ajustam sozinhas às linhas que restam)
     const sobra = n - sel.length - 1;
     if (sobra > 0) tmp.deleteRows(ini + sel.length + 1, sobra);
+    // a folha sai só até a coluna N (moldura da relação): da O em diante fica oculta SÓ nesta aba
+    // (SITUAÇÃO, quadro de totais, lacres, tabela de cores...). Oculta e não apaga: as fórmulas do rodapé continuam certas.
+    try { const fim = cfg.COL_FIM_SOMBRA, Wt = tmp.getMaxColumns(); if (Wt > fim) tmp.hideColumns(fim + 1, Wt - fim); }
+    catch (e) { console.warn('Colunas da impressão: ' + e.message); }
     PropertiesService.getScriptProperties().setProperty('IMPR_' + ss.getId(), String(Date.now()));
 
     sh.getRange(PLAN_CEL_LINK).setRichTextValue(SpreadsheetApp.newRichTextValue()

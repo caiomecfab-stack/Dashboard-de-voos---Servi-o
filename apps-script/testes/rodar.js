@@ -543,6 +543,11 @@ const mudar = (P, k, id, campos) => { const o = achar(P, k, id); Object.assign(o
     igual(R.sh.get(31, 2), 'CHEFE DO PCAN:', 'relação original não perdeu linhas');
     igual(R.sh.get(11, 3), '3S BRUNO DIAS', 'relação original na mesma ordem');
     verdade(/Ir para a impressão \(presentes/.test(R.sh.get(3, 19)), 'link em S3');
+    // só até a coluna N sai no papel: O em diante oculta só na aba de impressão
+    igual([1, 3, 14].map(c => T2.isColumnHiddenByUser(c)), [false, false, false], 'A até N visíveis');
+    igual(Array.from({ length: T2.getMaxColumns() - 14 }, (_, i) => T2.isColumnHiddenByUser(15 + i)).every(Boolean), true, 'O em diante ocultas na impressão');
+    igual(R.sh.isColumnHiddenByUser(15) || R.sh.isColumnHiddenByUser(17), false, 'relação original: SITUAÇÃO e lacres continuam visíveis');
+    igual(T2.get(11, 15), 'PRESENTE', 'dados da coluna O continuam na aba (só ocultos)');
   });
 
   console.log('\n' + ok + ' teste(s) ok, ' + falhas + ' falha(s).');

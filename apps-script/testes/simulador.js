@@ -108,7 +108,8 @@ class Planilha {   // uma aba
   isRowHiddenByUser(r) { return !!this.linOculta[r]; }
   isRowHiddenByFilter() { return false; } setTabColor() { return this; } hideSheet() { return this; }
   insertColumnsAfter(c, n) { this.maxC += n; return this; }
-  hideColumns(c) { this.oculta[c] = 1; }
+  hideColumns(c, n) { for (let i = 0; i < (n || 1); i++) this.oculta[c + i] = 1; return this; }
+  isColumnHiddenByUser(c) { return !!this.oculta[c]; }
   setColumnWidth() { return this; }
   createTextFinder(t) { return this.getRange(1, 1, this.maxR, this.maxC).createTextFinder(t); }
   /** auxiliar dos testes: move a linha a para a posição b (como arrastar na planilha) */
