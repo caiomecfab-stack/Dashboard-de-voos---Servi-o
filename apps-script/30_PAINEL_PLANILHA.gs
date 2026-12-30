@@ -74,7 +74,7 @@ function PLAN_sincronizarVoo_(v, opc) {
 
   // nada mudou na planilha desde a última leitura (e nenhum nome esperando confirmação)? pula
   const lidaK = 'lida_' + f.getId(), lida = Number(cache.get(lidaK) || 0);
-  if (!opc.forcar && !criada && lida && f.getLastUpdated().getTime() <= lida && Date.now() - lida < 60e3 &&
+  if (!opc.forcar && !criada && lida && f.getLastUpdated().getTime() <= lida && Date.now() - lida < 30 * 60e3 &&
       !cache.get('est_' + f.getId()) && !cache.get('vaz_' + f.getId())) return null;
 
   ss = ss || SpreadsheetApp.open(f);
