@@ -4,131 +4,185 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
 <title>Jogo do Levi</title>
-<meta name="claude:search" content="Jogo 3D infantil de alfabetização em português, matemática e inglês, em ilhas flutuantes. A criança anda com um personagem, junta letras, pula numa trilha de números e acha animais ouvindo inglês. Funciona com toque no celular e teclado no computador.">
+<meta name="claude:search" content="Jogo 3D infantil de blocos para alfabetização em português, matemática e inglês. A criança escolhe a matéria, o jogo e a fase: corrida de carro com letras e números, mina de blocos, trilha dos números e fazenda dos bichos. Cada acerto ensina a palavra em inglês.">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&family=Baloo+2:wght@600;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&display=swap">
 <style>
-/* layout: mundo 3D em tela cheia; cartão da tarefa no topo, controles nos cantos */
+/* layout: mundo de blocos em tela cheia; menus em painéis de pedra; tarefa no topo, controles nos cantos */
 :root{
   color-scheme: light;
-  --ink:#1c2a4a; --paper:#fffdf6; --sun:#ffc531; --coral:#ff6b4a; --leaf:#2fae66; --sky:#3a8fe8;
-  --display:'Baloo 2','Andika',system-ui,sans-serif; --body:'Andika',system-ui,sans-serif;
+  --ink:#1b1b24; --paper:#fffdf2; --pedra:#c9c9cf; --ouro:#ffd23f; --grama:#5fb336; --terra:#8a5a36; --ceu:#3a8fe8; --lava:#ff6b3d;
+  --titulo:'Andika',system-ui,sans-serif; --corpo:'Andika',system-ui,sans-serif;
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%;overflow:hidden}
-body{background:#8fd3ff;color:var(--ink);font-family:var(--body);-webkit-user-select:none;user-select:none;touch-action:none}
-canvas#mundo{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+body{background:#8fc8ff;color:var(--ink);font-family:var(--corpo);-webkit-user-select:none;user-select:none;touch-action:none}
+#mundo{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 [hidden]{display:none!important}
-button{font-family:var(--display);font-weight:800;color:var(--ink);cursor:pointer;border:0;border-radius:18px;background:var(--paper);box-shadow:0 5px 0 rgba(28,42,74,.28);min-height:52px;padding:8px 18px;font-size:18px;touch-action:manipulation}
-button:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(28,42,74,.28)}
-button:focus-visible{outline:4px solid var(--coral);outline-offset:2px}
-.topo{position:fixed;left:0;right:0;top:0;padding:calc(10px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 0 calc(12px + env(safe-area-inset-left));display:flex;justify-content:space-between;align-items:flex-start;gap:8px;pointer-events:none;z-index:3}
-.topo>*{pointer-events:auto}
-.direita{display:flex;gap:8px;align-items:center}
-.estrelas{background:var(--paper);border-radius:18px;padding:6px 14px;font:800 22px var(--display);box-shadow:0 5px 0 rgba(28,42,74,.28);font-variant-numeric:tabular-nums;white-space:nowrap}
-#pais{font-size:14px;padding:6px 12px;position:relative;overflow:hidden}
-#pais i{position:absolute;left:0;bottom:0;height:6px;width:0;background:var(--coral)}
-#pais.segurando i{width:100%;transition:width 1.2s linear}
-#tarefa{position:fixed;left:50%;transform:translateX(-50%);top:calc(74px + env(safe-area-inset-top));width:min(440px,calc(100% - 24px));background:var(--paper);border-radius:24px;box-shadow:0 8px 0 rgba(28,42,74,.22);padding:10px 12px;display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;z-index:2}
-#tIcone{font-size:44px;line-height:1;min-width:52px;text-align:center}
-#tTitulo{font:600 14px var(--display);opacity:.75}
-#tTexto{font:800 26px var(--display);line-height:1.15}
+button{font-family:var(--titulo);font-weight:700;color:var(--ink);cursor:pointer;background:var(--pedra);border:3px solid var(--ink);border-radius:6px;box-shadow:inset 3px 3px 0 rgba(255,255,255,.65),inset -3px -4px 0 rgba(0,0,0,.25),0 5px 0 rgba(0,0,0,.3);min-height:52px;padding:8px 18px;font-size:19px;touch-action:manipulation}
+button:active{transform:translateY(3px);box-shadow:inset 3px 3px 0 rgba(0,0,0,.2),0 2px 0 rgba(0,0,0,.3)}
+button:focus-visible{outline:4px solid var(--lava);outline-offset:2px}
+.ouro{background:var(--ouro)}.verde{background:var(--grama);color:#fff;text-shadow:2px 2px 0 rgba(0,0,0,.4)}.azul{background:var(--ceu);color:#fff;text-shadow:2px 2px 0 rgba(0,0,0,.4)}
+.painel{background:var(--paper);border:4px solid var(--ink);border-radius:10px;box-shadow:inset 0 0 0 4px #d8c9a3,0 8px 0 rgba(0,0,0,.35)}
+
+#hud{position:fixed;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) 0 calc(10px + env(safe-area-inset-left));z-index:3;pointer-events:none}
+#hud>*{pointer-events:auto}
+.fase{display:flex;flex-direction:column;align-items:center;font:700 16px var(--titulo);color:#fff;text-shadow:2px 2px 0 var(--ink)}
+#pontos{display:flex;gap:6px}
+#pontos i{width:20px;height:20px;border:3px solid var(--ink);background:#fff8}
+#pontos i.ok{background:var(--ouro)}
+.estrelas{background:var(--paper);border:3px solid var(--ink);border-radius:6px;padding:6px 12px;font:700 20px var(--titulo);white-space:nowrap;font-variant-numeric:tabular-nums}
+#tarefa{position:fixed;left:50%;transform:translateX(-50%);top:calc(72px + env(safe-area-inset-top));width:min(500px,calc(100% - 16px));padding:10px 12px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;z-index:2}
+#tIcone{font-size:44px;line-height:1;min-width:46px;text-align:center;font-family:var(--titulo);font-weight:700}
+#tTitulo{font:700 15px var(--titulo);opacity:.75}
+#tTexto{font:700 26px var(--corpo);line-height:1.15}
 #tOuvir{width:56px;padding:0;font-size:26px}
-.casas{display:flex;gap:6px;margin-top:2px}
-.casa{width:40px;height:46px;border-radius:10px;border:3px dashed rgba(28,42,74,.3);display:grid;place-items:center;font:700 30px var(--body);color:rgba(28,42,74,.22)}
-.casa.vez{border-color:var(--coral);border-style:solid}
-.casa.ok{border-style:solid;border-color:var(--leaf);background:var(--leaf);color:#fff}
-#joy{position:fixed;left:calc(18px + env(safe-area-inset-left));bottom:calc(22px + env(safe-area-inset-bottom));width:128px;height:128px;border-radius:50%;background:rgba(255,253,246,.45);border:4px solid rgba(255,253,246,.85);z-index:2;touch-action:none}
-#joy span{position:absolute;left:34px;top:34px;width:52px;height:52px;border-radius:50%;background:var(--paper);box-shadow:0 4px 0 rgba(28,42,74,.25)}
-#pular{position:fixed;right:calc(20px + env(safe-area-inset-right));bottom:calc(36px + env(safe-area-inset-bottom));width:96px;height:96px;border-radius:50%;background:var(--sun);z-index:2;font-size:17px;padding:0}
-#aviso{position:fixed;left:50%;bottom:calc(170px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:99px;padding:6px 16px;font:600 15px var(--display);white-space:nowrap;z-index:4;pointer-events:none}
-#festa{position:fixed;left:50%;top:44%;transform:translate(-50%,-50%);text-align:center;z-index:5;pointer-events:none;width:min(92%,520px);animation:pop .5s cubic-bezier(.2,1.6,.4,1)}
-#festa b{display:block;font:800 clamp(32px,9vw,54px) var(--display);color:#fff;-webkit-text-stroke:8px var(--ink);paint-order:stroke fill;line-height:1.1}
-#festa span{display:inline-block;margin-top:6px;background:var(--sun);border-radius:99px;padding:4px 20px;font:800 22px var(--display)}
-@keyframes pop{from{transform:translate(-50%,-50%) scale(.3)}to{transform:translate(-50%,-50%) scale(1)}}
-.tela{position:fixed;inset:0;display:grid;place-items:center;padding:16px;background:rgba(28,42,74,.55);z-index:6;overflow:auto}
-.caixa{background:var(--paper);border-radius:30px;padding:20px;width:min(460px,100%);text-align:center;max-height:100%;overflow:auto;box-shadow:0 12px 0 rgba(28,42,74,.35)}
-.caixa h1{font:800 clamp(40px,12vw,62px)/1 var(--display)}
-.caixa h2{font:800 28px var(--display)}
-.caixa p{margin:8px 0;font-size:17px;line-height:1.4}
-#inicio{background:linear-gradient(to top,rgba(28,42,74,.55),rgba(28,42,74,0) 70%);align-items:end}
-#jogar{background:var(--coral);color:#fff;font-size:34px;padding:10px 54px;margin-top:12px}
-.falaIcone{font-size:84px;line-height:1.1}
-.falaPalavra{font:800 52px var(--display);line-height:1.1}
-.botoes{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:16px}
-.verde{background:var(--leaf);color:#fff}.azul{background:var(--sky);color:#fff}
-.mapa{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}
-.mapa button{min-height:104px;padding:10px 6px;font-size:17px;line-height:1.2}
-.mapa button em{display:block;font-style:normal;font-size:38px}
-.mapa button small{display:block;font:600 14px var(--body)}
+.casas{display:flex;gap:5px;margin-top:3px}
+.casa{flex:0 1 40px;min-width:0;height:46px;border:3px dashed rgba(27,27,36,.35);border-radius:4px;display:grid;place-items:center;font:700 29px var(--corpo);color:rgba(27,27,36,.28);background:#fff}
+.casa.vez{border:4px solid var(--lava);color:var(--ink);background:#fff2c2}
+.casa.ok{border-style:solid;border-color:var(--ink);background:var(--grama);color:#fff}
+
+#volante{position:fixed;left:0;right:0;bottom:calc(20px + env(safe-area-inset-bottom));display:flex;justify-content:space-between;padding:0 18px;z-index:2;pointer-events:none}
+#volante button{pointer-events:auto;width:104px;height:88px;font-size:40px;background:var(--ouro)}
+#joy{position:fixed;left:calc(18px + env(safe-area-inset-left));bottom:calc(22px + env(safe-area-inset-bottom));width:128px;height:128px;border:4px solid var(--ink);border-radius:12px;background:rgba(255,253,242,.5);z-index:2;touch-action:none}
+#joy span{position:absolute;left:34px;top:34px;width:52px;height:52px;background:var(--pedra);border:3px solid var(--ink);border-radius:6px;box-shadow:inset 3px 3px 0 #fff9}
+#pular{position:fixed;right:calc(20px + env(safe-area-inset-right));bottom:calc(36px + env(safe-area-inset-bottom));width:96px;height:96px;background:var(--ouro);z-index:2;padding:0}
+#pronto{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(28px + env(safe-area-inset-bottom));font-size:28px;padding:10px 40px;z-index:2;white-space:nowrap}
+#pronto:active{transform:translateX(-50%) translateY(3px)}
+#aviso{position:fixed;left:50%;bottom:calc(160px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:4px;padding:6px 16px;font:700 16px var(--titulo);white-space:nowrap;z-index:8;pointer-events:none}
+#festa{position:fixed;left:50%;top:52%;transform:translate(-50%,-50%);text-align:center;z-index:4;pointer-events:none;width:min(94%,560px);animation:pop .45s cubic-bezier(.2,1.7,.4,1)}
+#festa b{display:block;font:700 clamp(34px,10vw,60px) var(--titulo);color:var(--ouro);-webkit-text-stroke:9px var(--ink);paint-order:stroke fill;line-height:1.1}
+#festa span{display:inline-block;margin-top:8px;background:var(--paper);border:4px solid var(--ink);border-radius:6px;padding:4px 18px;font:700 26px var(--corpo)}
+@keyframes pop{from{transform:translate(-50%,-50%) scale(.3) rotate(-6deg)}to{transform:translate(-50%,-50%) scale(1)}}
+
+.tela{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:14px;padding:calc(14px + env(safe-area-inset-top)) 14px calc(18px + env(safe-area-inset-bottom));z-index:5;overflow-y:auto;touch-action:pan-y}
+.tela h1{font:700 clamp(40px,13vw,76px)/1 var(--titulo);color:#fff;-webkit-text-stroke:10px var(--ink);paint-order:stroke fill;text-align:center}
+.tela h2{font:700 clamp(24px,7vw,36px) var(--titulo);color:#fff;-webkit-text-stroke:7px var(--ink);paint-order:stroke fill;text-align:center}
+#inicio{justify-content:safe end}
+#inicio p{background:var(--paper);border:3px solid var(--ink);padding:4px 14px;border-radius:6px;text-align:center}
+#jogar{font-size:38px;padding:12px 60px}
+#materias,#jogosTela{background:rgba(20,30,50,.45)}
+.materias{display:grid;gap:14px;width:min(760px,100%);grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.materias button{min-height:116px;font-size:28px;display:flex;align-items:center;justify-content:center;gap:14px}
+.materias button em{font-style:normal;font-size:52px;text-shadow:none}
+.contador{display:flex;gap:10px;align-items:center}
+#pais{font-size:15px;min-height:44px;padding:6px 14px;position:relative;overflow:hidden}
+#pais i{position:absolute;left:0;bottom:0;height:7px;width:0;background:var(--lava)}
+#pais.segurando i{width:100%;transition:width 1.2s linear}
+#listaJogos{display:grid;gap:16px;width:min(1040px,100%);grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr))}
+.jogo{background:var(--paper);border:4px solid var(--ink);border-radius:10px;box-shadow:inset 0 0 0 4px #d8c9a3,0 8px 0 rgba(0,0,0,.35);padding:14px;text-align:center}
+.jIcone{font-size:48px;line-height:1.1}
+.jogo h3{font:700 22px var(--titulo)}
+.jogo p{font-size:15px;margin-bottom:10px}
+.fases{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.fases button{display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:2px;padding:8px 4px;min-height:96px;background:var(--grama);color:#fff;text-shadow:2px 2px 0 rgba(0,0,0,.45)}
+.fases button:nth-child(2){background:var(--ceu)}.fases button:nth-child(3){background:#b4552f}
+.fases b{font-size:18px}.fases small{font:700 12px/1.2 var(--corpo)}.fases span{font-size:17px}
+
+#licao{background:rgba(20,30,50,.6);z-index:7}
+.cartaoLicao{width:min(460px,100%);padding:16px;text-align:center}
+#liIcone{font-size:72px;line-height:1.1;font-family:var(--titulo);font-weight:700}
+.linha{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
+.linha small{font:700 14px var(--titulo);padding:2px 8px;border:3px solid var(--ink);background:var(--grama);color:#fff}
+.linha.en small{background:var(--ceu)}
+.linha strong{font:700 clamp(32px,10vw,46px)/1.15 var(--corpo)}
+.vira{font:700 18px var(--titulo);margin:4px 0}
+.comofala{margin:8px auto;display:inline-block;background:#fff2c2;border:3px dashed var(--ink);padding:4px 16px;font:700 20px var(--corpo)}
+.botoes{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:12px}
+#liStatus{min-height:22px;margin-top:8px;font-size:15px}
+#fim{background:rgba(20,30,50,.5)}
+.trofeu{font-size:96px;line-height:1.1}
+.caixa{width:min(460px,100%);padding:18px;text-align:center;max-height:100%;overflow:auto}
+.caixa p{margin:8px 0;font-size:15px;line-height:1.4}
+#areaPais{background:rgba(20,30,50,.6)}
 .caixa table{width:100%;border-collapse:collapse;text-align:left;font-size:15px}
-.caixa td{padding:7px 4px;border-bottom:1px solid rgba(28,42,74,.15);vertical-align:top}
-@media (max-height:520px){#tarefa{top:calc(8px + env(safe-area-inset-top));width:min(380px,calc(100% - 330px))}#joy{transform:scale(.85);transform-origin:bottom left}#pular{width:80px;height:80px;bottom:20px}#tTexto{font-size:20px}.casa{width:30px;height:36px;font-size:22px}#tIcone{font-size:32px;min-width:36px}.mapa{grid-template-columns:repeat(4,1fr)}}
+.caixa td{padding:7px 4px;border-bottom:1px solid rgba(27,27,36,.2);vertical-align:top}
+@media (max-height:520px){#tarefa{top:calc(4px + env(safe-area-inset-top));width:min(420px,calc(100% - 260px));padding:6px 10px}#tTexto{font-size:20px}.casa{height:34px;font-size:22px}#tIcone{font-size:30px;min-width:30px}#volante button{width:84px;height:68px}#joy{transform:scale(.8);transform-origin:bottom left}#pular{width:76px;height:76px;bottom:18px}.materias button{min-height:76px}#liIcone{font-size:40px}.cartaoLicao{padding:8px}.linha strong{font-size:28px}.vira,.comofala{margin:0}.botoes{margin-top:6px;gap:8px}.cartaoLicao button,#fim button{min-height:42px;padding:4px 12px;font-size:16px}#liStatus{min-height:0;margin-top:4px}.fase{position:fixed;left:calc(10px + env(safe-area-inset-left));top:calc(68px + env(safe-area-inset-top));align-items:flex-start}.trofeu{font-size:44px}#fim{gap:6px}#fim .caixa{padding:10px}#fim .caixa p{margin:0}}
 @media (prefers-reduced-motion:reduce){#festa{animation:none}}
 </style>
 </head>
 <body>
-<canvas id="mundo" aria-label="Mundo do jogo em 3D"></canvas>
+<canvas id="mundo" aria-label="Mundo de blocos em 3D"></canvas>
 
-<div class="topo" id="topo" hidden>
-  <button id="abrirMapa" type="button">🗺️ MAPA</button>
-  <div class="direita">
-    <div class="estrelas" aria-label="Estrelas">⭐ <span id="nEstrelas">0</span></div>
-    <button id="pais" type="button">PAIS<i></i></button>
-  </div>
+<div id="hud" hidden>
+  <button id="sair" type="button">⬅ VOLTAR</button>
+  <div class="fase"><span id="nomeFase"></span><div id="pontos"></div></div>
+  <div class="estrelas" aria-label="Estrelas">⭐ <span id="nEstrelas">0</span></div>
 </div>
-
-<div id="tarefa" hidden>
+<div id="tarefa" class="painel" hidden>
   <div id="tIcone"></div>
   <div><div id="tTitulo"></div><div id="tTexto"></div></div>
   <button id="tOuvir" type="button" aria-label="Ouvir de novo">🔊</button>
 </div>
-
+<div id="volante" hidden>
+  <button id="esquerda" type="button" aria-label="Esquerda">◀</button>
+  <button id="direita" type="button" aria-label="Direita">▶</button>
+</div>
 <div id="joy" hidden aria-hidden="true"><span></span></div>
 <button id="pular" type="button" hidden>PULAR<br>JUMP</button>
+<button id="pronto" type="button" class="verde" hidden>✔ PRONTO</button>
 <div id="aviso" role="status" hidden></div>
 <div id="festa" hidden><b id="festaPt"></b><span id="festaEn"></span></div>
 
 <div class="tela" id="inicio">
-  <div class="caixa">
-    <h1>JOGO DO LEVI</h1>
-    <p id="inicioTexto">Letras, números e inglês nas ilhas do céu.</p>
-    <button id="jogar" type="button">JOGAR ▶</button>
+  <h1>JOGO DO LEVI</h1>
+  <p id="inicioTexto">Português, matemática e inglês no mundo de blocos.</p>
+  <button id="jogar" type="button" class="verde">▶ JOGAR</button>
+</div>
+
+<div class="tela" id="materias" hidden>
+  <h2>O QUE VAMOS APRENDER?</h2>
+  <div class="materias">
+    <button type="button" class="ouro" data-materia="portugues"><em>🔤</em>PORTUGUÊS</button>
+    <button type="button" class="verde" data-materia="matematica"><em>🔢</em>MATEMÁTICA</button>
+    <button type="button" class="azul" data-materia="ingles"><em>💬</em>INGLÊS</button>
+  </div>
+  <div class="contador">
+    <div class="estrelas">⭐ <span id="nEstrelas2">0</span></div>
+    <button id="pais" type="button">PAIS<i></i></button>
   </div>
 </div>
 
-<div class="tela" id="falar" hidden>
-  <div class="caixa" role="dialog" aria-modal="true" aria-labelledby="falaTitulo">
-    <h2 id="falaTitulo">FALE EM INGLÊS</h2>
-    <div class="falaIcone" id="falaIcone"></div>
-    <div class="falaPalavra" id="falaPalavra"></div>
-    <p id="falaPt"></p>
+<div class="tela" id="jogosTela" hidden>
+  <button id="voltaMaterias" type="button">⬅ MATÉRIAS</button>
+  <h2 id="materiaNome"></h2>
+  <div id="listaJogos"></div>
+</div>
+
+<div class="tela" id="licao" hidden>
+  <div class="painel cartaoLicao" role="dialog" aria-modal="true" aria-label="Como se diz em inglês">
+    <div id="liIcone"></div>
+    <div class="linha"><small>EM PORTUGUÊS É</small><strong id="liPt"></strong></div>
+    <div class="vira">⬇ EM INGLÊS É ⬇</div>
+    <div class="linha en"><small>INGLÊS</small><strong id="liEn"></strong></div>
+    <div class="comofala">SE FALA: <span id="liFala"></span></div>
     <div class="botoes">
-      <button id="falaOuvir" type="button" class="azul">🔊 OUVIR</button>
-      <button id="falaMic" type="button" hidden>🎤 FALAR</button>
-      <button id="falaOk" type="button" class="verde">👍 FALEI!</button>
-      <button id="falaPular" type="button">DEPOIS</button>
+      <button id="liOuvir" type="button" class="azul">🔊 OUVIR</button>
+      <button id="liDevagar" type="button">🐢 DEVAGAR</button>
+      <button id="liMic" type="button" class="ouro" hidden>🎤 FALAR</button>
+      <button id="liOk" type="button" class="verde">👍 FALEI!</button>
+      <button id="liPular" type="button">DEPOIS</button>
     </div>
-    <p id="falaStatus" role="status"></p>
+    <p id="liStatus" role="status"></p>
   </div>
 </div>
 
-<div class="tela" id="mapa" hidden>
-  <div class="caixa" role="dialog" aria-modal="true" aria-label="Mapa">
-    <h2>PARA ONDE VAMOS?</h2>
-    <div class="mapa">
-      <button type="button" data-ir="letras"><em>🔤</em>LETRAS<small>⭐ <span id="eLetras">0</span></small></button>
-      <button type="button" data-ir="numeros"><em>🔢</em>NÚMEROS<small>⭐ <span id="eNumeros">0</span></small></button>
-      <button type="button" data-ir="animais"><em>🐸</em>ANIMAIS<small>⭐ <span id="eAnimais">0</span></small></button>
-      <button type="button" data-ir="praca"><em>🏝️</em>PRAÇA<small>passear</small></button>
+<div class="tela" id="fim" hidden>
+  <div class="trofeu">🏆</div>
+  <h2>FASE COMPLETA!</h2>
+  <div class="painel caixa">
+    <p id="fimTexto"></p>
+    <div class="botoes">
+      <button id="proximaFase" type="button" class="verde">PRÓXIMA FASE ▶</button>
+      <button id="deNovo" type="button" class="ouro">↻ DE NOVO</button>
+      <button id="outroJogo" type="button">OUTRO JOGO</button>
     </div>
-    <button type="button" data-fechar>VOLTAR</button>
   </div>
 </div>
 
 <div class="tela" id="areaPais" hidden>
-  <div class="caixa" role="dialog" aria-modal="true" aria-label="Área dos pais">
-    <h2>Área dos pais</h2>
+  <div class="painel caixa">
+    <h3>Área dos pais</h3>
     <table id="relatorio"></table>
     <p id="ondeSalva"></p>
     <p>Pergunte fora do jogo: “Como se fala gato em inglês?”. Conversar sobre o que ele praticou ajuda a fixar.</p>
@@ -136,12 +190,14 @@ button:focus-visible{outline:4px solid var(--coral);outline-offset:2px}
     <div class="botoes">
       <button id="som" type="button"></button>
       <claude-share></claude-share>
-      <button type="button" data-fechar class="verde">VOLTAR AO JOGO</button>
+      <button id="voltaPais" type="button" class="verde">VOLTAR AO JOGO</button>
     </div>
   </div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
-<script src="game.js"></script>
+<script src="base.js"></script>
+<script src="mundo.js"></script>
+<script src="jogos.js"></script>
 </body>
 </html>
