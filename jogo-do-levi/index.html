@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<title>Jogo do Levi</title>
+<meta name="claude:search" content="Jogo 3D infantil de alfabetização em português, matemática e inglês, em ilhas flutuantes. A criança anda com um personagem, junta letras, pula numa trilha de números e acha animais ouvindo inglês. Funciona com toque no celular e teclado no computador.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&family=Baloo+2:wght@600;800&display=swap">
+<style>
+/* layout: mundo 3D em tela cheia; cartão da tarefa no topo, controles nos cantos */
+:root{
+  color-scheme: light;
+  --ink:#1c2a4a; --paper:#fffdf6; --sun:#ffc531; --coral:#ff6b4a; --leaf:#2fae66; --sky:#3a8fe8;
+  --display:'Baloo 2','Andika',system-ui,sans-serif; --body:'Andika',system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden}
+body{background:#8fd3ff;color:var(--ink);font-family:var(--body);-webkit-user-select:none;user-select:none;touch-action:none}
+canvas#mundo{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+[hidden]{display:none!important}
+button{font-family:var(--display);font-weight:800;color:var(--ink);cursor:pointer;border:0;border-radius:18px;background:var(--paper);box-shadow:0 5px 0 rgba(28,42,74,.28);min-height:52px;padding:8px 18px;font-size:18px;touch-action:manipulation}
+button:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(28,42,74,.28)}
+button:focus-visible{outline:4px solid var(--coral);outline-offset:2px}
+.topo{position:fixed;left:0;right:0;top:0;padding:calc(10px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 0 calc(12px + env(safe-area-inset-left));display:flex;justify-content:space-between;align-items:flex-start;gap:8px;pointer-events:none;z-index:3}
+.topo>*{pointer-events:auto}
+.direita{display:flex;gap:8px;align-items:center}
+.estrelas{background:var(--paper);border-radius:18px;padding:6px 14px;font:800 22px var(--display);box-shadow:0 5px 0 rgba(28,42,74,.28);font-variant-numeric:tabular-nums;white-space:nowrap}
+#pais{font-size:14px;padding:6px 12px;position:relative;overflow:hidden}
+#pais i{position:absolute;left:0;bottom:0;height:6px;width:0;background:var(--coral)}
+#pais.segurando i{width:100%;transition:width 1.2s linear}
+#tarefa{position:fixed;left:50%;transform:translateX(-50%);top:calc(74px + env(safe-area-inset-top));width:min(440px,calc(100% - 24px));background:var(--paper);border-radius:24px;box-shadow:0 8px 0 rgba(28,42,74,.22);padding:10px 12px;display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;z-index:2}
+#tIcone{font-size:44px;line-height:1;min-width:52px;text-align:center}
+#tTitulo{font:600 14px var(--display);opacity:.75}
+#tTexto{font:800 26px var(--display);line-height:1.15}
+#tOuvir{width:56px;padding:0;font-size:26px}
+.casas{display:flex;gap:6px;margin-top:2px}
+.casa{width:40px;height:46px;border-radius:10px;border:3px dashed rgba(28,42,74,.3);display:grid;place-items:center;font:700 30px var(--body);color:rgba(28,42,74,.22)}
+.casa.vez{border-color:var(--coral);border-style:solid}
+.casa.ok{border-style:solid;border-color:var(--leaf);background:var(--leaf);color:#fff}
+#joy{position:fixed;left:calc(18px + env(safe-area-inset-left));bottom:calc(22px + env(safe-area-inset-bottom));width:128px;height:128px;border-radius:50%;background:rgba(255,253,246,.45);border:4px solid rgba(255,253,246,.85);z-index:2;touch-action:none}
+#joy span{position:absolute;left:34px;top:34px;width:52px;height:52px;border-radius:50%;background:var(--paper);box-shadow:0 4px 0 rgba(28,42,74,.25)}
+#pular{position:fixed;right:calc(20px + env(safe-area-inset-right));bottom:calc(36px + env(safe-area-inset-bottom));width:96px;height:96px;border-radius:50%;background:var(--sun);z-index:2;font-size:17px;padding:0}
+#aviso{position:fixed;left:50%;bottom:calc(170px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:99px;padding:6px 16px;font:600 15px var(--display);white-space:nowrap;z-index:4;pointer-events:none}
+#festa{position:fixed;left:50%;top:44%;transform:translate(-50%,-50%);text-align:center;z-index:5;pointer-events:none;width:min(92%,520px);animation:pop .5s cubic-bezier(.2,1.6,.4,1)}
+#festa b{display:block;font:800 clamp(32px,9vw,54px) var(--display);color:#fff;-webkit-text-stroke:8px var(--ink);paint-order:stroke fill;line-height:1.1}
+#festa span{display:inline-block;margin-top:6px;background:var(--sun);border-radius:99px;padding:4px 20px;font:800 22px var(--display)}
+@keyframes pop{from{transform:translate(-50%,-50%) scale(.3)}to{transform:translate(-50%,-50%) scale(1)}}
+.tela{position:fixed;inset:0;display:grid;place-items:center;padding:16px;background:rgba(28,42,74,.55);z-index:6;overflow:auto}
+.caixa{background:var(--paper);border-radius:30px;padding:20px;width:min(460px,100%);text-align:center;max-height:100%;overflow:auto;box-shadow:0 12px 0 rgba(28,42,74,.35)}
+.caixa h1{font:800 clamp(40px,12vw,62px)/1 var(--display)}
+.caixa h2{font:800 28px var(--display)}
+.caixa p{margin:8px 0;font-size:17px;line-height:1.4}
+#inicio{background:linear-gradient(to top,rgba(28,42,74,.55),rgba(28,42,74,0) 70%);align-items:end}
+#jogar{background:var(--coral);color:#fff;font-size:34px;padding:10px 54px;margin-top:12px}
+.falaIcone{font-size:84px;line-height:1.1}
+.falaPalavra{font:800 52px var(--display);line-height:1.1}
+.botoes{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:16px}
+.verde{background:var(--leaf);color:#fff}.azul{background:var(--sky);color:#fff}
+.mapa{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}
+.mapa button{min-height:104px;padding:10px 6px;font-size:17px;line-height:1.2}
+.mapa button em{display:block;font-style:normal;font-size:38px}
+.mapa button small{display:block;font:600 14px var(--body)}
+.caixa table{width:100%;border-collapse:collapse;text-align:left;font-size:15px}
+.caixa td{padding:7px 4px;border-bottom:1px solid rgba(28,42,74,.15);vertical-align:top}
+@media (max-height:520px){#tarefa{top:calc(8px + env(safe-area-inset-top));width:min(380px,calc(100% - 330px))}#joy{transform:scale(.85);transform-origin:bottom left}#pular{width:80px;height:80px;bottom:20px}#tTexto{font-size:20px}.casa{width:30px;height:36px;font-size:22px}#tIcone{font-size:32px;min-width:36px}.mapa{grid-template-columns:repeat(4,1fr)}}
+@media (prefers-reduced-motion:reduce){#festa{animation:none}}
+</style>
+</head>
+<body>
+<canvas id="mundo" aria-label="Mundo do jogo em 3D"></canvas>
+
+<div class="topo" id="topo" hidden>
+  <button id="abrirMapa" type="button">🗺️ MAPA</button>
+  <div class="direita">
+    <div class="estrelas" aria-label="Estrelas">⭐ <span id="nEstrelas">0</span></div>
+    <button id="pais" type="button">PAIS<i></i></button>
+  </div>
+</div>
+
+<div id="tarefa" hidden>
+  <div id="tIcone"></div>
+  <div><div id="tTitulo"></div><div id="tTexto"></div></div>
+  <button id="tOuvir" type="button" aria-label="Ouvir de novo">🔊</button>
+</div>
+
+<div id="joy" hidden aria-hidden="true"><span></span></div>
+<button id="pular" type="button" hidden>PULAR<br>JUMP</button>
+<div id="aviso" role="status" hidden></div>
+<div id="festa" hidden><b id="festaPt"></b><span id="festaEn"></span></div>
+
+<div class="tela" id="inicio">
+  <div class="caixa">
+    <h1>JOGO DO LEVI</h1>
+    <p id="inicioTexto">Letras, números e inglês nas ilhas do céu.</p>
+    <button id="jogar" type="button">JOGAR ▶</button>
+  </div>
+</div>
+
+<div class="tela" id="falar" hidden>
+  <div class="caixa" role="dialog" aria-modal="true" aria-labelledby="falaTitulo">
+    <h2 id="falaTitulo">FALE EM INGLÊS</h2>
+    <div class="falaIcone" id="falaIcone"></div>
+    <div class="falaPalavra" id="falaPalavra"></div>
+    <p id="falaPt"></p>
+    <div class="botoes">
+      <button id="falaOuvir" type="button" class="azul">🔊 OUVIR</button>
+      <button id="falaMic" type="button" hidden>🎤 FALAR</button>
+      <button id="falaOk" type="button" class="verde">👍 FALEI!</button>
+      <button id="falaPular" type="button">DEPOIS</button>
+    </div>
+    <p id="falaStatus" role="status"></p>
+  </div>
+</div>
+
+<div class="tela" id="mapa" hidden>
+  <div class="caixa" role="dialog" aria-modal="true" aria-label="Mapa">
+    <h2>PARA ONDE VAMOS?</h2>
+    <div class="mapa">
+      <button type="button" data-ir="letras"><em>🔤</em>LETRAS<small>⭐ <span id="eLetras">0</span></small></button>
+      <button type="button" data-ir="numeros"><em>🔢</em>NÚMEROS<small>⭐ <span id="eNumeros">0</span></small></button>
+      <button type="button" data-ir="animais"><em>🐸</em>ANIMAIS<small>⭐ <span id="eAnimais">0</span></small></button>
+      <button type="button" data-ir="praca"><em>🏝️</em>PRAÇA<small>passear</small></button>
+    </div>
+    <button type="button" data-fechar>VOLTAR</button>
+  </div>
+</div>
+
+<div class="tela" id="areaPais" hidden>
+  <div class="caixa" role="dialog" aria-modal="true" aria-label="Área dos pais">
+    <h2>Área dos pais</h2>
+    <table id="relatorio"></table>
+    <p id="ondeSalva"></p>
+    <p>Pergunte fora do jogo: “Como se fala gato em inglês?”. Conversar sobre o que ele praticou ajuda a fixar.</p>
+    <p>Ao usar o microfone, a voz é enviada a um serviço de reconhecimento de fala. Sem microfone, use o botão “Falei!”.</p>
+    <div class="botoes">
+      <button id="som" type="button"></button>
+      <claude-share></claude-share>
+      <button type="button" data-fechar class="verde">VOLTAR AO JOGO</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
