@@ -411,6 +411,9 @@ function PLAN_gerarAbaImpressao_(ss, sh) {
     try { tmp.setTabColor('#188038'); } catch (e) {}
     try { if (tmp.getFilter()) tmp.getFilter().remove(); } catch (e) {}   // filtro copiado não pode esconder ninguém
     try { tmp.showRows(1, tmp.getMaxRows()); } catch (e) {}
+    // linha oculta no cabeçalho da relação (ex.: a linha 10, entre o cabeçalho e o 1º passageiro) continua oculta na
+    // impressão: não sai como linha em branco no topo da lista
+    try { for (let r = 1; r < ini; r++) if (sh.isRowHiddenByUser(r)) tmp.hideRows(r); } catch (e) { console.warn('Linhas ocultas do cabeçalho: ' + e.message); }
     try { tmp.getRange('R1:S3').clearContent().clearDataValidations(); } catch (e) {}   // caixinhas não saem na impressão
     tmp.getRange(ini, 1, n, W).clearContent();
     const P = SpreadsheetApp.CopyPasteType;
@@ -456,6 +459,29 @@ function PLAN_gerarAbaImpressao_(ss, sh) {
   }
 }
 
+/** true se a data do voo no nome da relação ("RELA C-97 BR-GL 17.12.26 AS 12H00") é de antes de hoje. */
+function PLAN_vooJaPassou_(nome) {
+  const k = String(nome || '').match(/(\d{2})\.(\d{2})\.(\d{2})\b/);
+  if (!k) return false;
+  return k[3] + k[2] + k[1] < Utilities.formatDate(new Date(), CFG_().FUSO, 'yyMMdd');
+}
+
+/**
+ * Relação de voo que JÁ PASSOU e foi editada (avisada pela vigia do Drive): o sistema SÓ monta a impressão na
+ * antiguidade, e SÓ se a caixinha IMPRIMIR NA ANTIGUIDADE (R2) estiver marcada. Não mexe em mais nada da relação
+ * e não liga gatilho de edição nela. Voo antes de DATA_INICIO: nunca.
+ */
+function PLAN_impressaoVooAntigo_(id) {
+  try {
+    const f = DriveApp.getFileById(id);
+    if (f.isTrashed() || !RELA_dataPermitida_(f.getName())) return false;
+    const ss = SpreadsheetApp.open(f), sh = PAINEL_aba_(ss);
+    if (!PLAN_pedidoImpressao_(sh)) return false;
+    PLAN_gerarAbaImpressao_(ss, sh);
+    return true;
+  } catch (e) { console.warn('Impressão (voo que já passou) ' + id + ': ' + e.message); return false; }
+}
+
 /** Apaga as abas de impressão com mais de PLAN_IMPR_MIN minutos (chamada pela vigia do Drive, a cada 5 min). */
 function PLAN_limparAbasImpressao_() {
   const props = PropertiesService.getScriptProperties(), p = props.getProperties(), lim = Date.now() - PLAN_IMPR_MIN * 60e3;
@@ -498,6 +524,7 @@ function PLAN_relacaoSemVoo_(id) {
   try {
     const f = DriveApp.getFileById(id);
     if (f.isTrashed() || !/^RELA\s/i.test(f.getName()) || id === CFG_().MODELO_ID) return;
+    if (PLAN_vooJaPassou_(f.getName())) return;                     // voo que já passou: só a impressão (R2), pela vigia do Drive
     const ss = SpreadsheetApp.open(f), sh = PAINEL_aba_(ss);
     if (!COMUM_relacaoLiberada_(ss, sh)) return;
     PLAN_acabamentoLista_(sh, f);

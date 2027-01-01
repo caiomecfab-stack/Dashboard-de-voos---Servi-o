@@ -1433,14 +1433,17 @@ function RELA_vigiaDrive() {
     if (!token) { store.setProperty('drive_tok', Drive.Changes.getStartPageToken().startPageToken); return; }
 
     const sumiram = new Set();
-    const editadas = new Set();
+    const editadas = new Set(), antigas = new Set();
     let novo = null;
     while (token) {
       const r = RELA_listarMudancasDrive_(token);
       (r.changes || []).forEach(ch => {
         if (ch.removed || (ch.file && ch.file.trashed)) sumiram.add(ch.fileId);
         else if (ch.file && /^RELA\s/i.test(ch.file.name || '') && ch.fileId !== RELA_config_().MODELO_ID &&
-                 (!ch.file.mimeType || ch.file.mimeType === 'application/vnd.google-apps.spreadsheet')) editadas.add(ch.fileId);
+                 (!ch.file.mimeType || ch.file.mimeType === 'application/vnd.google-apps.spreadsheet')) {
+          editadas.add(ch.fileId);
+          if (PLAN_vooJaPassou_(ch.file.name)) antigas.add(ch.fileId);          // voo que já passou
+        }
       });
       if (r.newStartPageToken) novo = r.newStartPageToken;
       token = r.nextPageToken;
@@ -1459,13 +1462,16 @@ function RELA_vigiaDrive() {
     }
     // [v2] relação editada (mesmo sem gatilho de edição ainda): o painel lê na próxima rodada
     editadas.forEach(id => { try { PLAN_marcarAlterada_(id, true); } catch (e) {} });
+    // voo que já passou: só a impressão na antiguidade, e só se a caixinha R2 foi marcada (nenhum gatilho novo)
+    antigas.forEach(id => PLAN_impressaoVooAntigo_(id));
     // [v2] uma vez por dia: os gatilhos de edição passam das relações de voos que já passaram para as próximas
     const hojeG = Utilities.formatDate(new Date(), RELA_config_().FUSO, 'yyyy-MM-dd');
     if (store.getProperty('RELA_gatilhos_dia') !== hojeG) {
       store.setProperty('RELA_gatilhos_dia', hojeG);
       try { RELA_sincronizarGatilhosRelas_(); } catch (e) { console.warn('Gatilhos das relações: ' + e.message); }
     }
-    if (editadas.size) { try { RELA_ligarNasEditadas_(editadas); } catch (e) { console.warn('Automação nas relações em uso: ' + e.message); } }
+    const atuais = new Set([...editadas].filter(id => !antigas.has(id)));   // voo que já passou não ganha gatilho de edição
+    if (atuais.size) { try { RELA_ligarNasEditadas_(atuais); } catch (e) { console.warn('Automação nas relações em uso: ' + e.message); } }
     if (novo) store.setProperty('drive_tok', novo);
   } finally {
     lock.releaseLock();
@@ -1945,7 +1951,7 @@ function RELA_ajustarDestino_(sh, de, ate, soPreencher) {
  * Gatilhos de cada relação: RELA_aoEditar (digitar/colar) + RELA_aoMudar (linha inserida).
  * O Google permite no máximo 20 gatilhos por script: ficam ligadas 8 relações — primeiro as de voo de HOJE
  * (embarque, nunca saem), depois as próximas que estão sendo preenchidas agora (editadas nas últimas 72 h),
- * depois as de voo mais próximo e, se sobrar vaga, as de voo que já passou e foram editadas nas últimas 72 h.
+ * depois as de voo mais próximo. Voo que já passou não recebe gatilho (só a impressão na antiguidade, pela vigia do Drive).
  */
 function RELA_sincronizarGatilhosRelas_() {
   // [v2] cria os gatilhos mesmo com a chave geral desligada: eles mesmos conferem a chave antes de agir
@@ -1955,9 +1961,9 @@ function RELA_sincronizarGatilhosRelas_() {
   // voos de HOJE (embarque) nunca perdem a automação; depois as que estão sendo preenchidas; depois as mais próximas
   const hojeTxt = Utilities.formatDate(new Date(), RELA_config_().FUSO, 'dd.MM.yy');
   const deHoje = proximas.slice(0, MAX_RELAS).filter(id => { try { return DriveApp.getFileById(id).getName().includes(' ' + hojeTxt + ' '); } catch (e) { return false; } });
-  // [v2] relações de voo que já passou só ficam com gatilho se sobrar vaga (o acabamento delas também é feito pela sincronização)
   const futuras = new Set(proximas), emUso = RELA_relacoesEmUso_();
-  const ordem = [...new Set(deHoje.concat(emUso.filter(id => futuras.has(id)), proximas, emUso))];
+  // voo que já passou não recebe gatilho de edição (a impressão dele é atendida pela vigia do Drive, só quando marcam R2)
+  const ordem = [...new Set(deHoje.concat(emUso.filter(id => futuras.has(id)), proximas))];
   for (const id of ordem) {
     if (ativos.length >= MAX_RELAS) break;
     try { const f = DriveApp.getFileById(id); if (!f.isTrashed() && RELA_dataPermitida_(f.getName())) ativos.push(id); } catch (e) {}

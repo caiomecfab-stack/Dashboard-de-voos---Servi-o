@@ -550,6 +550,81 @@ const mudar = (P, k, id, campos) => { const o = achar(P, k, id); Object.assign(o
     igual(T2.get(11, 15), 'PRESENTE', 'dados da coluna O continuam na aba (só ocultos)');
   });
 
+  // ---------- voo que já passou: impressão só quando marcam R2, sem gatilho ----------
+  const cenarioAntigo = (nome) => {
+    const amb = novoAmbiente();
+    gravar(amb, 'ADM', [['TB', 2, '1'], ['CEL', 5, ''], ['3S', 15, '']]
+      .map(([sig, ord, gen], i) => ({ c: 'postos', id: 'pp' + i, novo: true, s: { forca: 'FAB', sig, ord, gen } })));
+    amb.props.RELA_spans = '[]';
+    amb.props.drive_tok = 't1';
+    amb.props.RELA_gatilhos_dia = '2026-12-16';                       // a troca diária de gatilhos já rodou hoje
+    const criados = [];
+    const cadeia = id => ({ onEdit: () => ({ create: () => criados.push(['edit', id]) }), onChange: () => ({ create: () => criados.push(['change', id]) }) });
+    amb.ctx.ScriptApp = { getProjectTriggers: () => [], newTrigger: () => ({ forSpreadsheet: id => cadeia(id) }), deleteTrigger: () => {} };
+    const R = novaRelacao(amb, nome, 10);
+    R.sh.set(10, 15, 'SITUAÇÃO');
+    [['3S BRUNO DIAS', 'PRESENTE'], ['cap joana lima', ''], ['TB AUGUSTO', 'PRESENTE']].forEach(([n, s], i) => { R.sh.set(11 + i, 3, n); if (s) R.sh.set(11 + i, 15, s); });
+    amb.ctx.PLAN_garantirCaixaImpressao_(R.sh);
+    let mudou = [];
+    amb.ctx.Drive = { Changes: { list: () => ({ changes: mudou.map(a => ({ fileId: a.id, file: { name: a.nome, mimeType: 'application/vnd.google-apps.spreadsheet' } })), newStartPageToken: 't2' }) } };
+    const vigia = (...arqs) => { mudou = arqs; amb.ctx.RELA_vigiaDrive(); };
+    return { amb, R, vigia, criados };
+  };
+  const ABA = '🖨 IMPRESSÃO (antiguidade)';
+
+  await teste('Voo que já passou: marcou R2 → a vigia monta a impressão na antiguidade; nada mais na relação muda e nenhum gatilho é criado', () => {
+    const { amb, R, vigia, criados } = cenarioAntigo('RELA C-97 BR-GL 10.12.26 AS 12H00');
+    R.sh.getRange('R2').setValue(true);
+    vigia(R.arq);
+    const T2 = R.arq.getSheetByName(ABA);
+    verdade(!!T2, 'aba de impressão criada');
+    igual([11, 12].map(r => T2.get(r, 3)), ['TB AUGUSTO', '3S BRUNO DIAS'], 'presentes na antiguidade');
+    igual(R.sh.get(2, 18), false, 'caixinha R2 desmarcada depois de montar');
+    igual(criados.length, 0, 'nenhum gatilho criado para voo que já passou');
+    get(amb, { acao: 'ver' });                                          // rodada do DASHBOARD lê as relações alteradas
+    igual(R.sh.get(12, 3), 'cap joana lima', 'relação antiga não recebe acabamento (nem caixa alta)');
+    igual(R.sh.get(12, 7), '', 'nem DEST');
+  });
+
+  await teste('Voo que já passou, editado sem marcar R2: nada é feito (sem impressão, sem gatilho)', () => {
+    const { amb, R, vigia, criados } = cenarioAntigo('RELA C-97 BR-GL 10.12.26 AS 12H00');
+    R.sh.set(13, 3, 'TB AUGUSTO LIMA');
+    vigia(R.arq);
+    igual(R.arq.getSheetByName(ABA), null, 'sem aba de impressão');
+    igual(criados.length, 0, 'sem gatilho');
+    get(amb, { acao: 'ver' });
+    igual(R.sh.get(12, 3), 'cap joana lima', 'relação não mexida');
+  });
+
+  await teste('Voo antes de 04/12/2026: nem marcando R2 a impressão é montada (regra de segurança)', () => {
+    const { R, vigia } = cenarioAntigo('RELA C-97 BR-GL 01.12.26 AS 12H00');
+    R.sh.getRange('R2').setValue(true);
+    vigia(R.arq);
+    igual(R.arq.getSheetByName(ABA), null, 'sem aba de impressão');
+  });
+
+  await teste('Voo futuro editado continua ganhando o gatilho de edição; o de voo que já passou não', () => {
+    const { amb, R, vigia, criados } = cenarioAntigo('RELA C-97 BR-GL 10.12.26 AS 12H00');
+    const F = novaRelacao(amb, 'RELA C-97 BR-GL 20.12.26 AS 12H00', 10);
+    vigia(R.arq, F.arq);
+    verdade(criados.some(c => c[1] === F.arq.id), 'voo futuro: gatilho criado');
+    igual(criados.filter(c => c[1] === R.arq.id).length, 0, 'voo que já passou: nenhum gatilho');
+    amb.props.RELA_em_uso = JSON.stringify({ [R.arq.id]: Date.now(), [F.arq.id]: Date.now() });
+    criados.length = 0; amb.ctx.RELA_sincronizarGatilhosRelas_();
+    igual(criados.filter(c => c[1] === R.arq.id).length, 0, 'troca diária de gatilhos também não liga o voo que já passou');
+  });
+
+  await teste('Impressão: linha oculta no cabeçalho da relação (linha 10) continua oculta; a lista começa no 1º passageiro', () => {
+    const { R, vigia } = cenarioAntigo('RELA C-97 BR-GL 10.12.26 AS 12H00');
+    R.sh.hideRows(9); R.sh.hideRows(14);                                 // 9: no cabeçalho; 14: dentro da lista
+    R.sh.getRange('R2').setValue(true);
+    vigia(R.arq);
+    const T2 = R.arq.getSheetByName(ABA);
+    igual(T2.isRowHiddenByUser(9), true, 'linha oculta do cabeçalho continua oculta');
+    igual([11, 12, 13].map(r => T2.isRowHiddenByUser(r)), [false, false, false], 'linhas da lista na impressão ficam visíveis');
+    igual(T2.get(11, 3), 'TB AUGUSTO', '1º passageiro logo na primeira linha da lista');
+  });
+
   console.log('\n' + ok + ' teste(s) ok, ' + falhas + ' falha(s).');
   process.exit(falhas ? 1 : 0);
 })();

@@ -99,7 +99,7 @@ class Planilha {   // uma aba
   /** cópia da aba no mesmo arquivo (Sheet.copyTo) */
   copyTo(ss) {
     const a = new Planilha(ss, 'Cópia de ' + this.nome, this.maxR, this.maxC);
-    ['v', 'f', 'nota', 'cor', 'fundo', 'oculta', 'fmt', 'linOculta'].forEach(k => { a[k] = Object.assign({}, this[k]); });
+    ['v', 'f', 'nota', 'cor', 'fundo', 'oculta', 'fmt', 'linOculta', 'val'].forEach(k => { a[k] = Object.assign({}, this[k]); });
     ss.abas.push(a); ss.mexeu(); return a;
   }
   getFilter() { return null; }
@@ -156,8 +156,9 @@ class Intervalo {
   getCell(i, j) { return new Intervalo(this.sh, this.r + i - 1, this.c + j - 1, 1, 1); }
   getSheet() { return this.sh; }
   isPartOfMerge() { return false; } getMergedRanges() { return []; } merge() { return this; } breakApart() { return this; }
-  getDataValidation() { return null; } getDataValidations() { return this.mapa(() => null); }
-  insertCheckboxes() { return this; }
+  getDataValidation() { const v = (this.sh.val || {})[this.sh.k(this.r, this.c)]; return v ? { getCriteriaType: () => v } : null; }
+  getDataValidations() { return this.mapa(() => null); }
+  insertCheckboxes() { this.sh.val = this.sh.val || {}; for (let i = 0; i < this.nr; i++) for (let j = 0; j < this.nc; j++) this.sh.val[this.sh.k(this.r + i, this.c + j)] = 'CHECKBOX'; return this; }
   copyTo(dest, tipo) {   // PASTE_VALUES (3): valores; PASTE_FORMAT (1): cor de fundo
     if (!dest || !dest.sh) return this;
     for (let i = 0; i < this.nr; i++) for (let j = 0; j < this.nc; j++) {
@@ -168,7 +169,7 @@ class Intervalo {
     }
     return this;
   }
-  clearDataValidations() { return this; }
+  clearDataValidations() { for (let i = 0; i < this.nr; i++) for (let j = 0; j < this.nc; j++) if (this.sh.val) delete this.sh.val[this.sh.k(this.r + i, this.c + j)]; return this; }
   setRichTextValue(rt) { this.sh.set(this.r, this.c, rt.texto); this.sh.link = this.sh.link || {}; this.sh.link[this.sh.k(this.r, this.c)] = rt.url; return this; }
   createTextFinder(t) {
     const it = this; const o = { inteira: false, re: false, caixa: false };
