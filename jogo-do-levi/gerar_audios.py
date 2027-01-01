@@ -21,8 +21,22 @@ PALAVRAS = [
     ('banana', 'Ba, na, na.', 'banana'), ('livro', 'Li, vro.', 'book'), ('peixe', 'Pei, xe.', 'fish'),
     ('cachorro', 'Ca, chor, ro.', 'dog'),
 ]
-NUM_PT = 'um dois três quatro cinco seis sete oito nove dez'.split()
-NUM_EN = 'one two three four five six seven eight nine ten'.split()
+PT_UN = ['', 'um', 'dois', 'três', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove', 'dez', 'onze', 'doze', 'treze', 'quatorze',
+         'quinze', 'dezesseis', 'dezessete', 'dezoito', 'dezenove']
+PT_DEZ = ['', '', 'vinte', 'trinta', 'quarenta', 'cinquenta', 'sessenta', 'setenta', 'oitenta', 'noventa']
+EN_UN = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen',
+         'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen']
+EN_DEZ = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety']
+
+
+def extenso(n, un, dez, liga, cem):
+    if n == 100:
+        return cem
+    if n < 20:
+        return un[n]
+    return dez[n // 10] + (liga + un[n % 10] if n % 10 else '')
+
+
 LETRAS = {'a': 'A.', 'b': 'Bê.', 'c': 'Cê.', 'd': 'Dê.', 'e': 'É.', 'g': 'Gê.', 'h': 'Agá.', 'i': 'I.', 'l': 'Éle.',
           'n': 'Êne.', 'o': 'Ó.', 'p': 'Pê.', 'r': 'Érre.', 's': 'Ésse.', 't': 'Tê.', 'u': 'U.', 'v': 'Vê.', 'x': 'Xis.'}
 
@@ -35,8 +49,8 @@ PT = {
     'pt_i_corridaLeitura': 'Leia as placas. Passe o carro na palavra certa.',
     'pt_i_minaLetras': 'Toque nos blocos para juntar as letras, na ordem.',
     'pt_i_trilha': 'Ande pelas pedras até o número certo, e pare em cima dele.',
-    'pt_i_corridaNumeros': 'Passe o carro no número certo.',
-    'pt_i_minaContar': 'Toque nos cristais para juntar a quantidade que eu pedir.',
+    'pt_i_corridaNumeros': 'Grande prêmio! Faça a conta e passe na resposta certa. Segure o turbo para correr mais.',
+    'pt_i_minaContar': 'Faça a conta e quebre o bloco com a resposta.',
     'pt_i_bichos': 'Escute em inglês e ande até o bicho certo.',
     'pt_i_corridaIngles': 'Escute em inglês e passe o carro no desenho certo.',
     'pt_quase': 'Quase! Tente outra vez.',
@@ -48,11 +62,13 @@ PT = {
     'pt_outra': 'Boa tentativa! Escute e diga de novo.',
     'pt_queplaca': 'Que palavra é esta? Leia as placas.',
     'pt_onde': 'Escute. Onde está:',
+    'pt_menos': 'menos', 'pt_vezes': 'vezes', 'pt_onumero': 'O número', 'pt_emingles': 'em inglês, é:',
+    'pt_chegada': 'Bandeirada! Você chegou em primeiro lugar!',
     'pt_va': 'Vá até o número:', 'pt_depois': 'Qual número vem depois do:',
-    'pt_passe': 'Passe no número:', 'pt_junte': 'Junte os cristais. Quantos?',
-    'pt_quanto': 'Quanto é:', 'pt_mais': 'mais', 'pt_pronto': 'Quando terminar de contar, toque em pronto.',
+    'pt_quanto': 'Quanto é:', 'pt_mais': 'mais',
 }
-EN = {'en_great': 'Great job!', 'en_awesome': 'Awesome!', 'en_didit': 'You did it!'}
+EN = {'en_great': 'Great job!', 'en_awesome': 'Awesome!', 'en_didit': 'You did it!',
+      'en_plus': 'plus', 'en_minus': 'minus', 'en_times': 'times', 'en_is': 'is'}
 LENTO = {}
 for pt, silabas, en in PALAVRAS:
     PT[f'pt_escreve_{pt}'] = f'Vamos escrever: {pt}. Olhe como se escreve.'
@@ -60,9 +76,10 @@ for pt, silabas, en in PALAVRAS:
     PT[f'pt_em_{pt}'] = f'{pt.capitalize()}, em inglês, é:'
     EN[f'en_{en}'] = f'{en.capitalize()}.'
     LENTO[f'en_s_{en}'] = f'{en.capitalize()}.'
-for i, (pt, en) in enumerate(zip(NUM_PT, NUM_EN), 1):
+for i in range(1, 101):
+    pt = extenso(i, PT_UN, PT_DEZ, ' e ', 'cem')
+    en = extenso(i, EN_UN, EN_DEZ, '-', 'one hundred')
     PT[f'pt_n{i}'] = f'{pt.capitalize()}!'
-    PT[f'pt_em_n{i}'] = f'O número {pt}, em inglês, é:'
     EN[f'en_n{i}'] = f'{en.capitalize()}!'
     LENTO[f'en_s_n{i}'] = f'{en.capitalize()}.'
 for letra, nome in LETRAS.items():
@@ -83,12 +100,16 @@ def gera(models):
     k = Kokoro(os.path.join(models, 'kokoro-v1.0.onnx'), os.path.join(models, 'voices-v1.0.bin'))
     out = os.path.join(AQUI, 'audio')
     os.makedirs(out, exist_ok=True)
+    # só grava o que falta: para refazer uma fala, apague o mp3 dela
     for velho in glob.glob(os.path.join(out, '*.mp3')):
-        os.remove(velho)
+        if os.path.basename(velho)[:-4] not in {**PT, **EN, **LENTO}:
+            os.remove(velho)
     with tempfile.TemporaryDirectory() as tmp:
         for itens, voz, lingua, ritmo in ((PT, 'pf_dora', 'pt-br', 0.92), (EN, 'af_heart', 'en-us', 0.85),
                                           (LENTO, 'af_heart', 'en-us', 0.55)):
             for chave, texto in itens.items():
+                if os.path.exists(os.path.join(out, chave + '.mp3')):
+                    continue
                 amostras, taxa = k.create(texto, voice=voz, speed=ritmo, lang=lingua)
                 wav = os.path.join(tmp, chave + '.wav')
                 sf.write(wav, amostras, taxa)

@@ -1,18 +1,20 @@
 /* Jogo do Levi · os jogos (corrida, mina, passeio), os menus e o laço principal. */
 'use strict';
 
+const NIVEIS = ['Somar até 10', 'Somar até 20', 'Tirar até 20', 'Até 100', 'Vezes 2, 5 e 10'];
 const JOGOS = [
   { id: 'corridaLetras', materia: 'portugues', motor: 'corrida', icone: '🏎️', nome: 'CORRIDA DAS LETRAS', resumo: 'Junte as letras com o carro', fases: ['Palavras fáceis', 'Mais palavras', 'Palavras grandes'] },
   { id: 'minaLetras', materia: 'portugues', motor: 'mina', icone: '⛏️', nome: 'MINA DAS LETRAS', resumo: 'Quebre os blocos e monte a palavra', fases: ['Palavras fáceis', 'Mais palavras', 'Palavras grandes'] },
-  { id: 'corridaLeitura', materia: 'portugues', motor: 'corrida', icone: '📖', nome: 'CORRIDA DA LEITURA', resumo: 'Leia as placas e escolha', fases: ['Palavras fáceis', 'Mais palavras', 'Palavras grandes'] },
-  { id: 'trilha', materia: 'matematica', motor: 'passeio', icone: '👣', nome: 'TRILHA DOS NÚMEROS', resumo: 'Ande até o número', fases: ['De 1 a 5', 'De 1 a 10', 'Qual vem depois?'] },
-  { id: 'minaContar', materia: 'matematica', motor: 'mina', icone: '💎', nome: 'MINA DE CONTAR', resumo: 'Junte a quantidade certa', fases: ['Contar até 5', 'Contar até 10', 'Somar'] },
-  { id: 'corridaNumeros', materia: 'matematica', motor: 'corrida', icone: '🏁', nome: 'CORRIDA DOS NÚMEROS', resumo: 'Passe no número certo', fases: ['De 1 a 5', 'De 1 a 10', 'Somar'] },
+  { id: 'corridaLeitura', materia: 'portugues', motor: 'corrida', icone: '📖', nome: 'CORRIDA DA LEITURA', resumo: 'Leia e ultrapasse', rodadas: 6, fases: ['Palavras fáceis', 'Mais palavras', 'Palavras grandes'] },
+  { id: 'trilha', materia: 'matematica', motor: 'passeio', icone: '👣', nome: 'TRILHA DOS NÚMEROS', resumo: 'Ande até a resposta', fases: ['De 11 a 20', 'De 2 em 2', 'De 10 em 10', 'Somar até 20', 'Tirar'] },
+  { id: 'minaContar', materia: 'matematica', motor: 'mina', icone: '💎', nome: 'MINA DAS CONTAS', resumo: 'Faça a conta e quebre o bloco', rodadas: 5, fases: NIVEIS },
+  { id: 'corridaNumeros', materia: 'matematica', motor: 'corrida', icone: '🏁', nome: 'GRANDE PRÊMIO DAS CONTAS', resumo: 'Acerte a conta e ultrapasse', rodadas: 8, fases: NIVEIS },
   { id: 'bichos', materia: 'ingles', motor: 'passeio', icone: '🐮', nome: 'FAZENDA DOS BICHOS', resumo: 'Escute e ache o bicho', fases: ['3 bichos', '5 bichos', '8 bichos'] },
-  { id: 'corridaIngles', materia: 'ingles', motor: 'corrida', icone: '👂', nome: 'CORRIDA DO INGLÊS', resumo: 'Escute e escolha o desenho', fases: ['Palavras fáceis', 'Mais palavras', 'Mais difíceis'] }
+  { id: 'corridaIngles', materia: 'ingles', motor: 'corrida', icone: '👂', nome: 'CORRIDA DO INGLÊS', resumo: 'Escute e ultrapasse', rodadas: 6, fases: ['Palavras fáceis', 'Mais palavras', 'Mais difíceis'] }
 ];
 const MATERIAS = { portugues: 'PORTUGUÊS', matematica: 'MATEMÁTICA', ingles: 'INGLÊS' };
 const RODADAS = 3;
+const rodadas = () => S.jogo.rodadas || RODADAS;
 
 /* ---------- sessão ---------- */
 const S = { id: 0, jogo: null, fase: 1, rodada: 0, motor: null, ocupado: false, recentes: [] };
@@ -49,7 +51,7 @@ async function acertou(item, onde, frase) {
   await licao(item);
   if (!viva(s)) return;
   S.rodada++; pontos();
-  if (S.rodada >= RODADAS) return faseCompleta();
+  if (S.rodada >= rodadas()) return faseCompleta();
   await espera(500);
   if (!viva(s)) return;
   S.ocupado = false; S.motor.rodada();
@@ -58,7 +60,7 @@ function errou(...audios) { somOps(); diz(...audios); }
 
 function pontos() {
   const p = $('pontos'); p.textContent = '';
-  for (let i = 0; i < RODADAS; i++) { const e = document.createElement('i'); if (i < S.rodada) e.className = 'ok'; p.appendChild(e); }
+  for (let i = 0; i < rodadas(); i++) { const e = document.createElement('i'); if (i < S.rodada) e.className = 'ok'; p.appendChild(e); }
 }
 function cartao(icone, titulo, conteudo) {
   $('tIcone').textContent = icone; $('tTitulo').textContent = titulo;
@@ -88,178 +90,72 @@ async function soletra(w) {
   if (viva(s)) await diz('pt_w_' + w.id);
 }
 
-/* ---------- motor 1: corrida ---------- */
-const Corrida = (() => {
-  const PISTA = 3, SEG = 24, NSEG = 5;
-  let raiz, carro, trechos = [], itens = [], pista = 0, w = null, pos = 0, alvo = null, opcoes = [], erros = 0, pronto = false, pausaOnda = 0, veloz = 0, giro = 0;
-
-  function trecho() {
-    const g = new T.Group(), b = Blocos(g);
-    for (let z = 0; z < SEG; z++) {
-      for (let x = -5; x <= 5; x++) b.poe(Math.abs(x) === 5 ? 'pedra' : 'asfalto', x, -.5, -z);
-      for (let x = 6; x <= 16; x++) { b.poe('grama', x, -.5 + (x > 12 ? 1 : 0), -z); b.poe('grama', -x, -.5 + (x > 12 ? 1 : 0), -z); }
-      if (z % 4 < 2) for (const x of [-1.5, 1.5]) caixa(g, MATS.faixa, .18, .04, 1, x, .02, -z, false);
-    }
-    arvore(b, -8, -4); arvore(b, 9, -10, 'flor'); arvore(b, -11, -17); arvore(b, 8, -20);
-    b.monta();
-    return g;
+/* ---------- contas ---------- */
+const OPERACOES = { '+': ['pt_mais', 'en_plus', 'plus'], '−': ['pt_menos', 'en_minus', 'minus'], '×': ['pt_vezes', 'en_times', 'times'] };
+const entre = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+function sorteiaConta(nivel) {
+  if (nivel === 1) { const r = entre(6, 10), a = entre(2, r - 2); return [a, '+', r - a]; }
+  if (nivel === 2) { const r = entre(11, 20), a = entre(Math.max(2, r - 10), Math.min(10, r - 2)); return [a, '+', r - a]; }
+  if (nivel === 3) return [entre(11, 20), '−', entre(2, 9)];
+  if (nivel === 4) {
+    const op = Math.random() < .5 ? '+' : '−';
+    if (Math.random() < .45) { const a = entre(2, 7) * 10, b = entre(1, op === '+' ? 10 - a / 10 : a / 10 - 1) * 10; return [a, op, b]; }
+    return [entre(21, 49), op, entre(3, 9)];
   }
-  function limpaItens() { itens.forEach(i => raiz.remove(i.g)); itens = []; }
-  function bloco(letra) {
-    const g = new T.Group(), m = matTexto(letra, '#fffdf2', '#e8890c');
-    caixa(g, m, 2.3, 2.3, 2.3, 0, 1.6, 0);
-    return g;
-  }
-  function portal(rotulo, faixa) {
-    // a placa do meio fica mais alta (e um pouco atrás) para as três poderem ser grandes
-    const g = new T.Group(), alta = faixa === 0, y = alta ? 5.5 : 3.2, z = alta ? -.3 : 0;
-    for (const x of [-1.38, 1.38]) caixa(g, MATS.tronco, .22, y, .22, x, y / 2, z - .2);
-    caixa(g, matTexto(rotulo, '#fffdf2', '#8a6031', 512, 272), 3.9, 2.07, .18, 0, y, z);
-    return g;
-  }
-  function onda() {
-    limpaItens();
-    let lista;
-    if (S.jogo.id === 'corridaLetras') {
-      const certa = w.pt[pos], outras = embaralha([...'ABCDEGILOPRSTUV'].filter(l => l !== certa)).slice(0, S.fase === 1 ? 1 : 2);
-      lista = embaralha([certa, ...outras]).map(l => ({ rotulo: l, certo: l === certa }));
-    } else lista = embaralha(opcoes);
-    const faixas = embaralha([-1, 0, 1]);
-    lista.forEach((o, i) => {
-      const faixa = lista.length === 3 ? i - 1 : faixas[i];
-      const g = S.jogo.id === 'corridaLetras' ? bloco(o.rotulo) : portal(o.rotulo, faixa);
-      g.position.set(faixa * PISTA, 0, -46);
-      raiz.add(g);
-      itens.push({ g, faixa, ...o, passou: false });
-    });
-  }
-  function muda(d) {
-    const n = Math.max(-1, Math.min(1, pista + d));
-    if (n !== pista) { pista = n; somToque(); }
-  }
-  function mostraLetras() { cartao(w.icone, 'PEGUE AS LETRAS · ' + w.pt, casas(w.pt, pos, S.fase === 1 || (P.palavras[w.id] || 0) < 2)); }
-  function mostraEscolha() {
-    const j = S.jogo.id;
-    if (j === 'corridaLeitura') cartao(w.icone, 'LEIA AS PLACAS', 'QUE PALAVRA É?');
-    else if (j === 'corridaIngles') cartao(erros >= 2 ? w.icone : '👂', 'ESCUTE EM INGLÊS', erros >= 2 ? w.en.toUpperCase() : 'QUAL DESENHO?');
-    else if (alvo.soma) cartao('➕', 'QUANTO É?', alvo.soma[0] + ' + ' + alvo.soma[1]);
-    else cartao(String(alvo.item.n), 'PASSE NO NÚMERO', alvo.item.pt);
-  }
-  function repetir() {
-    const j = S.jogo.id;
-    if (j === 'corridaLetras') diz('pt_w_' + w.id, ...(pos < w.pt.length ? ['pt_l_' + w.pt[pos].toLowerCase()] : []));
-    else if (j === 'corridaLeitura') diz(erros ? 'pt_w_' + w.id : 'pt_queplaca');
-    else if (j === 'corridaIngles') diz(w.somEn);
-    else if (alvo.soma) diz('pt_quanto', 'pt_n' + alvo.soma[0], 'pt_mais', 'pt_n' + alvo.soma[1]);
-    else diz('pt_passe', 'pt_n' + alvo.item.n);
-  }
-  async function rodada(primeira) {
-    const s = S.id, j = S.jogo.id;
-    limpaItens(); pronto = false; erros = 0; pos = 0;
-    const intro = primeira ? ['pt_i_' + j] : [];
-    if (j === 'corridaLetras') {
-      w = proximaPalavra();
-      cartao(w.icone, 'VAMOS ESCREVER', casas(w.pt, 0, true, -1));
-      if (intro.length) await diz(...intro);
-      if (!viva(s)) return;
-      await soletra(w);
-      if (!viva(s)) return;
-      mostraLetras();
-    } else {
-      if (j === 'corridaNumeros') {
-        if (S.fase === 3) {
-          const total = proximoNumero(8, 2), a = 1 + Math.floor(Math.random() * (total - 1));
-          alvo = { soma: [a, total - a], item: NUMEROS[total - 1] };
-        } else alvo = { item: NUMEROS[proximoNumero(S.fase === 1 ? 5 : 10) - 1] };
-        const max = S.fase === 1 ? 5 : 10, certo = alvo.item.n;
-        const outros = embaralha(NUMEROS.map(x => x.n).filter(n => n !== certo && n <= max)).slice(0, 2);
-        opcoes = [certo, ...outros].map(n => ({ rotulo: String(n), certo: n === certo }));
-      } else {
-        w = proximaPalavra();
-        const outros = embaralha(PALAVRAS.filter(p => p.fase === S.fase && p.id !== w.id)).slice(0, 2);
-        opcoes = [w, ...outros].map(p => ({ rotulo: j === 'corridaLeitura' ? p.pt : p.icone, certo: p === w }));
-      }
-      mostraEscolha();
-      const chamada = j === 'corridaLeitura' ? ['pt_queplaca'] : j === 'corridaIngles' ? ['pt_onde', w.somEn]
-        : alvo.soma ? ['pt_quanto', 'pt_n' + alvo.soma[0], 'pt_mais', 'pt_n' + alvo.soma[1]] : ['pt_passe', 'pt_n' + alvo.item.n];
-      await diz(...intro, ...chamada);
-      if (!viva(s)) return;
-    }
-    pronto = true; pausaOnda = .3;
-  }
-  function bateu(i) {
-    const j = S.jogo.id;
-    if (j === 'corridaLetras') {
-      if (i.certo) {
-        pos++; somPegou(); estilhaca(new T.Vector3(i.g.position.x, 1.5, 0), ['#ffd23f', '#e8890c', '#ffffff'], 18);
-        raiz.remove(i.g); mostraLetras();
-        const letra = 'pt_l_' + i.rotulo.toLowerCase();
-        if (pos === w.pt.length) { pronto = false; limpaItens(); acertou(w, carro.g.position, w.pt + ' · ' + w.en.toUpperCase()); }
-        else diz(letra);
-      } else { giro = 1; errou('pt_l_' + i.rotulo.toLowerCase(), 'pt_quase'); }
-      return;
-    }
-    if (i.certo) {
-      pronto = false; somPegou(); estilhaca(new T.Vector3(i.g.position.x, 3.4, 0), ['#ffd23f', '#2fae66', '#ffffff'], 30); limpaItens();
-      const item = j === 'corridaNumeros' ? alvo.item : w;
-      acertou(item, carro.g.position, item.pt + ' · ' + item.en.toUpperCase());
-    } else {
-      erros++; giro = 1; mostraEscolha();
-      if (j === 'corridaLeitura') errou('pt_quase', 'pt_w_' + w.id);
-      else if (j === 'corridaIngles') errou('pt_quase', w.somEn);
-      else errou('pt_quase', 'pt_n' + alvo.item.n);
-    }
-  }
+  return [entre(2, 9), '×', sorteia([2, 5, 10])];
+}
+function montaConta(a, op, b) {
+  const res = op === '+' ? a + b : op === '−' ? a - b : a * b, [pt, en, palavra] = OPERACOES[op];
   return {
-    abre() {
-      raiz = new T.Group(); cena.add(raiz);
-      trechos = [];
-      const modelo = trecho();
-      for (let i = 0; i < NSEG; i++) { const t = i ? modelo.clone() : modelo; t.position.z = SEG - i * SEG; raiz.add(t); trechos.push(t); }
-      nuvens(raiz, 9, 90);
-      carro = fazCarro(); raiz.add(carro.g);
-      pista = 0; veloz = 0; giro = 0;
-      $('volante').hidden = false;
-      rodada(true);
-    },
-    fecha() { cena.remove(raiz); itens = []; },
-    rodada: () => rodada(false),
-    repetir,
-    muda,
-    toque(x) { muda(x < innerWidth / 2 ? -1 : 1); },
-    atualiza(dt) {
-      const base = [0, 9, 11, 13][S.fase] * (S.jogo.id === 'corridaLetras' ? 1 : .85);
-      const perto = S.jogo.id !== 'corridaLetras' && itens.some(i => i.g.position.z > -30 && i.g.position.z < -5);
-      const meta = S.ocupado ? 2.5 : perto ? base * .55 : base;
-      veloz += (meta - veloz) * Math.min(1, dt * 2);
-      trechos.forEach(t => { t.position.z += veloz * dt; if (t.position.z > SEG * 2) t.position.z -= SEG * NSEG; });
-      carro.rodas.forEach(r => { r.rotation.x -= veloz * dt * 2; });
-      const dx = pista * PISTA - carro.g.position.x;
-      carro.g.position.x += dx * Math.min(1, dt * 9);
-      giro = Math.max(0, giro - dt * 1.6);
-      carro.g.rotation.y = -dx * .09 + Math.sin(giro * Math.PI * 4) * .25 * giro;
-      carro.g.position.y = Math.abs(Math.sin(performance.now() / 90)) * .03;
-      if (!pronto || S.ocupado) return;
-      for (const i of itens.slice()) {
-        i.g.position.z += veloz * dt;
-        if (!i.passou && i.g.position.z >= -.8) { i.passou = true; if (Math.abs(carro.g.position.x - i.faixa * PISTA) < 1.5) { bateu(i); if (!pronto) return; } }
-      }
-      if (itens.length && itens.every(i => i.g.position.z > 5)) { limpaItens(); pausaOnda = .5; }
-      if (!itens.length) { pausaOnda -= dt; if (pausaOnda <= 0) onda(); }
-    },
-    camera() {
-      const retrato = camera.aspect < 1;
-      camera.fov = retrato ? 70 : 52;
-      camera.position.set(carro.g.position.x * .25, retrato ? 10 : 6.6, retrato ? 13 : 10);
-      camera.lookAt(carro.g.position.x * .2, retrato ? .5 : 1.2, retrato ? -7 : -9);
-    },
-    testes: () => ({ itens, pista, ir: f => { pista = f; } })
+    a, b, op, res, texto: a + ' ' + op + ' ' + b,
+    en: [NUMEROS[a - 1].en, palavra, NUMEROS[b - 1].en, 'is', NUMEROS[res - 1].en].join(' ').toUpperCase(),
+    somPt: ['pt_quanto', 'pt_n' + a, pt, 'pt_n' + b],
+    somEn: ['en_n' + a, en, 'en_n' + b, 'en_is', 'en_n' + res]
   };
-})();
+}
+/* não repete as últimas respostas; "serve" limita o resultado quando o jogo precisa */
+function novaConta(nivel, serve) {
+  let c;
+  for (let i = 0; i < 60; i++) {
+    c = montaConta(...sorteiaConta(nivel));
+    if ((!serve || serve(c.res)) && !S.recentes.includes(c.res)) break;
+  }
+  S.recentes.push(c.res); if (S.recentes.length > 3) S.recentes.shift();
+  return c;
+}
+const falaConta = c => c.somPt;
+const itemDaConta = c => ({ ...NUMEROS[c.res - 1], conta: c });
+function distratores(res, n) {
+  const perto = embaralha([res - 1, res + 1, res - 2, res + 2, res + 10, res - 10]).filter(x => x >= 1 && x <= 100);
+  return perto.slice(0, n);
+}
+/* a conta em cubinhos: barra = 10, cubo = 1 */
+function cubinhos(n, cls, riscados) {
+  const d = document.createElement('span'); d.className = 'grupo ' + cls;
+  const dezenas = riscados || n < 10 ? 0 : Math.floor(n / 10);
+  for (let i = 0; i < dezenas; i++) d.appendChild(document.createElement('b'));
+  for (let i = 0; i < n - dezenas * 10; i++) { const u = document.createElement('i'); if (riscados && i >= n - riscados) u.className = 'fora'; d.appendChild(u); }
+  return d;
+}
+function desenhaConta(c) {
+  const d = document.createElement('div'); d.className = 'cubinhos';
+  const sinal = t => { const e = document.createElement('em'); e.textContent = t; return e; };
+  if (c.op === '+') d.append(cubinhos(c.a, 'um'), sinal('+'), cubinhos(c.b, 'dois'));
+  else if (c.op === '−' && c.a <= 20) d.append(cubinhos(c.a, 'um', c.b));
+  else if (c.op === '−') d.append(cubinhos(c.a, 'um'), sinal('−'), cubinhos(c.b, 'dois'));
+  else for (let i = 0; i < c.a; i++) d.append(cubinhos(c.b, i % 2 ? 'dois' : 'um'));
+  return d;
+}
+function cartaoConta(c, titulo, comDesenho) {
+  const t = document.createElement('div'); t.className = 'conta';
+  const x = document.createElement('div'); x.textContent = c.texto + ' = ?'; t.appendChild(x);
+  if (comDesenho) t.appendChild(desenhaConta(c));
+  cartao('🧮', titulo, t);
+}
 
 /* ---------- motor 2: mina ---------- */
 const Mina = (() => {
-  let raiz, blocos = [], w = null, pos = 0, alvo = null, conta = 0, pronto = false, cols = 4, linhas = 3, erros = 0;
+  let raiz, blocos = [], w = null, pos = 0, q = null, pronto = false, cols = 4, linhas = 3, erros = 0;
   const raio = new T.Raycaster();
 
   function cenario() {
@@ -272,11 +168,12 @@ const Mina = (() => {
   function limpa() { blocos.forEach(b => raiz.remove(b.g)); blocos = []; }
   function grade(lista) {
     limpa();
-    cols = camera.aspect < 1 ? 3 : Math.min(6, Math.max(4, Math.ceil(lista.length / 2)));
+    cols = camera.aspect < 1 || lista.length === 6 ? 3 : Math.min(6, Math.max(4, Math.ceil(lista.length / 2)));
     linhas = Math.ceil(lista.length / cols);
     lista.forEach((o, i) => {
       const col = i % cols, lin = Math.floor(i / cols), g = new T.Group();
-      const mats = o.letra ? [MATS.tabua, MATS.tabua, MATS.tabua, MATS.tabua, matTexto(o.letra, '#fffdf2', '#8a6031'), MATS.tabua] : o.tipo;
+      const borda = o.letra ? MATS.tabua : MATS.cristal;
+      const mats = [borda, borda, borda, borda, matTexto(o.letra || String(o.n), '#fffdf2', o.letra ? '#8a6031' : '#1b7f92'), borda];
       caixa(g, mats, 1.75, 1.75, 1.75, 0, 0, 0);
       const x = (col - (cols - 1) / 2) * 2.15, y = (linhas - 1 - lin) * 2.15 + .6;
       g.position.set(x, y + 9 + lin + Math.random() * 2, 0);
@@ -284,17 +181,10 @@ const Mina = (() => {
       blocos.push({ g, x, y, v: 0, treme: 0, vivo: true, ...o });
     });
   }
-  function botaoPronto(mostra) { $('pronto').hidden = !mostra; }
   function mostraLetras() { cartao(w.icone, 'MONTE A PALAVRA · ' + w.pt, casas(w.pt, pos, S.fase === 1 || (P.palavras[w.id] || 0) < 2)); }
-  function mostraConta() {
-    const t = document.createElement('span');
-    t.textContent = (alvo.soma ? alvo.soma[0] + ' + ' + alvo.soma[1] : alvo.item.n + ' · ' + alvo.item.pt) + '   ⛏️ ' + conta;
-    cartao(alvo.soma ? '➕' : '💎', alvo.soma ? 'SOME E JUNTE OS CRISTAIS' : 'JUNTE OS CRISTAIS', t);
-  }
-  const chamadaConta = () => alvo.soma ? ['pt_quanto', 'pt_n' + alvo.soma[0], 'pt_mais', 'pt_n' + alvo.soma[1]] : ['pt_junte', 'pt_n' + alvo.item.n];
   async function rodada(primeira) {
     const s = S.id;
-    limpa(); pronto = false; pos = 0; conta = 0; erros = 0; botaoPronto(false);
+    limpa(); pronto = false; pos = 0; erros = 0;
     const intro = primeira ? ['pt_i_' + S.jogo.id] : [];
     if (S.jogo.id === 'minaLetras') {
       w = proximaPalavra();
@@ -308,20 +198,19 @@ const Mina = (() => {
       const outras = embaralha([...'ABCDEGILNOPRSTUV'].filter(l => !w.pt.includes(l))).slice(0, total - w.pt.length);
       grade(embaralha([...w.pt, ...outras]).map(letra => ({ letra })));
     } else {
-      if (S.fase === 3) {
-        const total = proximoNumero(9, 3), a = 1 + Math.floor(Math.random() * (total - 1));
-        alvo = { soma: [a, total - a], item: NUMEROS[total - 1] };
-      } else alvo = { item: NUMEROS[proximoNumero(S.fase === 1 ? 5 : 10) - 1] };
-      mostraConta();
-      grade(Array.from({ length: 12 }, (_, i) => ({ tipo: alvo.soma && i % 2 ? MATS.rubi : MATS.cristal })));
-      botaoPronto(S.fase > 1);
-      diz(...intro, ...chamadaConta(), ...(primeira && S.fase > 1 ? ['pt_pronto'] : []));
+      const c = novaConta(S.fase);
+      q = { conta: c, item: itemDaConta(c) };
+      cartaoConta(c, 'QUEBRE O BLOCO CERTO', S.fase === 1);
+      const opcoes = [c.res, ...distratores(c.res, 5)];
+      while (opcoes.length < 6) { const n = entre(1, 20); if (!opcoes.includes(n)) opcoes.push(n); }
+      grade(embaralha(opcoes).map(n => ({ n })));
+      diz(...intro, ...falaConta(c));
     }
     pronto = true;
   }
   function quebra(b) {
     b.vivo = false; raiz.remove(b.g); somQuebra();
-    estilhaca(b.g.position, b.letra ? ['#c59355', '#8a6031', '#fffdf2'] : b.tipo === MATS.rubi ? ['#ff6b8a', '#ffe0e7'] : ['#43d6e8', '#d9fbff'], 22, .3);
+    estilhaca(b.g.position, b.letra ? ['#c59355', '#8a6031', '#fffdf2'] : ['#43d6e8', '#d9fbff'], 22, .3);
   }
   function tocou(b) {
     if (S.jogo.id === 'minaLetras') {
@@ -332,23 +221,16 @@ const Mina = (() => {
       } else { erros++; b.treme = .5; errou('pt_l_' + b.letra.toLowerCase(), 'pt_quase'); }
       return;
     }
-    conta++; quebra(b); mostraConta(); if (conta <= 10) diz('pt_n' + conta, 'en_n' + conta);
-    if (S.fase === 1 && conta === alvo.item.n) { pronto = false; const s = S.id; setTimeout(() => { if (viva(s)) acertou(alvo.item, new T.Vector3(0, 1, 1), alvo.item.n + ' · ' + alvo.item.en.toUpperCase()); }, 1600); }
+    if (b.n === q.conta.res) { pronto = false; quebra(b); acertou(q.item, new T.Vector3(0, 1, 1), q.conta.texto + ' = ' + q.conta.res); }
+    else { erros++; b.treme = .5; cartaoConta(q.conta, 'CONTE OS CUBINHOS', true); errou('pt_n' + b.n, 'pt_quase', ...falaConta(q.conta)); }
   }
-  $('pronto').addEventListener('click', () => {
-    if (S.motor !== Mina || !pronto || S.ocupado) return;
-    if (conta === alvo.item.n) { pronto = false; botaoPronto(false); acertou(alvo.item, new T.Vector3(0, 1, 1), alvo.item.n + ' · ' + alvo.item.en.toUpperCase()); return; }
-    errou('pt_quase', ...chamadaConta());
-    conta = 0; mostraConta();
-    grade(Array.from({ length: 12 }, (_, i) => ({ tipo: alvo.soma && i % 2 ? MATS.rubi : MATS.cristal })));
-  });
   return {
     abre() { raiz = new T.Group(); cena.add(raiz); cenario(); blocos = []; rodada(true); },
-    fecha() { cena.remove(raiz); blocos = []; botaoPronto(false); },
+    fecha() { cena.remove(raiz); blocos = []; },
     rodada: () => rodada(false),
     repetir() {
       if (S.jogo.id === 'minaLetras') diz('pt_w_' + w.id, ...(pos < w.pt.length ? ['pt_l_' + w.pt[pos].toLowerCase()] : []));
-      else diz(...chamadaConta());
+      else diz(...falaConta(q.conta));
     },
     toque(x, y) {
       if (!pronto || S.ocupado) return;
@@ -380,14 +262,14 @@ const Mina = (() => {
       camera.position.set(0, meio + acima + d * .16, d + 1);
       camera.lookAt(0, meio + acima, 0);
     },
-    testes: () => ({ blocos, palavra: w && w.pt, pos, alvo, tocou })
+    testes: () => ({ blocos, palavra: w && w.pt, pos, q, tocou })
   };
 })();
 
 /* ---------- motor 3: passeio ---------- */
 const Passeio = (() => {
   let raiz, heroi, bip, marca, pedras = [], bichos = [], alvo = null, erros = 0, pronto = false;
-  let espaco = 2.8, sobre = -1, tempo = 0, parado = 0, fase = 0, vy = 0, noAr = false, destino = null;
+  let valores = [], conta = null, espaco = 2.8, sobre = -1, tempo = 0, parado = 0, fase = 0, vy = 0, noAr = false, destino = null;
   const teclas = {}, joy = { x: 0, y: 0 }, foco = new T.Vector3();
   const raio = new T.Raycaster(), chao = new T.Plane(new T.Vector3(0, 1, 0), 0), ponto = new T.Vector3();
   const trilha = () => S.jogo.id === 'trilha';
@@ -401,9 +283,11 @@ const Passeio = (() => {
     b.monta();
     // em pé, as pedras ficam mais juntas para o 1 e o 10 aparecerem na tela
     espaco = camera.aspect < 1 ? 1.75 : 2.8;
-    pedras = NUMEROS.map((n, i) => {
+    const dez = f => Array.from({ length: 10 }, (_, i) => f(i));
+    valores = [dez(i => 11 + i), dez(i => 2 + i * 2), dez(i => 10 + i * 10), dez(i => 11 + i), dez(i => 1 + i)][S.fase - 1];
+    pedras = valores.map((n, i) => {
       const g = new T.Group(); g.position.set((i - 4.5) * espaco, 0, 0); raiz.add(g);
-      const topo = matTexto(String(n.n), '#fffdf2', '#8f8f92');
+      const topo = matTexto(String(n), '#fffdf2', '#8f8f92');
       const m = caixa(g, [MATS.pedra, MATS.pedra, topo, MATS.pedra, MATS.pedra, MATS.pedra], espaco * .82, .3, Math.max(1.9, espaco * .82), 0, .05, 0);
       return { g, m, topo, salto: 0 };
     });
@@ -422,16 +306,26 @@ const Passeio = (() => {
       return { en, g, item: palavraEn(en), fora: true, salto: 0, esc: g.scale.x };
     });
   }
+  const passoTrilha = () => valores[1] - valores[0];
+  const sequencia = () => S.fase === 2 || S.fase === 3;
   function mostra() {
     if (!trilha()) cartao(erros >= 2 ? alvo.icone : '👂', 'ESCUTE EM INGLÊS', erros >= 2 ? alvo.en.toUpperCase() : 'ONDE ESTÁ?');
-    else if (S.fase === 3) cartao('❓', 'QUAL VEM DEPOIS DO ' + (alvo.n - 1) + '?', (alvo.n - 1) + ' → ?');
-    else cartao(alvo.icone, 'VÁ ATÉ O NÚMERO', alvo.pt);
+    else if (conta) cartaoConta(conta, 'ANDE ATÉ A RESPOSTA', erros > 0);
+    else if (sequencia()) { const a = alvo.n - passoTrilha(); cartao('❓', 'QUAL VEM DEPOIS?', (a - passoTrilha() > 0 ? (a - passoTrilha()) + ' → ' : '') + a + ' → ?'); }
+    else cartao('👣', 'VÁ ATÉ O NÚMERO', alvo.n + ' · ' + alvo.pt);
   }
-  const chamada = () => !trilha() ? ['pt_onde', alvo.somEn] : S.fase === 3 ? ['pt_depois', 'pt_n' + (alvo.n - 1)] : ['pt_va', 'pt_n' + alvo.n];
+  const chamada = () => !trilha() ? ['pt_onde', alvo.somEn] : conta ? falaConta(conta) : sequencia() ? ['pt_depois', 'pt_n' + (alvo.n - passoTrilha())] : ['pt_va', 'pt_n' + alvo.n];
   function rodada(primeira) {
-    erros = 0; tempo = 0; sobre = -1; pronto = true;
-    if (trilha()) alvo = NUMEROS[proximoNumero(S.fase === 1 ? 5 : 10, S.fase === 3 ? 2 : 1) - 1];
-    else {
+    erros = 0; tempo = 0; sobre = -1; pronto = true; conta = null;
+    if (trilha()) {
+      if (S.fase >= 4) {
+        conta = novaConta(S.fase === 4 ? 2 : 3, r => valores.includes(r));
+        alvo = itemDaConta(conta);
+      } else {
+        const i = proximoNumero(10, sequencia() ? 2 : 1) - 1;
+        alvo = NUMEROS[valores[i] - 1];
+      }
+    } else {
       const livres = bichos.filter(b => !S.recentes.includes(b.en));
       const b = sorteia(livres.length ? livres : bichos);
       alvo = b.item; S.recentes.push(b.en); if (S.recentes.length > 2) S.recentes.shift();
@@ -520,7 +414,7 @@ const Passeio = (() => {
         pedras.forEach((q, i) => { if (Math.abs(p.x - q.g.position.x) < espaco * .45 && Math.abs(p.z - q.g.position.z) < 1.25) agora = i; });
         if (agora !== sobre) {
           sobre = agora; tempo = 0;
-          if (agora >= 0) { pedras[agora].salto = 1; tom(300 + agora * 55, .14); if (!falando && pronto) diz('pt_n' + (agora + 1), 'en_n' + (agora + 1)); }
+          if (agora >= 0) { pedras[agora].salto = 1; tom(300 + agora * 55, .14); if (!falando && pronto) diz('pt_n' + valores[agora], 'en_n' + valores[agora]); }
         }
         pedras.forEach((q, i) => {
           q.salto = Math.max(0, q.salto - dt * 3); q.g.position.y = Math.sin(q.salto * Math.PI) * .35 + (i === agora ? .12 : 0);
@@ -529,8 +423,8 @@ const Passeio = (() => {
         if (agora < 0 || !pronto || S.ocupado) return;
         if (parado > 0) tempo += dt;
         if (tempo < 1.1) return;
-        if (agora + 1 === alvo.n) { pronto = false; solta(); acertou(alvo, p, alvo.n + ' · ' + alvo.en.toUpperCase()); }
-        else { tempo = -1e9; erros++; errou('pt_n' + (agora + 1), 'pt_quase', ...chamada()); }
+        if (valores[agora] === alvo.n) { pronto = false; solta(); acertou(alvo, p, conta ? conta.texto + ' = ' + conta.res : alvo.n + ' · ' + alvo.en.toUpperCase()); }
+        else { tempo = -1e9; erros++; mostra(); errou('pt_n' + valores[agora], 'pt_quase', ...chamada()); }
       } else {
         for (const b of bichos) {
           const dist = Math.hypot(p.x - b.g.position.x, p.z - b.g.position.z);
@@ -558,7 +452,7 @@ const Passeio = (() => {
       camera.position.set(foco.x, 13 * z, foco.z + 13.5 * z);
       camera.lookAt(foco.x, 0, foco.z - (retrato ? 0 : .6));
     },
-    testes: () => ({ pedras, bichos, alvo, ir: (x, z) => { heroi.g.position.set(x, 0, z); } })
+    testes: () => ({ pedras, bichos, alvo, valores, ir: (x, z) => { heroi.g.position.set(x, 0, z); } })
   };
 })();
 const MOTORES = { corrida: Corrida, mina: Mina, passeio: Passeio };
@@ -582,7 +476,7 @@ function montaVitrine() {
 const TELAS = ['inicio', 'materias', 'jogosTela', 'fim', 'areaPais'];
 function tela(id) { TELAS.forEach(t => { $(t).hidden = t !== id; }); }
 const telaAberta = () => TELAS.some(t => !$(t).hidden) || !$('licao').hidden;
-function estrelasDe(jogo) { return [1, 2, 3].reduce((s, f) => s + (P.estrelas[jogo + '-' + f] || 0), 0); }
+function estrelasDe(jogo) { return [1, 2, 3, 4, 5].reduce((s, f) => s + (P.estrelas[jogo + '-' + f] || 0), 0); }
 aoSalvar = () => { $('nEstrelas').textContent = totalEstrelas(); $('nEstrelas2').textContent = totalEstrelas(); };
 
 function paraJogo() {
@@ -590,7 +484,7 @@ function paraJogo() {
   fechaLicao(false);
   if (S.motor) { S.motor.fecha(); S.motor = null; }
   limpaParticulas();
-  for (const id of ['tarefa', 'festa', 'volante', 'joy', 'pular', 'pronto', 'hud']) $(id).hidden = true;
+  for (const id of ['tarefa', 'festa', 'volante', 'joy', 'pular', 'hud']) $(id).hidden = true;
   vitrine.visible = true;
 }
 function abreMaterias() { paraJogo(); tela('materias'); diz('pt_ola'); }
@@ -625,7 +519,7 @@ function joga(id, fase) {
 }
 function faseCompleta() {
   $('fimTexto').textContent = S.jogo.nome + ' · FASE ' + S.fase;
-  $('proximaFase').hidden = S.fase >= 3;
+  $('proximaFase').hidden = S.fase >= S.jogo.fases.length;
   $('tarefa').hidden = true;
   tela('fim'); somFesta(); diz('pt_fase', 'en_didit');
 }
@@ -682,11 +576,25 @@ function ajusta() {
 }
 addEventListener('resize', ajusta);
 let antes = performance.now(), tempoSessao = 0, descansou = false, somaSeg = 0;
+/* se o aparelho não dá conta, reduz a resolução (e depois as sombras) em vez de engasgar */
+let somaQuadros = 0, quadros = 0;
+function aliviar(real) {
+  somaQuadros += Math.min(real, .2); quadros++;
+  if (somaQuadros < 4) return;
+  if (somaQuadros / quadros > 1 / 32) {
+    if (renderer.getPixelRatio() > 1) { renderer.setPixelRatio(1); ajusta(); }
+    else if (sol.castShadow) sol.castShadow = false;
+  }
+  somaQuadros = quadros = 0;
+}
 function quadro(agora) {
-  const dt = Math.min(.05, Math.max(0, (agora - antes) / 1000)), t = agora / 1000;
+  const real = Math.max(0, (agora - antes) / 1000), t = agora / 1000;
+  // na corrida, aparelho lento não pode deixar o carro lento
+  const dt = Math.min(S.motor === Corrida ? .1 : .05, real);
   antes = agora;
+  if (S.motor && !telaAberta()) aliviar(real);
   if (S.motor) {
-    if (!telaAberta()) S.motor.atualiza(dt, t);
+    if (!telaAberta()) S.motor.atualiza(dt, t); else if (S.motor.silencio) S.motor.silencio();
     S.motor.camera(dt);
     somaSeg += dt; tempoSessao += dt;
     if (somaSeg >= 30) { P.segundos += Math.round(somaSeg); somaSeg = 0; salva(false); }
@@ -704,7 +612,7 @@ function quadro(agora) {
   renderer.render(cena, camera);
   requestAnimationFrame(quadro);
 }
-document.addEventListener('visibilitychange', () => { if (document.hidden) { Passeio.solta(); calaBoca(); salvaLocal(); gravaNuvem(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { Passeio.solta(); Corrida.silencio(); calaBoca(); salvaLocal(); gravaNuvem(); } });
 
 if (!renderer) {
   $('inicioTexto').textContent = 'Não foi possível abrir o 3D neste aparelho. Verifique a internet e abra no Chrome ou Safari atualizado.';

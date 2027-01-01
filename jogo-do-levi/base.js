@@ -18,11 +18,22 @@ const PALAVRAS = [
   return { id, fase, pt, en, fala, icone, somEm: 'pt_em_' + id, somEn: 'en_' + en, somLento: 'en_s_' + en, grupo: 'palavras', chave: id };
 });
 const palavraEn = en => PALAVRAS.find(p => p.en === en);
-const NUM_PT = ['UM', 'DOIS', 'TRÊS', 'QUATRO', 'CINCO', 'SEIS', 'SETE', 'OITO', 'NOVE', 'DEZ'];
-const NUMEROS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'].map((en, i) => ({
-  n: i + 1, pt: NUM_PT[i], en, fala: ['UÁN', 'TÚ', 'THRÍ', 'FÓR', 'FÁIV', 'SÍKS', 'SÉVEN', 'ÊIT', 'NÁIN', 'TÉN'][i],
-  icone: String(i + 1), somEm: 'pt_em_n' + (i + 1), somEn: 'en_n' + (i + 1), somLento: 'en_s_n' + (i + 1), grupo: 'numeros', chave: String(i + 1)
-}));
+/* números de 1 a 100, em português, em inglês e "como se fala" */
+const PT_UN = ['', 'um', 'dois', 'três', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove', 'dez', 'onze', 'doze', 'treze', 'quatorze', 'quinze', 'dezesseis', 'dezessete', 'dezoito', 'dezenove'];
+const PT_DEZ = ['', '', 'vinte', 'trinta', 'quarenta', 'cinquenta', 'sessenta', 'setenta', 'oitenta', 'noventa'];
+const EN_UN = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+const EN_DEZ = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+const FALA_UN = ['', 'UÁN', 'TÚ', 'THRÍ', 'FÓR', 'FÁIV', 'SÍKS', 'SÉVEN', 'ÊIT', 'NÁIN', 'TÉN', 'ILÉVEN', 'TUÉLV', 'THÂRTIIN', 'FÓRTIIN', 'FÍFTIIN', 'SÍKSTIIN', 'SÉVENTIIN', 'ÊITIIN', 'NÁINTIIN'];
+const FALA_DEZ = ['', '', 'TUÊNTI', 'THÂRTI', 'FÓRTI', 'FÍFTI', 'SÍKSTI', 'SÉVENTI', 'ÊITI', 'NÁINTI'];
+const extenso = (n, un, dez, liga, cem) => n === 100 ? cem : n < 20 ? un[n] : dez[Math.floor(n / 10)] + (n % 10 ? liga + un[n % 10] : '');
+const NUMEROS = Array.from({ length: 100 }, (_, i) => {
+  const n = i + 1;
+  return {
+    n, pt: extenso(n, PT_UN, PT_DEZ, ' e ', 'cem').toUpperCase(), en: extenso(n, EN_UN, EN_DEZ, '-', 'one hundred'),
+    fala: extenso(n, FALA_UN, FALA_DEZ, '-', 'UÁN RÂNDRED'), icone: String(n),
+    somEm: ['pt_onumero', 'pt_n' + n, 'pt_emingles'], somEn: 'en_n' + n, somLento: 'en_s_n' + n, grupo: 'numeros', chave: String(n)
+  };
+});
 const ELOGIOS = [['pt_elogio1', 'VOCÊ CONSEGUIU!'], ['pt_elogio2', 'VOCÊ SE ESFORÇOU!'], ['pt_elogio3', 'VOCÊ NÃO DESISTIU!'], ['pt_elogio4', 'MANDOU BEM!']];
 
 /* ---------- progresso ---------- */
@@ -80,7 +91,7 @@ function aviso(texto) {
 }
 
 /* ---------- som ---------- */
-let ac = null, fonte = null, vez = 0, falando = false, pacote = null;
+let ac = null, vez = 0, falando = false, pacote = null;
 const buffers = new Map();
 function ligaSom() {
   try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch (e) { ac = null; }
@@ -95,24 +106,40 @@ function carrega(nome) {
   }
   return buffers.get(nome);
 }
-function calaBoca() { vez++; falando = false; if (fonte) { try { fonte.stop(); } catch (e) { /* já parou */ } fonte = null; } }
-/* Fala em sequência. Devolve false se outra fala interrompeu. */
+/* uma voz só: nenhuma fala começa sem a anterior ter sido parada ou ter terminado */
+const tocando = new Set();
+function paraVozes() {
+  for (const s of tocando) { s.onended = null; try { s.stop(); } catch (e) { /* já parou */ } s.disconnect(); }
+  tocando.clear();
+}
+function calaBoca() { vez++; falando = false; paraVozes(); }
+/* Fala em sequência, com uma pausa quando troca de língua. Devolve false se outra fala interrompeu. */
 async function diz(...nomes) {
   calaBoca();
   const minha = vez;
   if (!ac || !P.som) { await espera(400); return minha === vez; }
   falando = true;
+  let lingua = '';
   for (const nome of nomes) {
     const b = await carrega(nome);
     if (minha !== vez) return false;
     if (!b) continue;
+    const nova = nome.slice(0, 2);
+    if (lingua) { await espera(nova === lingua ? 90 : 500); if (minha !== vez) return false; }
+    lingua = nova;
+    // com o áudio suspenso (tela apagada, ligação), não enfileira: senão tudo toca junto depois
+    if (ac.state !== 'running') { ac.resume().catch(() => {}); await espera(250); if (minha !== vez) return false; if (ac.state !== 'running') break; }
+    paraVozes();
     await new Promise(fim => {
       const s = ac.createBufferSource();
-      s.buffer = b; s.connect(ac.destination); s.onended = fim; fonte = s; s.start();
-      setTimeout(fim, b.duration * 1000 + 400);
+      s.buffer = b; s.connect(ac.destination); tocando.add(s);
+      const acabou = () => { clearTimeout(relogio); tocando.delete(s); fim(); };
+      // só segue sem o aviso de "terminou" depois de folga grande, e parando a fala antes
+      const relogio = setTimeout(() => { if (tocando.has(s)) { s.onended = null; try { s.stop(); } catch (e) { /* já parou */ } } acabou(); }, b.duration * 1000 + 2500);
+      s.onended = acabou;
+      s.start();
     });
     if (minha !== vez) return false;
-    await espera(70);
   }
   falando = false;
   return minha === vez;
@@ -155,11 +182,13 @@ function licao(item) {
     $('liPt').textContent = item.pt;
     $('liEn').textContent = item.en.toUpperCase();
     $('liFala').textContent = item.fala;
+    $('liConta').hidden = !item.conta;
+    $('liConta').textContent = item.conta ? item.conta.texto + ' = ' + item.conta.res + ' · ' + item.conta.en : '';
     $('liStatus').textContent = '';
     $('liMic').hidden = micRuim || !(ditado || Reconhece);
     $('licao').hidden = false;
     $('liOk').focus({ preventScroll: true });
-    diz(item.somEm, item.somEn, 'pt_diga', item.somEn);
+    diz(...[].concat(item.somEm), item.somEn, ...(item.conta ? item.conta.somEn : []), 'pt_diga', item.somEn);
   });
 }
 function fechaLicao(disse, perfeito) {
@@ -167,13 +196,12 @@ function fechaLicao(disse, perfeito) {
   fala = null;
   if (f.parar) f.parar();
   $('licao').hidden = true;
-  if (disse) {
-    P.falas[f.item.en] = (P.falas[f.item.en] || 0) + 1; salva(true); somFesta();
-    diz(perfeito ? 'en_awesome' : 'en_great');
-  } else calaBoca();
-  f.pronto();
+  if (!disse) { calaBoca(); f.pronto(); return; }
+  P.falas[f.item.en] = (P.falas[f.item.en] || 0) + 1; salva(true); somFesta();
+  // o jogo só continua depois do elogio em inglês, para o português não entrar por cima
+  diz(perfeito ? 'en_awesome' : 'en_great').then(() => f.pronto());
 }
-$('liOuvir').addEventListener('click', () => fala && diz(fala.item.somEm, fala.item.somEn));
+$('liOuvir').addEventListener('click', () => fala && diz(...[].concat(fala.item.somEm), fala.item.somEn, ...(fala.item.conta ? fala.item.conta.somEn : [])));
 $('liDevagar').addEventListener('click', () => fala && diz(fala.item.somLento));
 $('liOk').addEventListener('click', () => fechaLicao(true));
 $('liPular').addEventListener('click', () => fechaLicao(false));
@@ -186,8 +214,9 @@ $('liMic').addEventListener('click', () => {
   const avalia = () => {
     if (fala !== f || !f.ouvindo) return;
     f.ouvindo = false; if (f.parar) f.parar(); f.parar = null;
-    const palavras = ouvido.join(' ').toLowerCase().match(/[a-z0-9]+/g) || [];
-    if ((PARECIDAS[en] || [en]).some(w => palavras.includes(w))) return fechaLicao(true, true);
+    const dito = ' ' + (ouvido.join(' ').toLowerCase().match(/[a-z0-9]+/g) || []).join(' ') + ' ';
+    const aceitas = (PARECIDAS[en] || [en]).concat(f.item.n ? [String(f.item.n)] : []);
+    if (aceitas.some(a => dito.includes(' ' + a.replace('-', ' ') + ' '))) return fechaLicao(true, true);
     f.tentativas++;
     if (f.tentativas >= 2) return fechaLicao(true);
     $('liStatus').textContent = 'Boa tentativa! Escute e diga de novo.';

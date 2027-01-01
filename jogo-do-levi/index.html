@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
 <title>Jogo do Levi</title>
-<meta name="claude:search" content="Jogo 3D infantil de blocos para alfabetização em português, matemática e inglês. A criança escolhe a matéria, o jogo e a fase: corrida de carro com letras e números, mina de blocos, trilha dos números e fazenda dos bichos. Cada acerto ensina a palavra em inglês.">
+<meta name="claude:search" content="Jogo 3D infantil de blocos para alfabetização em português, matemática e inglês. A criança escolhe a matéria, o jogo e a fase: corrida de carros esportivos com letras, leitura e contas, mina de blocos, trilha dos números e fazenda dos bichos. Contas de somar, tirar e multiplicar. Cada acerto ensina a palavra em inglês.">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&display=swap">
 <style>
@@ -28,8 +28,9 @@ button:focus-visible{outline:4px solid var(--lava);outline-offset:2px}
 #hud{position:fixed;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) 0 calc(10px + env(safe-area-inset-left));z-index:3;pointer-events:none}
 #hud>*{pointer-events:auto}
 .fase{display:flex;flex-direction:column;align-items:center;font:700 16px var(--titulo);color:#fff;text-shadow:2px 2px 0 var(--ink)}
-#pontos{display:flex;gap:6px}
-#pontos i{width:20px;height:20px;border:3px solid var(--ink);background:#fff8}
+#pontos{display:flex;gap:3px}
+#sair{white-space:nowrap;padding:8px 12px}
+#pontos i{width:15px;height:15px;border:3px solid var(--ink);background:#fff8}
 #pontos i.ok{background:var(--ouro)}
 .estrelas{background:var(--paper);border:3px solid var(--ink);border-radius:6px;padding:6px 12px;font:700 20px var(--titulo);white-space:nowrap;font-variant-numeric:tabular-nums}
 #tarefa{position:fixed;left:50%;transform:translateX(-50%);top:calc(72px + env(safe-area-inset-top));width:min(500px,calc(100% - 16px));padding:10px 12px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;z-index:2}
@@ -47,8 +48,6 @@ button:focus-visible{outline:4px solid var(--lava);outline-offset:2px}
 #joy{position:fixed;left:calc(18px + env(safe-area-inset-left));bottom:calc(22px + env(safe-area-inset-bottom));width:128px;height:128px;border:4px solid var(--ink);border-radius:12px;background:rgba(255,253,242,.5);z-index:2;touch-action:none}
 #joy span{position:absolute;left:34px;top:34px;width:52px;height:52px;background:var(--pedra);border:3px solid var(--ink);border-radius:6px;box-shadow:inset 3px 3px 0 #fff9}
 #pular{position:fixed;right:calc(20px + env(safe-area-inset-right));bottom:calc(36px + env(safe-area-inset-bottom));width:96px;height:96px;background:var(--ouro);z-index:2;padding:0}
-#pronto{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(28px + env(safe-area-inset-bottom));font-size:28px;padding:10px 40px;z-index:2;white-space:nowrap}
-#pronto:active{transform:translateX(-50%) translateY(3px)}
 #aviso{position:fixed;left:50%;bottom:calc(160px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:4px;padding:6px 16px;font:700 16px var(--titulo);white-space:nowrap;z-index:8;pointer-events:none}
 #festa{position:fixed;left:50%;top:52%;transform:translate(-50%,-50%);text-align:center;z-index:4;pointer-events:none;width:min(94%,560px);animation:pop .45s cubic-bezier(.2,1.7,.4,1)}
 #festa b{display:block;font:700 clamp(34px,10vw,60px) var(--titulo);color:var(--ouro);-webkit-text-stroke:9px var(--ink);paint-order:stroke fill;line-height:1.1}
@@ -74,9 +73,9 @@ button:focus-visible{outline:4px solid var(--lava);outline-offset:2px}
 .jIcone{font-size:48px;line-height:1.1}
 .jogo h3{font:700 22px var(--titulo)}
 .jogo p{font-size:15px;margin-bottom:10px}
-.fases{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.fases{display:grid;grid-template-columns:repeat(auto-fit,minmax(76px,1fr));gap:8px}
 .fases button{display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:2px;padding:8px 4px;min-height:96px;background:var(--grama);color:#fff;text-shadow:2px 2px 0 rgba(0,0,0,.45)}
-.fases button:nth-child(2){background:var(--ceu)}.fases button:nth-child(3){background:#b4552f}
+.fases button:nth-child(2){background:var(--ceu)}.fases button:nth-child(3){background:#b4552f}.fases button:nth-child(4){background:#7b3fd1}.fases button:nth-child(5){background:#b8243c}
 .fases b{font-size:18px}.fases small{font:700 12px/1.2 var(--corpo)}.fases span{font-size:17px}
 
 #licao{background:rgba(20,30,50,.6);z-index:7}
@@ -97,7 +96,31 @@ button:focus-visible{outline:4px solid var(--lava);outline-offset:2px}
 #areaPais{background:rgba(20,30,50,.6)}
 .caixa table{width:100%;border-collapse:collapse;text-align:left;font-size:15px}
 .caixa td{padding:7px 4px;border-bottom:1px solid rgba(27,27,36,.2);vertical-align:top}
-@media (max-height:520px){#tarefa{top:calc(4px + env(safe-area-inset-top));width:min(420px,calc(100% - 260px));padding:6px 10px}#tTexto{font-size:20px}.casa{height:34px;font-size:22px}#tIcone{font-size:30px;min-width:30px}#volante button{width:84px;height:68px}#joy{transform:scale(.8);transform-origin:bottom left}#pular{width:76px;height:76px;bottom:18px}.materias button{min-height:76px}#liIcone{font-size:40px}.cartaoLicao{padding:8px}.linha strong{font-size:28px}.vira,.comofala{margin:0}.botoes{margin-top:6px;gap:8px}.cartaoLicao button,#fim button{min-height:42px;padding:4px 12px;font-size:16px}#liStatus{min-height:0;margin-top:4px}.fase{position:fixed;left:calc(10px + env(safe-area-inset-left));top:calc(68px + env(safe-area-inset-top));align-items:flex-start}.trofeu{font-size:44px}#fim{gap:6px}#fim .caixa{padding:10px}#fim .caixa p{margin:0}}
+.conta>div:first-child{font-size:38px;letter-spacing:1px}
+.cubinhos{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-top:4px}
+.cubinhos .grupo{display:inline-flex;flex-wrap:wrap;gap:2px;max-width:76px}
+.cubinhos i,.cubinhos b{display:block;width:11px;height:11px;border:2px solid var(--ink);background:var(--ceu)}
+.cubinhos b{width:64px;background:repeating-linear-gradient(90deg,var(--ceu) 0 5px,var(--ink) 5px 6px)}
+.cubinhos .dois i{background:var(--lava)}.cubinhos .dois b{background:repeating-linear-gradient(90deg,var(--lava) 0 5px,var(--ink) 5px 6px)}
+.cubinhos i.fora{background:#fff;opacity:.45;position:relative}
+.cubinhos em{font:700 22px var(--titulo)}
+#liConta{margin-top:6px;font:700 15px var(--corpo)}
+
+#faixas{position:fixed;left:50%;transform:translateX(-50%);top:calc(178px + env(safe-area-inset-top));width:min(520px,calc(100% - 16px));display:grid;grid-template-columns:repeat(3,1fr);gap:8px;z-index:2}
+#faixas button{min-height:60px;padding:4px 2px;font:700 clamp(21px,6.4vw,34px) var(--corpo);background:var(--paper);border-width:5px;white-space:nowrap;overflow:hidden}
+#faixas button:nth-child(1){border-color:#2f7fe6}#faixas button:nth-child(2){border-color:#ffc21a}#faixas button:nth-child(3){border-color:#e8402f}
+#faixas button.aqui{background:#fff2a8;transform:scale(1.07)}
+#faixas button.vazia{visibility:hidden}
+#turbo{position:fixed;right:calc(18px + env(safe-area-inset-right));bottom:calc(124px + env(safe-area-inset-bottom));width:104px;height:92px;padding:0;font-size:18px;background:var(--lava);color:#fff;text-shadow:2px 2px 0 rgba(0,0,0,.45);z-index:2;touch-action:none}
+#turbo.ligado{background:#ffd23f;transform:translateY(3px)}
+#painelCorrida{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom));display:flex;gap:10px;z-index:2;pointer-events:none;background:rgba(12,16,32,.82);border:3px solid #fff;border-radius:14px;padding:6px 14px;color:#fff;text-align:center}
+#painelCorrida b{display:block;font:700 30px/1.1 var(--titulo);font-variant-numeric:tabular-nums}
+#painelCorrida .veloc b{min-width:62px;color:#ffd23f}
+#painelCorrida small{font-size:11px;white-space:nowrap}
+#legenda{position:fixed;left:50%;transform:translateX(-50%);top:calc(178px + env(safe-area-inset-top));width:min(440px,calc(100% - 24px));padding:8px 12px;text-align:center;z-index:3;pointer-events:none}
+#legenda span{display:block;font-size:20px}#legenda small{font:700 12px var(--titulo);color:var(--ceu)}#legenda b{display:block;font:700 clamp(22px,6.5vw,32px)/1.15 var(--corpo)}
+
+@media (max-height:520px){#faixas{top:calc(92px + env(safe-area-inset-top));width:min(400px,calc(100% - 250px))}#faixas button{min-height:44px;font-size:22px}#turbo{width:84px;height:66px;bottom:98px;font-size:14px}#painelCorrida{bottom:8px;padding:2px 10px}#painelCorrida b{font-size:22px}#legenda{top:calc(92px + env(safe-area-inset-top))}.conta>div:first-child{font-size:24px}.cubinhos{display:none}#liConta{margin-top:0;font-size:13px}#tarefa{top:calc(4px + env(safe-area-inset-top));width:min(420px,calc(100% - 260px));padding:6px 10px}#tTexto{font-size:20px}.casa{height:34px;font-size:22px}#tIcone{font-size:30px;min-width:30px}#volante button{width:84px;height:68px}#joy{transform:scale(.8);transform-origin:bottom left}#pular{width:76px;height:76px;bottom:18px}.materias button{min-height:76px}#liIcone{font-size:40px}.cartaoLicao{padding:8px}.linha strong{font-size:28px}.vira,.comofala{margin:0}.botoes{margin-top:6px;gap:8px}.cartaoLicao button,#fim button{min-height:42px;padding:4px 12px;font-size:16px}#liStatus{min-height:0;margin-top:4px}.fase{position:fixed;left:calc(10px + env(safe-area-inset-left));top:calc(68px + env(safe-area-inset-top));align-items:flex-start}.trofeu{font-size:44px}#fim{gap:6px}#fim .caixa{padding:10px}#fim .caixa p{margin:0}}
 @media (prefers-reduced-motion:reduce){#festa{animation:none}}
 </style>
 </head>
@@ -120,7 +143,17 @@ button:focus-visible{outline:4px solid var(--lava);outline-offset:2px}
 </div>
 <div id="joy" hidden aria-hidden="true"><span></span></div>
 <button id="pular" type="button" hidden>PULAR<br>JUMP</button>
-<button id="pronto" type="button" class="verde" hidden>✔ PRONTO</button>
+<div id="faixas" hidden>
+  <button type="button" aria-label="Faixa da esquerda"></button>
+  <button type="button" aria-label="Faixa do meio"></button>
+  <button type="button" aria-label="Faixa da direita"></button>
+</div>
+<button id="turbo" type="button" hidden>🔥<br>TURBO</button>
+<div id="painelCorrida" hidden>
+  <div><b id="posicao">8º</b><small>POSIÇÃO</small></div>
+  <div class="veloc"><b id="kmh">0</b><small>km/h · <span id="marcha">1</span>ª</small></div>
+</div>
+<div id="legenda" class="painel" role="status" hidden><span id="legendaPt"></span><small>EM INGLÊS</small><b id="legendaEn"></b></div>
 <div id="aviso" role="status" hidden></div>
 <div id="festa" hidden><b id="festaPt"></b><span id="festaEn"></span></div>
 
@@ -156,6 +189,7 @@ button:focus-visible{outline:4px solid var(--lava);outline-offset:2px}
     <div class="vira">⬇ EM INGLÊS É ⬇</div>
     <div class="linha en"><small>INGLÊS</small><strong id="liEn"></strong></div>
     <div class="comofala">SE FALA: <span id="liFala"></span></div>
+    <p id="liConta" hidden></p>
     <div class="botoes">
       <button id="liOuvir" type="button" class="azul">🔊 OUVIR</button>
       <button id="liDevagar" type="button">🐢 DEVAGAR</button>
@@ -198,6 +232,7 @@ button:focus-visible{outline:4px solid var(--lava);outline-offset:2px}
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script src="base.js"></script>
 <script src="mundo.js"></script>
+<script src="corrida.js"></script>
 <script src="jogos.js"></script>
 </body>
 </html>
