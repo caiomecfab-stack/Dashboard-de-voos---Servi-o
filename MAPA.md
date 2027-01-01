@@ -4,7 +4,7 @@
 > *"Leia o MAPA.md do repositório Dashboard-de-voos---Servi-o antes de começar. Assunto de hoje: ___."*
 > Quando um assunto terminar, peça para **atualizar este MAPA** (decisões e pendências).
 
-Última atualização: 26/12/2026.
+Última atualização: 01/01/2027.
 
 ---
 
@@ -104,13 +104,15 @@ Testes do SERVIDOR (simulador, sem Google): `node apps-script/testes/rodar.js`.
 
 ## 6. Conversas
 
-Todas começam com **"PCAN · ..."** (renomeadas em 26/12/2026).
+O começo do nome funciona como **pasta**. As deste sistema e do PCAN-BR começam com **"PCAN · ..."**.
 
 | Conversa (nome no app do Claude) | Assunto | Branch neste repositório | Período |
 |---|---|---|---|
 | **PCAN · SERVIDOR — automação das relações, agenda (\*CRIAR\*) e impressão na antiguidade** | Junção dos scripts no SERVIDOR, sincronização DASHBOARD ⇄ RELAÇÃO, acabamento, nome repetido, impressão na antiguidade, vídeo de treinamento, organização | `claude/tender-mendel-09xuwv` (tudo já no `main`) | desde 16/12/2026 |
 | **PCAN · LISTA DE ESPERA — lista de espera e check-in web** | Lista de espera / check-in web | `claude/focused-shannon-l63856` (código dessa conversa) | desde 24/12/2026 |
 | **PCAN · GMAIL — automação dos e-mails do PCAN-BR** | Automação do Gmail do PCAN-BR | — | 15–16/12/2026 |
+| **PCAN · MOVIMENTOS DE VOOS BABR** | Análise de movimentos de voos BABR | — (outro repositório) | 17/12/2026 |
+| **PCAN · MATERIAL CARGA** | Controle de material carga | — (outro repositório) | desde 17/12/2026 |
 | (conversa no claude.ai, anterior a 16/12) | Primeira versão da automação da AGENDA (`*CRIAR*` / `*EXCLUIR*`) | — | antes de 16/12/2026 |
 
 Regra: **um assunto por conversa**. Código novo feito em outra conversa → guardar neste repositório (pasta da peça) e anotar aqui.
